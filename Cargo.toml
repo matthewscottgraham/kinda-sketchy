@@ -1,0 +1,8 @@
+[workspace]
+members = ["apps/studio/src-tauri"]
+resolver = "3"
+
+# With a minimum macOS version set, Rust 1.96 strips build helpers into files that macOS 27 will not load
+# ("mis-aligned LINKEDIT string pool"). Helpers never ship, so leave them unstripped.
+[profile.release.build-override]
+strip = false

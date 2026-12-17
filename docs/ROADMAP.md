@@ -1,0 +1,245 @@
+# Kinda Sketchy: roadmap
+
+Status: draft for review, 18 December 2026. Read with [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Sizes are relative: S, M, L. I have left out dates, because the prototypes decide how hard the middle milestones are.
+
+## 1. First release
+
+**Goal:** draw a character and a background, animate a walk, and use the results in Crumbs.
+
+**The test:** one character with four portraits and an eight-frame walk, plus a three-layer background, made start to finish in the app and shown in Crumbs.
+
+| Step | Needed |
+|---|---|
+| Create artwork | Ink and sketch brushes, colour brush, shapes, point editing, eraser, fills, gradients, palettes, image references |
+| Organise | Layers, groups, opacity, blend modes, clipping, align |
+| Define regions | Named regions with scope, pivot, trim and batch PNG export |
+| Animate | Sequences, frame duplicate and reorder, durations, playback, onion skin |
+| Atlas | Automatic packing, padding, trim, manifest |
+| Into Crumbs | Asset package and a Crumbs importer |
+
+**Essential beneath all of it:** safe saving, undo, recovery, light and dark themes, shortcuts.
+
+**Can wait without breaking the workflow:**
+
+- SVG import and export, text, and blur, shadow and glow effects
+- Symmetry, perspective guides, measurement tools
+- Components, templates, tags, linked canvases
+- Dockable and floating panels. The first release has resizable, collapsible side panels and a split view of two canvases.
+- Preview mode, parallax, simulated camera
+- Manual atlas layout, sprite sheet slicing, Display P3
+- Tablet and phone builds
+- Configurable shortcuts. The first release has fixed shortcuts and a list of them.
+
+SVG is the closest call, as you call it first-class. It comes straight after the first release because the Crumbs workflow runs on PNG.
+
+## 2. Prototypes (milestone 0)
+
+Small, throwaway, and kept out of the app's code. The targets are my proposals.
+
+| # | Question | Prototype | Passes when |
+|---|---|---|---|
+| S1 | CanvasKit or Canvas 2D? | The same generated drawing in both: 5,000 strokes, blending, clipping, one blur. Run on macOS, Windows, and an iPhone or simulator. | Pan and zoom hold 60 fps on the Mac. A new stroke appears within two frames. Start-up adds under one second. **Done:** CanvasKit chosen, [decision 0001](decisions/0001-renderer.md). Windows still to run. |
+| S2 | Do textured strokes look right and stay fast? | Pencil grain stamped along fitted curves, at several zooms | It looks like pencil to you. Redraw gives identical pixels. 1,000 textured strokes pan smoothly from cache. **Done:** the soft pencil is the default, [decision 0002](decisions/0002-pencil-texture.md). Windows still to run. |
+| S3 | Can bucket fill work on loose ink lines? | Temporary raster, gap closing, trace, tuck under the line | Fills 18 of 20 sample areas with no visible gaps. **Done:** 19 of 20, [decision 0003](decisions/0003-bucket-fill.md). |
+| S4 | What should a stroke store, and does pen pressure arrive? | Capture mouse, trackpad and pen input, stabilise, fit, edit width at points | Five or more times fewer points than raw input, with no visible change in shape. Pen pressure varies smoothly, or the gap is documented. **Storage passes** on real trackpad strokes, 6.5 times fewer points. Pen still to check, [decision 0004](decisions/0004-stroke-storage.md). |
+| S5 | Is folder saving safe and quick? | Journalled save, stopped at every step, plus an outside Git change | Never leaves a broken project. One layer of 1,000 strokes saves in under 100 ms. **Done on macOS:** nothing broken, 26 ms, [decision 0005](decisions/0005-project-saving.md). Windows still to run. |
+| S6 | How much SVG survives a round trip? | Files from Inkscape, Illustrator and Figma | A written list of what is kept, converted and lost. Can wait until milestone 11. |
+
+Questions settled without a prototype:
+
+- **Undo:** Immer patches already work in Loops. S4 and S5 check their size on big drawings.
+- **Atlas packing:** a well-known method, tested directly in milestone 9.
+- **Effects:** S1 includes a blur, the hardest one.
+- **Mobile:** S1 checks rendering. Pen feel on a tablet needs real hardware.
+
+S1, S2 and S4 decide the architecture. If S1 fails for both options, stop and rethink the shell before going further.
+
+## 3. Milestones
+
+```
+0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10  first release
+                                                  |
+        11 SVG, 12 text, 13 effects, 14 guides, 15 components,
+        16 library, 17 workspace and preview, 18 tablet and phone
+```
+
+Every milestone also needs: tests passing, licences up to date, documentation for what changed, and both themes checked.
+
+### 0. Prototypes and decisions (M)
+
+- **Objective:** answer S1 to S5 and settle the open questions.
+- **Includes:** the prototypes above, with a short decision record for each.
+- **Excludes:** any reusable app code.
+- **Prerequisites:** your review of this plan.
+- **Tasks:** build each prototype, measure, write the decision, review the stroke and file formats.
+- **Depends on:** nothing.
+- **Accept when:** renderer, stroke format and file format are chosen with numbers behind them.
+- **Tests:** the measurements, repeated on Windows.
+- **Risks:** prototypes growing into the product. Delete them afterwards.
+
+### 1. Foundations (S)
+
+**Status:** built and checked on macOS. The Windows build and CI run once the repository is on GitHub.
+
+- **Objective:** an empty app that builds, tests and looks like Crusty Loops.
+- **Includes:** repository, package rules, CI, licence script, theme, basic controls, command list, window and menus.
+- **Excludes:** drawing and project files.
+- **Prerequisites:** bundle ID confirmed.
+- **Tasks:** add both licence files, set up workspaces, bring over the theme and controls, add lint rules for package boundaries, sign a test build.
+- **Depends on:** 0.
+- **Accept when:** macOS and Windows builds open in both themes, and a forbidden import fails CI.
+- **Tests:** theme contrast, command list, build on both systems.
+- **Risks:** polishing the shell too early.
+
+### 2. Projects, saving and undo (L)
+
+- **Objective:** documents that cannot be lost.
+- **Includes:** document types, commands, undo, folder format, autosave, journal, session backup, outside change warning, migrations, canvas list.
+- **Excludes:** drawing tools. Test data comes from scripts.
+- **Prerequisites:** S4 and S5.
+- **Tasks:** write the types and commands, the ordered writer and tolerant reader, the save transaction in Rust, conflict check, new and open screens.
+- **Depends on:** 1.
+- **Accept when:** killing the app at any moment loses at most the last two seconds, saving an unchanged project changes no bytes, and a branch switch is noticed.
+- **Tests:** fault injection, undo and round-trip property tests, migration samples.
+- **Risks:** the format is expensive to change later. Review it before finishing.
+
+### 3. Canvas, shapes and layers (L)
+
+- **Objective:** draw and arrange shapes on a canvas.
+- **Includes:** renderer, zoom and pan, rectangle, ellipse, line, polygon, select, move, layers and groups with visibility, locking and order, solid colours, canvas background and checkerboard settings, split view, remembered panel sizes.
+- **Excludes:** brushes, effects, snapping.
+- **Prerequisites:** S1.
+- **Tasks:** scene builder and backend, caching, tool framework, pointer input, layer panel, tool options panel.
+- **Depends on:** 2.
+- **Accept when:** a 5,000 object canvas pans at 60 fps on the Mac, and two canvases can be edited side by side.
+- **Tests:** image comparison, hit testing, performance run.
+- **Risks:** cache errors that show old artwork.
+
+### 4. Object editing (M)
+
+- **Objective:** precise editing of everything on the canvas.
+- **Includes:** multiple and lasso selection, scale, rotate, flip, duplicate, copy and paste, group, point and handle editing, align and distribute, grid, straight guides, snapping to points, edges, centres and guides, numeric position and size.
+- **Excludes:** perspective, symmetry, live measurements.
+- **Prerequisites:** none beyond milestone 3.
+- **Tasks:** transform handles, point tool, snapping index, align commands, keyboard nudging.
+- **Depends on:** 3.
+- **Accept when:** every edit undoes in one step, and snapping can be held off with a key.
+- **Tests:** transforms on nested groups, snapping maths, replayed drags.
+- **Risks:** rotated and nested groups. Cover them early.
+
+### 5. Brushes (L)
+
+- **Objective:** drawing that feels good.
+- **Includes:** ink, sketch and colour brushes, stabilising, speed and pressure width, presets and favourites, object and cut eraser, smooth, simplify, width editing, convert to outline.
+- **Excludes:** custom texture import, tilt.
+- **Prerequisites:** S2 and S4.
+- **Tasks:** stroke fitting, outline builder, texture stamping, live overlay, cut tool, preset panel.
+- **Depends on:** 4.
+- **Accept when:** you are happy to ink a character with a mouse, a trackpad and a pen, and strokes look the same after reopening.
+- **Tests:** replayed input, image comparison, cutting edge cases, performance with texture.
+- **Risks:** feel is subjective, so plan several rounds of your feedback.
+
+### 6. Colour and references (M)
+
+- **Objective:** finish a coloured illustration.
+- **Includes:** bucket fill, gradients, eyedropper, swatches, project palettes with groups, recent colours, HEX, RGB and HSL, opacity, blend modes, clipping, PNG and JPEG references on the canvas and in a panel.
+- **Excludes:** palette remapping, palette import and export, vector masks, Display P3, filters.
+- **Prerequisites:** S3.
+- **Tasks:** fill tool, gradient handles, palette files and panel, compositing, reference import.
+- **Depends on:** 5.
+- **Accept when:** a finished character can be coloured without leaving the app, and references never appear in any export.
+- **Tests:** blend mode images, fill samples, a test that exports every reference arrangement.
+- **Risks:** bucket fill. If S3 is weak, ship closed-shape fill and the colour brush first.
+
+### 7. Regions and PNG export (M)
+
+- **Objective:** turn artwork into named files.
+- **Includes:** region tool and list, scope, pivot, tags, trim, scale, include switch, one image per layer group, flattened image, batch export, naming pattern, progress and cancel.
+- **Excludes:** atlases, application adapters.
+- **Prerequisites:** milestone 6 compositing.
+- **Tasks:** region editing, export renderer with tiles, PNG writing with colour profile, safe folder swap, export panel.
+- **Depends on:** 6.
+- **Accept when:** an export matches the canvas, a repeat export is identical, and a failed export leaves old files intact.
+- **Tests:** image comparison, trim offsets, overlapping and empty regions, odd names.
+- **Risks:** soft edges and blending against transparency.
+
+### 8. Frame animation (M)
+
+- **Objective:** animate with regions as frames.
+- **Includes:** named sequences, one-track timeline, add, duplicate, delete and reorder frames, durations, playback speed, loop, onion skin.
+- **Excludes:** tweening, several tracks, bones.
+- **Prerequisites:** none beyond milestone 7. Region scope is decided.
+- **Tasks:** sequence commands, timeline panel, playback from cached frames, onion skin overlay.
+- **Depends on:** 7.
+- **Accept when:** an eight-frame walk can be drawn and played at 12 fps, and duplicating a frame makes an independent copy in one undo step.
+- **Tests:** frame commands, shared regions in two sequences, playback timing.
+- **Risks:** unclear link between frames and layers. Try the interface on paper first.
+
+### 9. Atlas and Crumbs (L, two repositories)
+
+- **Objective:** artwork arrives in Crumbs ready to use.
+- **Includes here:** atlas packing, asset package, Crumbs profile for portraits, sprites, props and backgrounds.
+- **Includes in Crumbs:** package import and re-import, animated images, playback in the app. Unity playback can follow.
+- **Excludes:** writing straight into a Crumbs project, manual packing.
+- **Prerequisites:** package format agreed from both sides.
+- **Tasks:** write the schema, validator and samples first, then the packer and exporter, then the Crumbs importer.
+- **Depends on:** 8.
+- **Accept when:** the first release test passes, and exporting again updates the same assets in Crumbs.
+- **Tests:** packing with no overlaps, sample packages checked in both repositories, feet staying still through trimmed frames.
+- **Risks:** Crumbs work being larger than expected. Still images can ship first.
+
+### 10. First release (M)
+
+- **Objective:** something you can hand to other people.
+- **Includes:** offline help with search, shortcut list, updater with an off switch, signing, large project checks, accessibility pass, app icon, example project for tests only.
+- **Excludes:** new features.
+- **Prerequisites:** signing accounts and an update key with a backup.
+- **Tasks:** write help, adapt the Loops release workflow, fix what daily use finds, take screenshots.
+- **Depends on:** 9.
+- **Accept when:** a new user completes the first release test using only the help, on macOS and Windows, offline.
+- **Tests:** full run on both systems, update from a previous build, check that no fixtures ship.
+- **Risks:** Windows differences found late. Use it weekly from milestone 3.
+
+## 4. After the first release
+
+These are planned in less detail on purpose. Each gets a full plan when it is next.
+
+| # | Milestone | Includes | Excludes | Depends on | Accept when | Tests | Main risk | Size |
+|---|---|---|---|---|---|---|---|---|
+| 11 | SVG and sheets | SVG import and export, loss report, sheet slicing to references, manual atlas layout | PSD | 10, S6 | Files from Inkscape, Figma and Illustrator keep groups, IDs and gradients | Round-trip samples | Endless SVG variations | L |
+| 12 | Text | Text boxes, system fonts, missing font warning, convert to outlines | Text on a path | 10 | Text exports the same on Mac and Windows | Image comparison, missing fonts | Font access on iOS | M |
+| 13 | Effects and masks | Blur, shadow, glow, outline, colour adjustments, vector masks, palette remap, palette import and export, Display P3 | Saved effect styles | 10 | Effects stay editable and match in export | Image comparison at several scales | Speed with many effects | L |
+| 14 | Drawing aids | Symmetry, perspective and diagonal guides, live measurements | Shape recognition | 10 | Symmetry makes real, separate strokes | Snapping maths, replay | Too many snaps at once | M |
+| 15 | Components | Linked instances, nesting, overrides, properties for variants and states | Animation, sharing across projects | 10 | Editing a source updates every instance, and loops are refused | Dependency and undo tests | Override rules | L |
+| 16 | Library and templates | Asset browser, folders, tags, search, linked canvases, templates | Marketplace | 15 | 500 assets search instantly | Large project run | Duplicating the canvas list | M |
+| 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
+| 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
+
+Milestones 11 to 14 can be done in any order. I would start with SVG.
+
+Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
+
+## 5. Decisions and questions
+
+**Decided 18 December 2026:**
+
+- A region can be limited to chosen layers and groups. Frames use this.
+- Bundle ID `com.crustworks.kindasketchy`.
+- Sprite animation will be added to Crumbs as part of milestone 9.
+- The app is GPL-3.0-or-later. The asset package is MIT, so Crumbs can include it freely.
+- The app is called Kinda Sketchy.
+- Mouse, trackpad and pen all matter, so brushes are tuned for each.
+- The Sketch brush uses the soft pencil by default. A toothy preset follows it.
+
+**Still to confirm from S4:** which pen device is used, and whether its pressure reaches the app on macOS.
+
+Decisions I have made unless you object:
+
+- Repository name `kinda-sketchy`.
+- macOS and Windows first. No Linux.
+- Each canvas has its own undo history.
+- Canvases open in tabs with a split view, each with its own zoom, as your brief describes. They do not share one endless board.
+- Autosave is always on.
+- Crumbs imports packages. This app never writes into a Crumbs project.

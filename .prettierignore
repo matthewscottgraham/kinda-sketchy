@@ -1,0 +1,8 @@
+*.md
+dist
+target
+local
+package-lock.json
+scripts/licence-texts
+apps/studio/src/about/THIRD-PARTY-LICENCES.txt
+apps/studio/src-tauri/gen

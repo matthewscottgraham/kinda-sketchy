@@ -1,0 +1,12 @@
+[package]
+name = "kinda-sketchy"
+version = "0.1.0"
+description = "Vector illustration and game assets"
+license = "GPL-3.0-or-later"
+edition = "2024"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

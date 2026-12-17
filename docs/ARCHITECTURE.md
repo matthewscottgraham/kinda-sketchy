@@ -1,0 +1,336 @@
+# Kinda Sketchy: architecture plan
+
+Status: approved, 18 December 2026. Milestone 1 is built.
+
+Labels used here: **Brief** means you asked for it. **Found** means I checked it in code or measured it. **Proposed** means it is my recommendation and open to change.
+
+The milestones, first release and prototypes are in [ROADMAP.md](ROADMAP.md).
+
+## 1. Recommendation in short
+
+- Tauri 2 shell, React 19 and TypeScript, matching Crusty Loops.
+- A document model and editor in plain TypeScript, with no React, Tauri or Crumbs imports.
+- Rendering with Skia (CanvasKit) behind a small interface, chosen by prototype. See [decision 0001](decisions/0001-renderer.md).
+- A project is a folder of small JSON files, with one object per line so Git diffs are readable.
+- Exports go through one neutral asset package. Crumbs is one adapter that reads it.
+- A first release limited to drawing, colouring, regions, frames and atlases. SVG, text, effects, components and tablets follow.
+
+## 2. Where I would change the brief
+
+These are the points that looked wrong, contradictory or too expensive.
+
+| # | Brief | Problem | Proposed |
+|---|---|---|---|
+| 1 | Frames are export regions, and regions do not own artwork | "Duplicate frame" and "delete frame" have no clear meaning, because nothing says which artwork belongs to a frame. Frames also cannot be drawn on top of each other, which is how onion skinning normally works. | **Agreed.** Give a region an optional **scope**: all artwork, or a named list of layers and groups. A new frame is a group plus a region scoped to it. Regions stay central and never copy artwork. |
+| 2 | The workflow ends with an atlas in Crumbs | Exporting is half of the work. Crumbs needs an importer and atlas playback. | **Agreed.** Treat Crumbs support as its own piece of work in the Crumbs repository (milestone 9). |
+| 3 | Direct export into a Crumbs asset directory | Two apps writing one project's files can lose data. | Write a package folder. Crumbs imports it and owns its own files. |
+| 4 | Eraser, with selection limited to whole objects | Erasing part of a vector stroke needs a rule. Painting over with a hidden "erase" stroke makes artwork hard to edit and export. | Two modes: erase whole objects, and cut. Cut splits strokes and subtracts from filled shapes. |
+| 5 | Fill tool | Bucket-filling line art needs a closed area, and vector lines rarely meet exactly. | Fill closed shapes directly. For line art, find the area from a temporary raster with gap closing, then trace it to a vector shape. Prototype first. |
+| 6 | PNG is reference only, and sprite sheets import as frames | These conflict. Sliced frames would be raster artwork. | Slices become references to trace over, and never export. |
+| 7 | Variants, states and overrides for components | Variants and states are the same mechanism with different names. | One system of named properties, such as `outfit` and `door`. Label them as variants or states in the interface. |
+| 8 | Folders, collections and tags | Three ways to organise the same list. | Folders and tags. Add collections if tags prove too weak. |
+| 9 | Full parity on phones | Same engine and file format is realistic. The same editing comfort on a phone is not. | Same capabilities in code. Design for desktop, then tablet, then phone, where viewing and light edits come first. |
+| 10 | Pressure, tilt and tablets, with no tablet to test on | Tablet behaviour cannot be verified without one. | **Agreed:** mouse, trackpad and pen all matter. Mouse and trackpad get stabilising and speed-based width. Pens get pressure, checked on the desktop in S4. Recorded input is replayed in tests. Tablet support is not advertised until tried on a real one. |
+| 11 | Parallax preview and simulated camera | Useful only if the target app can play the result. | Leave out of the first release, and confirm the need in Crumbs first. |
+| 12 | Display P3 as a working space | It affects every colour, effect and export, for little gain in game art. | Store the colour space with the project from day one. Support sRGB only until after the first release. |
+
+The size of the brief is the largest risk. It describes an illustration app, a frame animator, a component system and a preview tool. The roadmap orders them so each step is usable.
+
+## 3. What the existing code offers
+
+### Crusty Loops (public, GPL-3.0-or-later)
+
+**Found:** Tauri 2, React 19, strict TypeScript 6, Zustand, Immer, Vite and Vitest. It ships for macOS, Windows, iPhone and iPad. There is no Android project.
+
+| Part | Use |
+|---|---|
+| `src/theme/themes.ts`, `color.ts` | Reuse. A theme names nine roles, and every other token is derived with a 4.5:1 text contrast check. Rename the music-specific tokens. |
+| `Popover`, `Menu`, `Icons`, inline edit, slider styling | Reuse with small changes. Icons are drawn on a 16-unit grid in the current text colour. |
+| `src/model/store.ts` | Reuse the design: Immer patches, named steps, merging a drag into one step, 500 entries. |
+| Autosave | Reuse the behaviour: save 1.5 s after an edit, show one message on failure, retry on the next edit. |
+| Command IDs shared by menus and keys | Reuse the idea. Its shortcuts are hard-coded, so configurable shortcuts need a new keymap. |
+| `scripts/third-party-licenses.mjs` | Reuse. It writes the licence file and CI fails when it is out of date. |
+| Build, signing and updater workflows | Reuse as a starting point, including the check that keeps the Apple team ID out of Git. |
+| Canvas drawing for the piano roll | Do not reuse. It is specific to music. |
+
+**The look to match:** warm dark and parchment light themes from the Lost Century palette, one accent for active things, 13 px system font, 5 px corners, thin dividers, flat panels, filled primary button, outlined toggles and floating zoom controls in the corner.
+
+### Crumbs (private)
+
+Crumbs is a private project, so its details are kept out of this repository. Its code cannot be shared as-is.
+
+**Proposed:** reuse ideas and test cases from its snapping, perspective guides and SVG import. Write new code.
+
+### Shared modules
+
+- **Asset package format: yes.** This is the true contract between the apps. Make it a small MIT-licensed package with a schema, a validator and sample files. Write it as plain JavaScript with type definitions so both apps can use it.
+- **Theme and controls: later.** Keep them in `packages/ui` here. Publish them once they have settled and Loops wants them back.
+- **Drawing engine: no.** The two apps need different document models.
+
+## 4. Platform
+
+**Tauri fits.** You already build, sign, update and ship with it. Creative work happens in the web view, so the shell stays small: file transactions, fonts, dialogs, menus and updates.
+
+Alternatives considered:
+
+- **Electron** gives one browser engine everywhere, which helps rendering. It has no iOS or Android route.
+- **A native Rust interface** avoids the web view, but the whole Loops design system would be rebuilt.
+- **Flutter** covers every platform with Skia, but shares nothing with your code or skills.
+
+**Measured** in the macOS 27.2 system web view on an M3 Max, with a throwaway test page:
+
+| Feature | Result |
+|---|---|
+| Canvas 2D `filter` (blur and similar) | **Missing** |
+| Canvas 2D blend modes in the brief | All seven present |
+| WebGL2, WebGPU | Present, 16,384 px maximum texture |
+| Display P3 canvas | Present |
+| Coalesced and predicted pointer events | Present |
+| Listing installed fonts from the page | **Missing**, so Rust must do it |
+| Filling 1,000 / 5,000 / 10,000 paths of 60 points on a 2048 px canvas | 6 / 13 / 22 ms |
+
+These numbers are from one fast Mac. Windows, iOS and Android are untested.
+
+Platform limits to plan for:
+
+- **iOS and Android storage.** Keep projects in the app's own folder first. Opening any folder on the device needs extra native work.
+- **Linux.** Not in the brief. There is a [report](https://lr.sudovanilla.org/r/WebKit/comments/1ae2jyh/is_there_no_way_to_get_stylus_pressure_in_webkit) of pen pressure always reading 0 in Tauri on Linux, so I would not target it.
+
+## 5. Rendering
+
+The renderer takes a read-only scene and draws it. Nothing else in the app knows which library is underneath.
+
+| Option | For | Against |
+|---|---|---|
+| **CanvasKit** (Skia, BSD-3-Clause) | Same drawing code on every platform, for both screen and export. Covers blur, shadows, colour filters, blend modes, clipping, shape booleans and text in one library. | A download of several MB, uses WebGL rather than WebGPU, needs manual memory handling, and needs font files passed in. |
+| **Canvas 2D** | Built in, fast in the test above, simple. | No filters on macOS, so effects need a second renderer. Output can differ slightly between platforms. |
+| **Vello** | Modern Rust renderer. | Its [own README](https://skia.googlesource.com/external/github.com/linebender/vello/+/bf5b0f968356bec23fefe76e715e2f91502893eb/sparse_strips/vello_hybrid/README.md) says it is not ready for production. |
+| **Custom WebGPU renderer** | Full control. | A project of its own. |
+| **SVG elements in the page** | Easy to inspect. | Slows down with thousands of strokes, and cannot do textured brushes well. |
+
+**Decided:** CanvasKit with 4x multisampling. [Decision 0001](decisions/0001-renderer.md) has the measurements. Canvas 2D is the fallback, and the interface makes the switch contained.
+
+Pipeline:
+
+```
+document -> scene builder -> scene -> backend -> screen
+                                   -> backend -> export image
+```
+
+- The scene builder resolves transforms, clipping, visibility and brush geometry. It caches by object, so an edit rebuilds one object.
+- The stroke being drawn lives on its own overlay. The rest of the canvas is cached while you draw.
+- Caches are the size of the view. One full 4096 px layer takes 64 MB, so canvas-sized caches per layer are ruled out.
+- Guides, selection handles, references and region outlines are drawn in a separate overlay pass. The export scene builder has no access to them, so they cannot leak into exports.
+- Large exports render in tiles.
+
+## 6. Document model
+
+```
+Project
+  canvases, palettes, components (later), settings
+Canvas
+  size, colour space, guides
+  layers: tree of Layer > Group > Object
+  regions: ExportRegion[]
+  sequences: Sequence[]
+Object
+  stroke | path | shape | text (later) | reference | instance (later)
+```
+
+Rules:
+
+- Coordinates are canvas pixels as decimals, with the origin at the top left.
+- Every object has a stable ID, a transform and an opacity. Transforms are stored and never baked into points, which keeps future animation possible.
+- A rectangle stays a rectangle until you edit its points.
+- Objects carry plain data only. Behaviour is looked up by type, so new types do not change existing code.
+- Unknown fields are kept when saving, so an older app does not erase newer data.
+- References are a separate object type that the exporter refuses.
+
+### Strokes
+
+```ts
+interface Stroke {
+  id: string; type: "stroke";
+  nodes: StrokeNode[];   // curve through the middle of the stroke
+  brush: BrushSettings;  // a copy of the settings used, plus the preset ID
+  seed: number;          // makes texture identical every time
+  color: ColorRef; opacity: number; transform: Matrix;
+}
+interface StrokeNode {
+  x: number; y: number; in?: Point; out?: Point; // Bezier handles
+  width: number;         // 1 = the brush size
+  opacity?: number; tilt?: Tilt;
+}
+```
+
+- Pen samples are smoothed, then fitted to a few curve nodes when the pen lifts. The fit is the stored artwork.
+- Outlines and texture are calculated from the nodes and never saved.
+- Brush settings are copied into the stroke, so editing a preset does not change old drawings.
+- Stabilising happens while drawing. Smoothing is a stored amount you can change later, until you choose Apply.
+- Texture is stamped along the stroke using the seed and the distance from the start. A cut stroke stores its starting distance, so the grain does not jump.
+
+### Export regions
+
+```ts
+interface ExportRegion {
+  id: string; name: string; tags: string[];
+  rect: Rect; pivot?: Point;
+  scope: { kind: "all" } | { kind: "nodes"; ids: string[] };
+  trim: boolean; include: boolean;
+}
+interface Sequence {
+  id: string; name: string; loop: boolean; fps: number;
+  frames: { id: string; regionId: string; durationMs?: number }[];
+}
+```
+
+- Duration sits on the sequence entry, so one region can be held for different times in different sequences.
+- Onion skins line up by pivot, or by the region's top left when there is no pivot.
+- "Export-enabled groups" means top-level layers and groups marked for export. Nested groups flatten into their parent.
+- Trimming records the offset, so a trimmed frame still lines up.
+
+### Keeping the future open
+
+Stable IDs, stored transforms and sequence entries that point at things are enough to allow component animation, meshes and storyboards later. I would add no other hooks for them now.
+
+## 7. State and undo
+
+- The document is immutable and changes only through named commands.
+- Undo uses Immer patches, as in Loops. A drag is one step. Point lists are replaced whole, so each stroke edit is one small patch.
+- Each canvas has its own history. Palettes and components have theirs. Undo in one canvas never changes another.
+- An action that touches two histories, such as making a component from a selection, adds a step to the one you are looking at. Undoing it leaves the unused component in the library.
+- Selection, zoom, tool and panel layout are separate from the document and have no undo.
+
+## 8. Project files and saving
+
+```
+MyGame/
+  project.json                     format version, name, defaults
+  canvases/
+    giuseppe-walk--c7f2/
+      canvas.json                  size, layer order, regions, sequences
+      layers/
+        ink--l91a.json             one object per line
+        colour--l3be.json
+  references/                      imported images
+  palettes/
+  exports/                         optional, chosen by the user
+```
+
+- The name in a path is for people. The ID after `--` is what the app trusts, so renaming is safe.
+- Drawing a stroke rewrites one layer file.
+- Files use fixed key order, coordinates rounded to 0.01 px, one object per line, and a final newline. Saving an unchanged file produces identical bytes.
+- No timestamps, zoom, selection or thumbnails in the project. Thumbnails live in the system cache folder.
+- The app does not edit your `.gitignore`. The documentation explains whether to commit `exports/`.
+
+**Saving:**
+
+1. Autosave 1.5 s after an edit. A project is a folder from the moment it is created, so there is no unsaved state.
+2. Write changed files under temporary names and flush them.
+3. Write a short journal listing the renames, do the renames, delete the journal.
+4. On open, finish or discard any journal left by a crash.
+5. Keep one backup of the project from the start of each session in the app data folder.
+
+**Git while the app is open:** before each save, compare the files with what was last read. If something else changed them, ask whether to reload or keep the current version. Without this, autosave would overwrite a branch switch.
+
+**Versions:** one number in `project.json`, with migrations as pure functions tested against saved examples. A project from a newer app opens read-only.
+
+## 9. Export
+
+```
+regions + sequences -> render -> asset package -> profile -> files
+                                              \-> Crumbs adapter
+```
+
+1. **Core exporters** produce images, SVG and atlases.
+2. **The asset package** is a folder of PNGs and `manifest.json`: a version, each asset's ID, name, kind, size, pivot, trim offset, and sequences with frame rectangles and durations.
+3. **Profiles** set scale, padding, naming and which kinds to include. They hold settings only.
+4. **Adapters** convert a package for one application.
+
+Other decisions:
+
+- IDs stay the same between exports, so re-importing updates assets in place.
+- Atlas packing uses the MaxRects method with fixed sorting, so the same input gives the same atlas. Padding, edge extrusion and a size limit are options. Manual arrangement comes later.
+- Exports are written to a temporary folder and swapped in, so a failed export leaves the old one intact.
+- **SVG export** writes shapes, fills, gradients, groups and clipping as editable SVG. Variable-width strokes become filled outlines. Textured strokes and effects without a reliable SVG form are embedded as images, and the export lists them.
+- **SVG import** keeps groups, order, IDs, transforms, gradients and clipping. Unsupported elements keep their source text and appear in a report.
+
+## 10. Subsystems
+
+| Subsystem | Owns | Must not know about |
+|---|---|---|
+| Geometry | Curves, fitting, bounds, hit tests, snapping maths | Documents, interface |
+| Document | Types, commands, history, migrations | Rendering, files, React |
+| Editor | Tools, selection, snapping, pointer input | React, Tauri, the rendering library |
+| Render | Scene builder, brushes, compositing, backends | Tools, files |
+| Exchange | Regions to images, atlas, SVG, packages, adapters | React, Tauri |
+| Storage | File layout, journal, conflict check | The interface. Uses a small file system interface. |
+| UI kit | Theme, buttons, popovers, icons | Artwork |
+| App | Workspace, panels, menus, shortcuts, shell connection | Nothing is off limits. It wires everything together. |
+
+How they talk:
+
+- Panels and tools send commands to the document.
+- The document reports which objects changed. The scene builder, storage and thumbnails listen.
+- Pointer input is converted into one sample type (position, pressure, tilt, time, device) before any tool sees it.
+- Components, animation and layers are parts of the document, each in its own module.
+- The Rust side exposes a few commands: read, commit a save, list fonts, read a font, choose a folder.
+
+## 11. Repository
+
+```
+apps/studio/            React app and src-tauri
+packages/geometry/
+packages/document/
+packages/editor/
+packages/render/
+packages/exchange/
+packages/asset-package/ shared format, MIT
+packages/ui/
+fixtures/               small test projects, never shipped
+docs/
+```
+
+Storage starts inside `apps/studio`. It moves to a package if something else needs it.
+
+**Tooling:** npm workspaces, TypeScript strict, Vite, Vitest, ESLint, Prettier, clippy. ESLint fails when a package imports something `tools/boundaries.mjs` does not list for it. That is how SOLID is enforced in practice.
+
+**Tests:**
+
+| Kind | Covers |
+|---|---|
+| Unit | Geometry, commands, migrations, packing |
+| Property | Undo returns the exact previous document. Save then load gives the same document. |
+| Image comparison | Brushes, blending, export |
+| Fault injection | Stopping a save at every step still leaves a valid project |
+| Replay | Recorded pointer input produces the expected stroke |
+| Performance | Generated documents of 1,000, 5,000 and 20,000 strokes |
+
+**CI:** type check, lint, tests, clippy and licence check on every pull request. Add a Windows build weekly and on release tags.
+
+**Fixtures:** small hand-made projects are committed. Large ones are generated by a script. Promotional artwork belongs in a separate folder or repository using Git LFS. A release check fails if any fixture is in the bundle.
+
+**Documentation:** this file, the roadmap, short decision records in `docs/decisions/`, a file format reference, and user help in Markdown that is bundled and searchable offline.
+
+**Project rules:** no emojis or em dashes, short plain text, no AI attribution in commits, every outside asset and library credited, no secrets or private project details.
+
+### Licences
+
+- This app is GPL-3.0-or-later. `packages/asset-package` is MIT.
+- Crusty Loops is GPL-3.0-or-later. Every commit is under your account, so you can reuse your own code here under any licence.
+- Libraries considered so far: CanvasKit (BSD-3-Clause), React, Zustand, Immer, Dockview (all MIT). Each is confirmed again when added.
+- The Lost Century palette is credited on Lospec to SurrealEmber. I found no stated licence. Credit it, and check its page before release.
+- System fonts are used in place and never copied into projects. Converting text to outlines avoids missing fonts.
+
+## 12. Main risks
+
+| Risk | Response |
+|---|---|
+| The scope outgrows one person's time | A small first release, and each milestone usable alone |
+| CanvasKit is too slow or too large on a real phone | S1 passed on the Mac and ran in a simulator. Test a real device before milestone 18. The interface allows Canvas 2D. |
+| Textured strokes are slow in large drawings | S2, with caching per object |
+| Pen pressure may not reach the macOS web view | S4 tests it with your pen. If it fails, read pressure in the native shell. |
+| Tablet feel cannot be tested | Recorded input, and a borrowed device before any claim |
+| A save bug destroys artwork | Journal, fault tests, session backup, Git |
+| Bucket fill is unreliable on loose lines | S3, with adjustable gap closing |
+| The document format needs to change late | Migrations from version 1, format reviewed after S1 to S4 |

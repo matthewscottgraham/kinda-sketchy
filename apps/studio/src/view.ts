@@ -1,0 +1,12 @@
+// What is open on screen. None of this is part of a project.
+import { createStore } from "zustand/vanilla";
+
+export type DialogId = "commands" | "acknowledgements";
+
+export interface View {
+  dialog: DialogId | null;
+  /** False in a browser, and if the system menu bar could not be made. The app then shows its own menu button. */
+  nativeMenu: boolean;
+}
+
+export const createView = () => createStore<View>(() => ({ dialog: null, nativeMenu: false }));

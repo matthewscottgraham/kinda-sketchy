@@ -1,0 +1,16 @@
+# Notes about private projects. Never commit.
+local/
+
+node_modules/
+dist/
+target/
+.DS_Store
+.env
+.env.*
+*.p12
+*.p8
+*.key
+*.pem
+*.mobileprovision
+.claude/
+apps/studio/src-tauri/gen/
