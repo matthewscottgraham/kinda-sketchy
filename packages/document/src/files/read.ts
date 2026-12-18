@@ -1,9 +1,9 @@
 // Turns a project's files back into a project. It reads as much as it can and lists what it could not.
-import type { Canvas, DocumentState, Group, Id, Layer, SceneObject } from "../types";
+import type { Canvas, DocumentState, Group, Id, Layer, Palette, SceneObject } from "../types";
 import type { ProjectFiles } from "./changes";
 import { FORMAT_VERSION, migrate } from "./migrate";
-import { canvasPath, layerPath, parsePath, PROJECT_FILE } from "./paths";
-import { canvasFrom, isRecord, objectFrom, projectFrom, ShapeError, type Json } from "./shapes";
+import { canvasPath, layerPath, palettePath, parsePalettePath, parsePath, PROJECT_FILE } from "./paths";
+import { canvasFrom, isRecord, objectFrom, paletteFrom, projectFrom, ShapeError, type Json } from "./shapes";
 import { writeProject, type Layout, type WrittenProject } from "./write";
 
 export interface Problem {
@@ -66,8 +66,12 @@ function findStems(files: ProjectFiles, report: (file: string, message: string) 
   const stems = new Map<Id, string>();
   for (const path of files.keys()) {
     const p = parsePath(path);
-    if (!p) continue;
-    const pairs = [[p.canvasId, p.canvas] as const, ...(p.layerId ? [[p.layerId, p.layer!] as const] : [])];
+    const palette = parsePalettePath(path);
+    const pairs = p
+      ? [[p.canvasId, p.canvas] as const, ...(p.layerId ? [[p.layerId, p.layer!] as const] : [])]
+      : palette
+        ? [[palette.id, palette.stem] as const]
+        : [];
     for (const [id, stem] of pairs) {
       const known = stems.get(id);
       if (known === undefined) stems.set(id, stem);
@@ -84,7 +88,7 @@ function findStems(files: ProjectFiles, report: (file: string, message: string) 
 export function replaceFrom(disk: ProjectFiles, layout: Layout): WrittenProject {
   const stems = findStems(disk, () => {});
   return {
-    files: new Map([...disk].filter(([path]) => path === PROJECT_FILE || parsePath(path))),
+    files: new Map([...disk].filter(([path]) => path === PROJECT_FILE || parsePath(path) || parsePalettePath(path))),
     layout: new Map([...layout].map(([id, entry]) => [id, { ...entry, stem: stems.get(id) ?? entry.stem }])),
   };
 }
@@ -106,7 +110,7 @@ export function readProject(disk: ProjectFiles): ReadProject {
     throw new Error(`${PROJECT_FILE}: "version" is missing or not valid`);
   const newer = version > FORMAT_VERSION;
   const files = newer ? disk : migrate(disk, version);
-  const project = explain(PROJECT_FILE, () => projectFrom(parse(files.get(PROJECT_FILE)!)));
+  const { paletteIds, ...project } = explain(PROJECT_FILE, () => projectFrom(parse(files.get(PROJECT_FILE)!)));
 
   const problems: Problem[] = [];
   const stems = findStems(files, (file, message) => problems.push({ file, message }));
@@ -155,7 +159,24 @@ export function readProject(disk: ProjectFiles): ReadProject {
     if (canvas) canvases[id] = canvas;
     return canvas;
   });
-  const state = { project: { ...project, canvases: listed }, canvases };
+  const palettes = paletteIds.flatMap((id): Palette[] => {
+    const stem = stems.get(id);
+    const file = stem ? palettePath(stem) : `palettes/${id}`;
+    const text = stem && files.get(file);
+    if (!text) return (problems.push({ file, message: "is listed in the project but missing" }), []);
+    if (seen.has(id)) return (problems.push({ file, message: "is listed twice" }), []);
+    seen.add(id);
+    try {
+      const palette = paletteFrom(parse(text));
+      if (palette.id !== id) return (problems.push({ file, message: "has an ID that does not match its name" }), []);
+      layout.set(id, { name: palette.name, stem });
+      return [palette];
+    } catch (error) {
+      if (error instanceof ShapeError) return (problems.push({ file, message: error.message }), []);
+      throw error;
+    }
+  });
+  const state = { project: { ...project, canvases: listed, palettes }, canvases };
   const written = writeProject(state, layout);
   // After a migration every file counts as it was, so that the next save writes the new form of each.
   return { state, saved: files === disk ? written : { ...written, files: disk }, problems, newer };

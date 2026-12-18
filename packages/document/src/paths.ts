@@ -57,9 +57,9 @@ export function pathOfNodes(nodes: readonly PathNode[], closed: boolean): Path {
 }
 
 /** Objects whose points can be edited. */
-export type Editable = Exclude<KnownObject, { type: "group" | "stroke" }>;
+export type Editable = Exclude<KnownObject, { type: "group" | "stroke" | "reference" }>;
 export const isEditable = (o: SceneObject): o is Editable =>
-  o.type !== "group" && o.type !== "stroke" && o.type !== "unknown";
+  o.type !== "group" && o.type !== "stroke" && o.type !== "reference" && o.type !== "unknown";
 
 /** The same object as an outline of points, looking exactly as it did. */
 export function toPathShape(o: Editable): PathShape {

@@ -1,6 +1,8 @@
 // A document with one canvas and a tool context over it like the app's, for tests.
 import { createCanvas, createDocument, createProject, type KnownObject } from "@kinda-sketchy/document";
 import { PRESETS } from "@kinda-sketchy/brushes";
+import { bucketFill } from "@kinda-sketchy/fill";
+import type { GradientChoice } from "./gradient";
 import type { Pointer, ToolContext } from "./tools";
 import type { View } from "./view";
 
@@ -14,7 +16,17 @@ function setup() {
   let view: View = { x: 0, y: 0, zoom: 2 };
   const told: string[] = [];
   const eraser = { mode: "cut" as "cut" | "object", size: 10 };
+  const gradient: GradientChoice = {
+    kind: "linear",
+    stops: [
+      { at: 0, colour: "#ff0000" },
+      { at: 1, colour: "#0000ff" },
+    ],
+  };
   const snap = { enabled: false, grid: null as number | null };
+  /** What the eyedropper finds anywhere on the canvas, and what it picked. */
+  const sample = { colour: "#aa5500" as string | null };
+  const picked: { colour: string; use: "fill" | "outline" }[] = [];
   const ctx: ToolContext = {
     canvas: () => doc.state.canvases[canvas.id]!,
     view: () => view,
@@ -30,10 +42,16 @@ function setup() {
     style: () => ({ fill: "#336699", stroke: null, strokeWidth: 2, sides: 6 }),
     brush: () => ({ settings: PRESETS[0]!.settings, color: "#222222", smoothing: 0.4 }),
     eraser: () => eraser,
+    gradient: () => gradient,
     tell: (m) => told.push(m),
+    untell: () => void told.push(""),
+    colourAt: () => sample.colour,
+    fillGap: () => 24,
+    runFill: async (lines, click, gap) => bucketFill(lines, click, { gap }),
+    pickColour: (colour, use) => picked.push({ colour, use }),
   };
   const objects = () => ctx.canvas().layers[0]!.objects as KnownObject[];
-  return { doc, ctx, objects, told, snap, eraser, id: canvas.id, view: () => view };
+  return { doc, ctx, objects, told, snap, eraser, sample, picked, gradient, id: canvas.id, view: () => view };
 }
 
 export const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer => ({

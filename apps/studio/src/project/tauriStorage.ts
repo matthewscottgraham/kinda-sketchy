@@ -20,4 +20,6 @@ export const tauriStorage: ProjectStorage = {
   recent: () => invoke("recent_projects"),
   forget: (path) => invoke("forget_recent", { path }),
   showBackups: () => invoke("show_backups"),
+  importReferences: () => invoke("import_references"),
+  readReference: async (file) => new Uint8Array(await invoke<ArrayBuffer>("read_reference", { file })),
 };

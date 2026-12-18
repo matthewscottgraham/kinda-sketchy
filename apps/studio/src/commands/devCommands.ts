@@ -53,7 +53,12 @@ export function devCommands(workspace: Workspace, editing: Editing): Command[] {
               const s = shape(i + 1, `t${Date.now().toString(36)}${i.toString(36)}`);
               const x = (i * 37) % canvas.width;
               const y = (i * 53) % canvas.height;
-              target.objects.push({ ...s, visible: true, locked: false, transform: [0.3, 0, 0, 0.3, x, y] });
+              target.objects.push({
+                ...s,
+                visible: true,
+                locked: false,
+                transform: [0.3, 0, 0, 0.3, x, y],
+              } as (typeof target.objects)[number]);
             }
           },
         };

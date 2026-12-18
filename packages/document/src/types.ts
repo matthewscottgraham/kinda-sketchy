@@ -8,7 +8,32 @@ export type Extra = Readonly<Record<string, unknown>>;
 import type { Matrix } from "@kinda-sketchy/geometry";
 export { IDENTITY, type Matrix } from "@kinda-sketchy/geometry";
 
-interface ObjectBase {
+/** How something mixes with what is under it. */
+export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten" | "add" | "difference";
+
+export const BLEND_MODES: readonly BlendMode[] = [
+  "normal",
+  "multiply",
+  "screen",
+  "overlay",
+  "darken",
+  "lighten",
+  "add",
+  "difference",
+];
+
+/** How an object or layer is combined with what is under it. Left out, it is drawn normally and not clipped. */
+export interface Compositing {
+  /** Missing means normal. */
+  readonly blend?: BlendMode;
+  /**
+   * Shown only where the nearest unclipped object or layer below it in the same list has paint, like a clipping mask.
+   * With nothing below to clip to, it is drawn as usual.
+   */
+  readonly clip?: boolean;
+}
+
+interface ObjectBase extends Compositing {
   readonly id: Id;
   readonly name?: string;
   readonly transform: Matrix;
@@ -20,9 +45,29 @@ interface ObjectBase {
   readonly extra?: Extra;
 }
 
-/** Colours are "#rrggbb". Null means none. */
+export interface GradientStop {
+  /** 0 at the start of the gradient to 1 at the end. */
+  readonly at: number;
+  readonly colour: string;
+}
+
+/**
+ * Colour that changes across a shape. Points are in the shape's own space, so the gradient moves and turns with it.
+ * A linear gradient runs from `from` to `to`. A radial one is centred on `from` and reaches `to`.
+ */
+export interface Gradient {
+  readonly kind: "linear" | "radial";
+  readonly from: { readonly x: number; readonly y: number };
+  readonly to: { readonly x: number; readonly y: number };
+  /** Two or more, in order. */
+  readonly stops: readonly GradientStop[];
+}
+
+export type Fill = string | Gradient;
+
+/** Colours are "#rrggbb", or "#rrggbbaa" when see-through. Null means none. */
 export interface Paint {
-  readonly fill: string | null;
+  readonly fill: Fill | null;
   readonly stroke: string | null;
   /** In canvas pixels, centred on the outline. */
   readonly strokeWidth: number;
@@ -144,12 +189,24 @@ export interface UnknownObject {
 }
 
 /** Later objects in a list are drawn on top. */
-export type SceneObject = Group | Stroke | Shape | PathShape | UnknownObject;
+/**
+ * A picture to draw over, kept in the project's references folder. It is drawn on the canvas but left out of every
+ * export. `width` and `height` are its size in pixels; the transform places and scales it.
+ */
+export interface Reference extends ObjectBase {
+  readonly type: "reference";
+  /** Its name in the references folder. */
+  readonly file: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type SceneObject = Group | Stroke | Shape | PathShape | Reference | UnknownObject;
 
 /** Objects that can be selected, moved and drawn. */
 export type KnownObject = Exclude<SceneObject, UnknownObject>;
 
-export interface Layer {
+export interface Layer extends Compositing {
   readonly id: Id;
   readonly name: string;
   readonly visible: boolean;
@@ -185,11 +242,32 @@ export interface CanvasEntry {
   readonly extra?: Extra;
 }
 
+/** A colour in a palette, with an optional name such as "Skin shadow". */
+export interface Swatch {
+  readonly colour: string;
+  readonly name?: string;
+}
+
+export interface PaletteGroup {
+  readonly id: Id;
+  readonly name: string;
+  readonly swatches: readonly Swatch[];
+}
+
+/** Colours to pick from, shared by every canvas in the project. Each is a file of its own. */
+export interface Palette {
+  readonly id: Id;
+  readonly name: string;
+  readonly groups: readonly PaletteGroup[];
+  readonly extra?: Extra;
+}
+
 export interface Project {
   readonly id: Id;
   readonly name: string;
   readonly colorSpace: "srgb";
   readonly canvases: readonly CanvasEntry[];
+  readonly palettes: readonly Palette[];
   readonly extra?: Extra;
 }
 

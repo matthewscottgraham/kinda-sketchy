@@ -4,6 +4,7 @@
 mod pen;
 mod project;
 mod recent;
+mod references;
 
 fn main() {
     tauri::Builder::default()
@@ -24,6 +25,8 @@ fn main() {
             project::recent_projects,
             project::forget_recent,
             project::show_backups,
+            references::import_references,
+            references::read_reference,
         ])
         .run(tauri::generate_context!())
         .expect("the app could not start");

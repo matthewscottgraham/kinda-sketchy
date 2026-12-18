@@ -1,10 +1,14 @@
 // Made-up projects for tests and for the sample script. The same seed always gives the same project.
 import {
+  BLEND_MODES,
   IDENTITY,
   type Canvas,
   type DocumentState,
+  type Fill,
   type Layer,
+  type Palette,
   type PathShape,
+  type Reference,
   type SceneObject,
   type Shape,
   type Stroke,
@@ -25,6 +29,19 @@ const hex = (r: () => number) =>
     .toString(16)
     .padStart(6, "0")}`;
 
+/** Mostly plain colours, sometimes a gradient with two to four stops. */
+function fillOf(r: () => number): Fill {
+  if (r() < 0.75) return hex(r);
+  const point = () => ({ x: round(r() * 100), y: round(r() * 100) });
+  const count = 2 + Math.floor(r() * 3);
+  return {
+    kind: r() < 0.5 ? "linear" : "radial",
+    from: point(),
+    to: point(),
+    stops: Array.from({ length: count }, (_, i) => ({ at: round(i / (count - 1), 3), colour: hex(r) })),
+  };
+}
+
 /** One shape of each type in turn, with every optional field sometimes set. */
 export function shape(seed: number, id: string): Shape {
   const r = random(seed);
@@ -35,7 +52,11 @@ export function shape(seed: number, id: string): Shape {
     visible: r() < 0.9,
     locked: r() < 0.1,
   };
-  const paint = { fill: r() < 0.8 ? hex(r) : null, stroke: r() < 0.5 ? hex(r) : null, strokeWidth: round(1 + r() * 8) };
+  const paint = {
+    fill: r() < 0.8 ? fillOf(r) : null,
+    stroke: r() < 0.5 ? hex(r) : null,
+    strokeWidth: round(1 + r() * 8),
+  };
   const [width, height] = [round(10 + r() * 300), round(10 + r() * 300)];
   switch (seed % 4) {
     case 0:
@@ -69,7 +90,7 @@ export function pathShape(seed: number, id: string): PathShape {
     opacity: 1,
     visible: true,
     locked: false,
-    fill: r() < 0.6 ? hex(r) : null,
+    fill: r() < 0.6 ? fillOf(r) : null,
     stroke: r() < 0.6 ? hex(r) : null,
     strokeWidth: round(1 + r() * 6),
     closed: r() < 0.6,
@@ -131,14 +152,36 @@ export function stroke(seed: number, nodeCount = 20): Stroke {
   };
 }
 
+/** A reference picture placed somewhere on the canvas, sometimes scaled down and faded. */
+export function reference(seed: number, id: string): Reference {
+  const r = random(seed);
+  const scale = round(0.25 + r() * 0.75);
+  return {
+    type: "reference",
+    id,
+    transform: [scale, 0, 0, scale, round(r() * 800), round(r() * 400)],
+    opacity: r() < 0.5 ? 1 : round(0.3 + r() * 0.5),
+    visible: true,
+    locked: r() < 0.5,
+    file: `sketch-${seed % 97}--${(seed * 7919).toString(16).padStart(16, "0").slice(-16)}.${r() < 0.5 ? "png" : "jpg"}`,
+    width: 200 + Math.floor(r() * 1800),
+    height: 200 + Math.floor(r() * 1800),
+  };
+}
+
 /** Canvases, layers and nested groups of every shape the format allows. */
 export function randomState(seed: number): DocumentState {
   const r = random(seed);
   let count = 0;
   const id = (kind: string) => `${kind}${seed.toString(36)}x${(count++).toString(36)}`;
+  // Now and then a blend mode, or clipped to what is below.
+  const compositing = () => ({
+    ...(r() < 0.15 ? { blend: BLEND_MODES[1 + Math.floor(r() * (BLEND_MODES.length - 1))]! } : {}),
+    ...(r() < 0.1 ? { clip: true } : {}),
+  });
   const objects = (depth: number): SceneObject[] =>
-    Array.from({ length: 1 + Math.floor(r() * 4) }, () =>
-      depth < 3 && r() < 0.3
+    Array.from({ length: 1 + Math.floor(r() * 4) }, (): SceneObject => ({
+      ...(depth < 3 && r() < 0.3
         ? {
             type: "group",
             id: id("g"),
@@ -153,9 +196,13 @@ export function randomState(seed: number): DocumentState {
           ? { ...stroke(seed * 1000 + count, 3), id: id("s") }
           : r() < 0.2
             ? pathShape(seed * 1000 + count, id("p"))
-            : shape(seed * 1000 + count, id("h")),
-    );
+            : count % 11 === 5
+              ? reference(seed * 1000 + count, id("r"))
+              : shape(seed * 1000 + count, id("h"))),
+      ...compositing(),
+    }));
   const layer = (i: number): Layer => ({
+    ...compositing(),
     id: id("l"),
     name: `Layer ${i + 1}`,
     visible: r() < 0.8,
@@ -171,12 +218,32 @@ export function randomState(seed: number): DocumentState {
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
     guides: r() < 0.5 ? [] : [{ id: id("u"), axis: r() < 0.5 ? "x" : "y", at: round(r() * 1000) }],
   }));
+  // Some swatches are see-through, and some have names.
+  const swatch = () => {
+    const colour =
+      r() < 0.3
+        ? `${hex(r)}${Math.floor(r() * 254)
+            .toString(16)
+            .padStart(2, "0")}`
+        : hex(r);
+    return r() < 0.5 ? { colour } : { colour, name: `Swatch ${Math.floor(r() * 100)}` };
+  };
+  const palettes = Array.from({ length: Math.floor(r() * 3) }, (_, i): Palette => ({
+    id: id("t"),
+    name: `Palette ${i + 1}`,
+    groups: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, g) => ({
+      id: id("g"),
+      name: `Group ${g + 1}`,
+      swatches: Array.from({ length: Math.floor(r() * 6) }, swatch),
+    })),
+  }));
   return {
     project: {
       id: id("p"),
       name: `Project ${seed}`,
       colorSpace: "srgb",
       canvases: canvases.map((c, i) => ({ id: c.id, name: `Canvas ${i + 1}` })),
+      palettes,
     },
     canvases: Object.fromEntries(canvases.map((c) => [c.id, c])),
   };

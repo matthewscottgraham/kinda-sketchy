@@ -12,6 +12,7 @@ import { createView } from "./view";
 import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
 import { strokeCommands } from "./commands/strokeCommands";
+import { referenceCommands } from "./commands/referenceCommands";
 import { objectCommands } from "./commands/objectCommands";
 
 const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
@@ -44,6 +45,7 @@ beforeEach(async () => {
     ...canvasCommands(workspace, view, canvas.editing),
     ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
     ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
+    ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
     ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
   ]);
   root = createRoot(document.body.appendChild(document.createElement("div")));

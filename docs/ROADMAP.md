@@ -161,6 +161,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Tests:** blend mode images, fill samples, a test that exports every reference arrangement.
 - **Risks:** bucket fill. If S3 is weak, ship closed-shape fill and the colour brush first.
 
+**Status:** built and checked in the browser preview: a gapped ring filled under its ink, a reference imported, faded and sampled, a gradient dragged across a shape, and multiply set over a reference. Not yet checked in the release app. Tools: Fill (K, Alt-click picks a colour), Gradient (G), Eyedropper (I, Alt with the brush or fill tool). Canvas menu: Import Reference. Colour fields open a picker with HEX, RGB and HSL, opacity, recent colours and the project's swatches. The right column gains blend mode, opacity and clip for the selection or the active layer, and Palettes and References tabs. Not yet: removing reference files a project no longer uses, a reference picture in backups.
+
 ### 7. Regions and PNG export (M)
 
 - **Objective:** turn artwork into named files.

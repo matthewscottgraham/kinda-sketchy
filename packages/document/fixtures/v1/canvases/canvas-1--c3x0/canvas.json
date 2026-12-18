@@ -4,10 +4,7 @@
   "height": 1080,
   "background": "#ffffff",
   "layers": [
-    {"id":"l3x1","name":"Layer 1"},
-    {"id":"l3x4","name":"Layer 2"}
-  ],
-  "guides": [
-    {"id":"u3x7","axis":"y","at":831.73}
+    {"id":"l3x1","name":"Layer 1","locked":true,"blend":"add"},
+    {"id":"l3x4","name":"Layer 2","visible":false}
   ]
 }

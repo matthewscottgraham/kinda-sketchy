@@ -13,7 +13,7 @@ import {
 } from "@kinda-sketchy/document";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave, type SaveState } from "./autosave";
-import type { ProjectLocation, ProjectStorage } from "./storage";
+import type { ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
 
 /** Something only the user can decide. Closing the dialog chooses `cancel`. */
 export interface Question {
@@ -60,6 +60,9 @@ export interface Workspace {
   resolveConflict(): Promise<void>;
   forget(path: string): Promise<void>;
   showBackups(): Promise<void>;
+  /** Copies pictures into the open project. Reports problems itself and returns what was copied. */
+  importReferences(): Promise<ImportedReference[]>;
+  readReference(file: string): Promise<Uint8Array>;
   selectCanvas(id: Id): void;
   answer(answer: string): void;
   dismissError(): void;
@@ -323,6 +326,14 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
         await loadRecent();
       }),
     showBackups: () => alone(() => storage.showBackups()),
+    async importReferences() {
+      let made: ImportedReference[] = [];
+      await alone(async () => {
+        made = await storage.importReferences();
+      });
+      return made;
+    },
+    readReference: (file) => storage.readReference(file),
     selectCanvas: (id) => change({ canvas: id }),
     answer(answer) {
       store.setState({ question: null });

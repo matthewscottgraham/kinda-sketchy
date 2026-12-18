@@ -20,10 +20,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject, Workspace } from "../project/workspace";
+import type { ReferencePictures } from "./references";
+import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
 import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
 import type { Brushes } from "./brushes";
+import { runFill } from "./fillRunner";
 import { nativePenPressure } from "./penPressure";
 import type { CanvasPreferences } from "./preferences";
 import { IS_MAC } from "../shell/platform";
@@ -36,6 +39,8 @@ interface Props {
   workspace: Workspace;
   editing: Editing;
   brushes: Brushes;
+  colours: RecentColours;
+  pictures: ReferencePictures;
   preferences: StoreApi<CanvasPreferences>;
   /** Changes when the theme changes, so the colours are read again. */
   theme: string;
@@ -58,7 +63,13 @@ const CURSORS: Record<ToolId, string> = {
   brush: "crosshair",
   eraser: "crosshair",
   width: "default",
+  eyedropper: "crosshair",
+  gradient: "crosshair",
+  fill: "crosshair",
 };
+
+/** Tools where holding Alt picks up a colour instead. Shape tools use Alt to draw from the middle. */
+const ALT_PICKS = new Set<ToolId>(["brush", "fill"]);
 
 /** A curved arrow for turning, drawn here as CSS has none. Its middle is the hot spot. */
 const ROTATE = `url("data:image/svg+xml,${encodeURIComponent(
@@ -87,7 +98,18 @@ const DOUBLE_CLICK_MS = 400;
 /** Cmd on macOS and Ctrl elsewhere holds snapping off. */
 const snapKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey);
 
-export function CanvasPane({ index, kit, project, workspace, editing, brushes, preferences, theme }: Props) {
+export function CanvasPane({
+  index,
+  kit,
+  project,
+  workspace,
+  editing,
+  brushes,
+  colours,
+  pictures,
+  preferences,
+  theme,
+}: Props) {
   const element = useRef<HTMLCanvasElement>(null);
   const pane = useStore(editing.store, (s) => s.panes[index]);
   const toolId = useStore(editing.store, (s) => s.tool);
@@ -103,9 +125,12 @@ export function CanvasPane({ index, kit, project, workspace, editing, brushes, p
 
   const gpu = useRef<{ gr: GrDirectContext; surface: Surface; renderer: Renderer; ratio: number } | null>(null);
   const redraw = useRef<() => void>(() => {});
+  /** What a tool last told the user, so it can be taken away again without hiding anything else. */
+  const told = useRef<string | null>(null);
   const size = useRef({ width: 0, height: 0 });
   const tool = useRef<Tool>(createTool(toolId));
   const hand = useRef<Tool>(createTool("hand"));
+  const dropper = useRef<Tool>(createTool("eyedropper"));
   const dragging = useRef<Tool | null>(null);
   const [hover, setHover] = useState<Cursor | null>(null);
   /** The last press, for telling a double click. */
@@ -154,7 +179,30 @@ export function CanvasPane({ index, kit, project, workspace, editing, brushes, p
       style: () => editing.store.getState().style,
       brush: () => brushes.choice(),
       eraser: () => brushes.eraser(),
-      tell: (message) => workspace.store.setState({ error: message }),
+      gradient: () => editing.store.getState().gradient,
+      tell: (message) => {
+        told.current = message;
+        workspace.store.setState({ error: message });
+      },
+      untell: () => {
+        if (workspace.store.getState().error === told.current) workspace.store.setState({ error: null });
+      },
+      fillGap: () => editing.store.getState().fillGap,
+      runFill: (lines, at, gap) =>
+        runFill(lines, at, gap).then((result) => {
+          // The joins of an open area are shown once the answer comes back.
+          redraw.current();
+          return result;
+        }),
+      colourAt: (at) => gpu.current?.renderer.colourAt(open.state.canvases[id]!, at) ?? null,
+      pickColour: (colour, use) => {
+        if (use === "outline") editing.setStyle({ stroke: colour });
+        else {
+          editing.setStyle({ fill: colour });
+          brushes.setColor(colour);
+        }
+        colours.remember(colour);
+      },
     };
   }
 
@@ -242,9 +290,14 @@ export function CanvasPane({ index, kit, project, workspace, editing, brushes, p
         gpu.current.renderer.resize(surface);
         gpu.current.surface.delete();
         gpu.current = { ...gpu.current, surface, ratio };
-      } else gpu.current = { gr, surface, renderer: createRenderer(kit, surface), ratio };
+      } else gpu.current = { gr, surface, renderer: createRenderer(kit, surface, { picture: pictures.get }), ratio };
       draw();
     };
+    // A reference picture that finishes loading is drawn in place of the box that stood in for it.
+    const stopPictures = pictures.onLoad(() => {
+      gpu.current?.renderer.refresh();
+      request();
+    });
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     resize();
@@ -278,6 +331,7 @@ export function CanvasPane({ index, kit, project, workspace, editing, brushes, p
 
     return () => {
       observer.disconnect();
+      stopPictures();
       el.removeEventListener("wheel", wheel);
       cancelAnimationFrame(frame);
       clearTimeout(settle);
@@ -336,7 +390,12 @@ export function CanvasPane({ index, kit, project, workspace, editing, brushes, p
             e.timeStamp - last.time < DOUBLE_CLICK_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
           lastPress.current = { time: e.timeStamp, x: e.clientX, y: e.clientY, clicks: again ? last.clicks + 1 : 1 };
           // The middle button and a held Space always pan, whatever the tool.
-          dragging.current = e.button === 1 || spaceHeld.now() ? hand.current : tool.current;
+          dragging.current =
+            e.button === 1 || spaceHeld.now()
+              ? hand.current
+              : e.altKey && ALT_PICKS.has(toolId)
+                ? dropper.current
+                : tool.current;
           dragging.current.down(context(), pointer(e));
           redraw.current();
         }}

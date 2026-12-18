@@ -31,7 +31,7 @@ function touches(o: KnownObject, p: Point, slack: number): boolean {
   if (o.type === "group") return o.children.some((c) => c.type !== "unknown" && c.visible && touchesIn(c, p, slack));
   const path = outlineOf(o);
   if (!path) return false;
-  const filled = "fill" in o && o.fill !== null;
+  const filled = ("fill" in o && o.fill !== null) || o.type === "reference";
   if (filled && insidePath(path, p)) return true;
   return distanceToPath(path, p) <= lineWidthOf(o) / 2 + slack;
 }

@@ -53,6 +53,8 @@ export function outlineOf(o: SceneObject): Path | null {
       return [...pathOfNodes(o.nodes, o.closed), ...o.holes.flatMap((h) => pathOfNodes(h, true))];
     case "stroke":
       return strokePath(o);
+    case "reference":
+      return rectPath(o.width, o.height, 0);
     default:
       return null;
   }

@@ -16,11 +16,11 @@ const BACKUPS: usize = 10;
 
 type Reply<T> = Result<T, String>;
 
-struct Open {
+pub(crate) struct Open {
     session: Session<Disk>,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
     /// Set when the project must not be written to.
-    read_only: bool,
+    pub(crate) read_only: bool,
     /// Stops a second copy of the app from opening the same project. Freed when this is dropped.
     _lock: File,
 }
@@ -35,7 +35,7 @@ impl Projects {
     fn open(&self) -> MutexGuard<'_, Option<Open>> {
         self.open.lock().unwrap_or_else(|e| e.into_inner())
     }
-    fn with<T>(&self, act: impl FnOnce(&mut Open) -> Reply<T>) -> Reply<T> {
+    pub(crate) fn with<T>(&self, act: impl FnOnce(&mut Open) -> Reply<T>) -> Reply<T> {
         act(self.open().as_mut().ok_or("No project is open.")?)
     }
     fn pick(&self, path: &Path) {

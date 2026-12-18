@@ -60,7 +60,7 @@ describe("project files", () => {
 
   it("keep a folder name changed by hand until the canvas is renamed in the app", () => {
     const { files } = writeProject(randomState(3));
-    const folder = /canvases\/([^/]+)/.exec([...files.keys()][1]!)![1]!;
+    const folder = /canvases\/([^/]+)/.exec([...files.keys()].find((p) => p.startsWith("canvases/"))!)![1]!;
     const id = folder.split("--")[1]!;
     const moved = new Map([...files].map(([p, t]) => [p.replace(folder, `my-own-name--${id}`), t]));
     const read = readProject(moved);
@@ -71,6 +71,18 @@ describe("project files", () => {
     const changes = changedFiles(read.saved.files, writeProject(doc.state, read.saved.layout).files);
     expect(changes.filter((c) => c.text === null).every((c) => c.path.includes("my-own-name"))).toBe(true);
     expect(changes.some((c) => c.path === `canvases/cafe-noir--${id}/canvas.json`)).toBe(true);
+  });
+
+  it("keep palettes in their own files, in the project's order", () => {
+    const state = randomState(3);
+    const { files } = writeProject(state);
+    const palettes = [...files.keys()].filter((p) => p.startsWith("palettes/"));
+    expect(palettes).toHaveLength(state.project.palettes.length);
+    expect(readProject(files).state.project.palettes).toEqual(state.project.palettes);
+    const missing = new Map([...files].filter(([p]) => p !== palettes[0]));
+    expect(readProject(missing).problems).toEqual([
+      { file: `palettes/${state.project.palettes[0]!.id}`, message: "is listed in the project but missing" },
+    ]);
   });
 
   it("read the same with Windows line endings", () => {

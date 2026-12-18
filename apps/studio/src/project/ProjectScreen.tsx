@@ -1,4 +1,9 @@
+import { useMemo } from "react";
 import { useStore } from "zustand";
+import { ColourSourcesContext } from "../colour/ColourPicker";
+import { PalettesPanel } from "../colour/PalettesPanel";
+import { SidePanels } from "../canvas/SidePanels";
+import { ReferencesPanel } from "../canvas/ReferencesPanel";
 import { Divider } from "../canvas/Divider";
 import { LayersPanel } from "../canvas/LayersPanel";
 import { LIMITS } from "../canvas/layout";
@@ -38,37 +43,82 @@ export function ProjectScreen({
       onDone={parts.layout.keep}
     />
   );
+  const palettes = project.state.project.palettes;
+  const colours = useMemo(
+    () => ({
+      recent: parts.colours,
+      groups: palettes.flatMap((p) =>
+        p.groups.map((g) => ({
+          key: g.id,
+          name: palettes.length > 1 || p.groups.length > 1 ? `${p.name}: ${g.name}` : p.name,
+          swatches: g.swatches,
+        })),
+      ),
+    }),
+    [parts.colours, palettes],
+  );
   return (
-    <div className="project" style={{ gridTemplateColumns: `${sizes.canvases}px auto 1fr auto ${sizes.layers}px` }}>
-      <div className="project-bar">
-        <strong>{project.state.project.name}</strong>
-        <SaveStatus project={project} workspace={workspace} />
+    <ColourSourcesContext.Provider value={colours}>
+      <div className="project" style={{ gridTemplateColumns: `${sizes.canvases}px auto 1fr auto ${sizes.layers}px` }}>
+        <div className="project-bar">
+          <strong>{project.state.project.name}</strong>
+          <SaveStatus project={project} workspace={workspace} />
+        </div>
+        {readOnly !== null && (
+          <section className="notice" aria-label="Why this project is read-only">
+            <p>This project is read-only. {readOnly}</p>
+            {problems.length > 0 && (
+              <ul>
+                {problems.slice(0, SHOWN_PROBLEMS).map((p, i) => (
+                  <li key={i}>
+                    <code>
+                      {p.file}
+                      {p.line !== undefined && `, line ${p.line}`}
+                    </code>{" "}
+                    {p.message}
+                  </li>
+                ))}
+                {problems.length > SHOWN_PROBLEMS && <li>and {problems.length - SHOWN_PROBLEMS} more</li>}
+              </ul>
+            )}
+          </section>
+        )}
+        <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
+        <CanvasList project={project} commands={commands} workspace={workspace} />
+        {panel("canvases", "Resize canvas list", 1)}
+        <Stage project={project} workspace={workspace} theme={theme} {...parts} />
+        {panel("layers", "Resize layers panel", -1)}
+        <div className="side">
+          <LayersPanel project={project} editing={parts.editing} />
+          <SidePanels
+            panels={[
+              {
+                key: "palettes",
+                label: "Palettes",
+                content: (
+                  <PalettesPanel
+                    project={project}
+                    editing={parts.editing}
+                    brushes={parts.brushes}
+                    colours={parts.colours}
+                  />
+                ),
+              },
+              {
+                key: "references",
+                label: "References",
+                content: (
+                  <ReferencesPanel
+                    project={project}
+                    editing={parts.editing}
+                    onImport={() => commands.run("canvas.import-reference")}
+                  />
+                ),
+              },
+            ]}
+          />
+        </div>
       </div>
-      {readOnly !== null && (
-        <section className="notice" aria-label="Why this project is read-only">
-          <p>This project is read-only. {readOnly}</p>
-          {problems.length > 0 && (
-            <ul>
-              {problems.slice(0, SHOWN_PROBLEMS).map((p, i) => (
-                <li key={i}>
-                  <code>
-                    {p.file}
-                    {p.line !== undefined && `, line ${p.line}`}
-                  </code>{" "}
-                  {p.message}
-                </li>
-              ))}
-              {problems.length > SHOWN_PROBLEMS && <li>and {problems.length - SHOWN_PROBLEMS} more</li>}
-            </ul>
-          )}
-        </section>
-      )}
-      <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
-      <CanvasList project={project} commands={commands} workspace={workspace} />
-      {panel("canvases", "Resize canvas list", 1)}
-      <Stage project={project} workspace={workspace} theme={theme} {...parts} />
-      {panel("layers", "Resize layers panel", -1)}
-      <LayersPanel project={project} editing={parts.editing} />
-    </div>
+    </ColourSourcesContext.Provider>
   );
 }

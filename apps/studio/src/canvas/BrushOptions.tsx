@@ -2,6 +2,7 @@
 import { BRUSH_SIZE_MAX, BRUSH_SIZE_MIN } from "@kinda-sketchy/brushes";
 import { Segmented, StarIcon } from "@kinda-sketchy/ui";
 import { useStore } from "zustand";
+import { ColourField } from "../colour/ColourPicker";
 import { orderedPresets, type Brushes } from "./brushes";
 
 export function BrushOptions({ brushes }: { brushes: Brushes }) {
@@ -38,15 +39,10 @@ export function BrushOptions({ brushes }: { brushes: Brushes }) {
           <StarIcon filled={favourite} />
         </button>
       </div>
-      <label className="swatch-field">
+      <span className="swatch-field">
         Colour
-        <input
-          type="color"
-          aria-label="Brush colour"
-          value={state.color}
-          onChange={(e) => brushes.setColor(e.target.value)}
-        />
-      </label>
+        <ColourField label="Brush colour" value={state.color} onChange={(c) => brushes.setColor(c)} />
+      </span>
       <label className="number-field">
         Size
         <input

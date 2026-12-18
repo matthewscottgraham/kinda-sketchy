@@ -1,5 +1,5 @@
 // Projects that last until the page closes, for tests and for running the interface in a browser.
-import type { OpenResult, ProjectLocation, ProjectStorage } from "./storage";
+import type { ImportedReference, OpenResult, ProjectLocation, ProjectStorage } from "./storage";
 
 type Files = Map<string, string>;
 
@@ -11,6 +11,45 @@ export interface MemoryStorage extends ProjectStorage {
   /** What opening reports before it is given an answer. */
   interrupted: string[] | null;
   saves: number;
+  /** Reference pictures, by file name. */
+  pictures: Map<string, Uint8Array>;
+  /** Pictures the next import takes instead of asking. In a browser with none queued, it asks with a file picker. */
+  queued: { name: string; data: Uint8Array }[];
+}
+
+/** Asks for pictures with the browser's own file picker. */
+function pickInBrowser(): Promise<{ name: string; data: Uint8Array }[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg";
+    input.multiple = true;
+    input.onchange = async () =>
+      resolve(
+        await Promise.all(
+          [...(input.files ?? [])].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })),
+        ),
+      );
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
+/** A name made from the picture's contents, as the app names them on disk. */
+function referenceName(name: string, data: Uint8Array): ImportedReference | null {
+  const ext = data[0] === 0x89 && data[1] === 0x50 ? "png" : data[0] === 0xff && data[1] === 0xd8 ? "jpg" : null;
+  if (!ext) return null;
+  let hash = 0x811c9dc5;
+  for (const b of data) hash = Math.imul(hash ^ b, 0x01000193) >>> 0;
+  const stem = name.replace(/\.[^.]*$/, "");
+  const slug =
+    stem
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40)
+      .replace(/-$/, "") || "image";
+  return { file: `${slug}--${hash.toString(16).padStart(16, "0")}.${ext}`, name: stem };
 }
 
 const same = (a: Files, b: Files) => a.size === b.size && [...a].every(([path, text]) => b.get(path) === text);
@@ -28,6 +67,8 @@ export function createMemoryStorage(): MemoryStorage {
     failWith: null,
     interrupted: null,
     saves: 0,
+    pictures: new Map(),
+    queued: [],
     async create(name) {
       let path = `/${name}`;
       for (let n = 2; this.disk.has(path); n++) path = `/${name} ${n}`;
@@ -77,5 +118,24 @@ export function createMemoryStorage(): MemoryStorage {
     },
     async forget() {},
     async showBackups() {},
+    async importReferences() {
+      current();
+      const picked = this.queued.length
+        ? this.queued.splice(0)
+        : typeof document === "undefined"
+          ? []
+          : await pickInBrowser();
+      return picked.flatMap(({ name, data }) => {
+        const made = referenceName(name, data);
+        if (!made) throw `"${name}" is not a PNG or JPEG picture.`;
+        this.pictures.set(made.file, data);
+        return [made];
+      });
+    },
+    async readReference(file) {
+      const data = this.pictures.get(file);
+      if (!data) throw `Could not read the reference "${file}".`;
+      return data;
+    },
   };
 }

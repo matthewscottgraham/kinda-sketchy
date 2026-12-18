@@ -2,8 +2,8 @@
 import type { Canvas, DocumentState, Id, Layer, SceneObject } from "../types";
 import type { ProjectFiles } from "./changes";
 import { FORMAT_VERSION } from "./migrate";
-import { canvasPath, layerPath, PROJECT_FILE, stemOf } from "./paths";
-import { canvasTo, objectTo, projectTo, type Json } from "./shapes";
+import { canvasPath, layerPath, palettePath, PROJECT_FILE, stemOf } from "./paths";
+import { canvasTo, objectTo, paletteTo, projectTo, type Json } from "./shapes";
 
 /**
  * The file name in use for each canvas and layer. It stays until the canvas or layer is renamed here,
@@ -67,6 +67,8 @@ export function writeProject({ project, canvases }: DocumentState, before: Layou
   };
 
   files.set(PROJECT_FILE, format(projectTo(project, FORMAT_VERSION)));
+  for (const palette of project.palettes)
+    files.set(palettePath(stem(palette.id, palette.name)), format(paletteTo(palette)));
   for (const { id, name } of project.canvases) {
     const canvas = canvases[id];
     if (!canvas) throw new Error(`The project lists a canvas it does not have: ${name}`);

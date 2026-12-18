@@ -25,6 +25,7 @@ import {
 import { useState } from "react";
 import { useStore } from "zustand";
 import type { OpenProject } from "../project/workspace";
+import { AppearanceFields } from "./AppearanceFields";
 import type { Editing } from "./editing";
 
 /** Rows past this in one list are summed up, so a huge layer does not slow the panel. */
@@ -259,6 +260,7 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
           </li>
         ))}
       </ul>
+      <AppearanceFields project={project} canvas={canvas} selection={pane!.selection} layerId={active} />
       <footer className="layer-actions">
         <button
           type="button"

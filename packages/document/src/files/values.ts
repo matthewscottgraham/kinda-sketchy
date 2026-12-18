@@ -1,5 +1,6 @@
 // Checking and rounding the values in a file.
-import type { Extra, Matrix } from "../types";
+import { isColour } from "@kinda-sketchy/geometry";
+import { BLEND_MODES, type BlendMode, type Extra, type Matrix } from "../types";
 
 export type Json = Record<string, unknown>;
 
@@ -20,7 +21,8 @@ export const is = {
   record: isRecord,
   list,
   matrix: (v: unknown): v is Matrix => list(v) && v.length === 6 && v.every(number),
-  color: (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/.test(v),
+  color: isColour,
+  blend: (v: unknown): v is BlendMode => BLEND_MODES.includes(v as BlendMode),
 };
 
 export function field<T>(json: Json, name: string, check: (v: unknown) => v is T, usual?: T): T {
@@ -43,3 +45,13 @@ export function extraOf(json: Json, known: readonly string[]): { extra?: Extra }
   const names = Object.keys(json).filter((k) => !known.includes(k));
   return names.length ? { extra: Object.fromEntries(names.sort().map((k) => [k, json[k]])) } : {};
 }
+
+/** Blend and clip, left out of the file when an object or layer is drawn normally. */
+export const compositingTo = (c: { blend?: BlendMode; clip?: boolean }): Json => ({
+  blend: c.blend && c.blend !== "normal" ? c.blend : undefined,
+  clip: c.clip || undefined,
+});
+export const compositingFrom = (json: Json): { blend?: BlendMode; clip?: boolean } => ({
+  ...(json.blend === undefined ? {} : { blend: field(json, "blend", is.blend) }),
+  ...(json.clip === undefined ? {} : { clip: field(json, "clip", is.flag) }),
+});

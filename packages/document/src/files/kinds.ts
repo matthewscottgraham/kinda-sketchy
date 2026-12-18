@@ -1,10 +1,24 @@
 // How each type of object becomes JSON and back. A new type of object is a new entry here, and nothing else changes.
 import { isId } from "../ids";
-import type { BrushSettings, Extra, Group, KnownObject, Paint, PathNode, SceneObject, StrokeNode } from "../types";
+import type {
+  BrushSettings,
+  Extra,
+  Fill,
+  Gradient,
+  Group,
+  KnownObject,
+  Paint,
+  PathNode,
+  SceneObject,
+  StrokeNode,
+} from "../types";
 import { IDENTITY } from "../types";
-import { exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
+import { compositingFrom, compositingTo, exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
 
-type Base = Pick<KnownObject, "id" | "name" | "transform" | "opacity" | "visible" | "locked" | "extra">;
+type Base = Pick<
+  KnownObject,
+  "id" | "name" | "transform" | "opacity" | "visible" | "locked" | "blend" | "clip" | "extra"
+>;
 
 interface Kind<T extends KnownObject> {
   /** Fields of its own, in the order they are written. */
@@ -13,17 +27,47 @@ interface Kind<T extends KnownObject> {
   read(json: Json, base: Base): T;
 }
 
-const BASE = ["id", "type", "in", "name", "transform", "opacity", "visible", "locked"];
+const BASE = ["id", "type", "in", "name", "transform", "opacity", "visible", "locked", "blend", "clip"];
 
 const PAINT = ["fill", "stroke", "strokeWidth"];
+/** A gradient is written as its kind, two points and a list of [place, colour] stops. */
+const fillTo = (f: Fill) =>
+  typeof f === "string"
+    ? f
+    : {
+        kind: f.kind,
+        from: [px(f.from.x), px(f.from.y)],
+        to: [px(f.to.x), px(f.to.y)],
+        stops: f.stops.map((s) => [fine(s.at), s.colour]),
+      };
+/** Names the app gives pictures it copies in: nothing that could reach outside the references folder. */
+export const isReferenceFile = (v: unknown): v is string =>
+  typeof v === "string" && v.length <= 120 && /^[a-z0-9][a-z0-9.-]*\.(png|jpg)$/.test(v) && !v.includes("..");
+const isPoint = (v: unknown): v is [number, number] => is.list(v) && v.length === 2 && v.every(is.number);
+const isStop = (v: unknown): v is [number, string] => is.list(v) && v.length === 2 && is.share(v[0]) && is.color(v[1]);
+function fillFrom(v: unknown): Fill {
+  if (is.color(v)) return v;
+  if (!is.record(v)) throw new ShapeError('"fill" is not valid');
+  const [fx, fy] = field(v, "from", isPoint);
+  const [tx, ty] = field(v, "to", isPoint);
+  const stops = field(v, "stops", is.list);
+  if (stops.length < 2 || !stops.every(isStop)) throw new ShapeError('"fill" has gradient stops that are not valid');
+  return {
+    kind: field(v, "kind", (k): k is Gradient["kind"] => k === "linear" || k === "radial"),
+    from: { x: fx, y: fy },
+    to: { x: tx, y: ty },
+    stops: stops.map(([at, colour]) => ({ at, colour })).sort((a, b) => a.at - b.at),
+  };
+}
+
 const paintTo = (p: Paint): Json => ({
-  fill: p.fill ?? undefined,
+  fill: p.fill === null ? undefined : fillTo(p.fill),
   stroke: p.stroke ?? undefined,
   strokeWidth: p.strokeWidth === 1 ? undefined : fine(p.strokeWidth),
 });
 /** A missing fill or stroke means none. */
 const paintFrom = (json: Json): Paint => ({
-  fill: json.fill === undefined ? null : field(json, "fill", is.color),
+  fill: json.fill === undefined ? null : fillFrom(json.fill),
   stroke: json.stroke === undefined ? null : field(json, "stroke", is.color),
   strokeWidth: field(json, "strokeWidth", is.size, 1),
 });
@@ -156,6 +200,11 @@ const KINDS: Kinds = {
       ...paintFrom(json),
     }),
   },
+  reference: {
+    fields: ["file", "width", "height"],
+    write: (o) => ({ file: o.file, width: o.width, height: o.height }),
+    read: (json, base) => ({ type: "reference", ...base, file: field(json, "file", isReferenceFile), ...box(json) }),
+  },
   line: {
     fields: ["x1", "y1", "x2", "y2", "stroke", "strokeWidth"],
     write: (o) => ({
@@ -194,6 +243,7 @@ export function objectTo(o: SceneObject, parent?: string): Json {
     opacity: o.opacity === 1 ? undefined : fine(o.opacity),
     visible: o.visible ? undefined : false,
     locked: o.locked || undefined,
+    ...compositingTo(o),
     ...kindOf(o.type)!.write(o),
     ...o.extra,
   };
@@ -213,6 +263,7 @@ export function objectFrom(json: Json): SceneObject {
     opacity: field(json, "opacity", is.share, 1),
     visible: field(json, "visible", is.flag, true),
     locked: field(json, "locked", is.flag, false),
+    ...compositingFrom(json),
     ...extraOf(json, [...BASE, ...kind.fields]),
   };
   return kind.read(json, base);

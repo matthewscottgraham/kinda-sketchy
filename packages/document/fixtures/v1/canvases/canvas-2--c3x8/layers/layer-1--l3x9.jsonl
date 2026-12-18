@@ -1,8 +1,0 @@
-{"id":"h3xa","type":"polygon","transform":[1,0,0,1,1749.31,801.46],"opacity":0.64,"width":275.48,"height":50.46,"sides":5,"fill":"#8edf96","strokeWidth":8.97}
-{"id":"g3xb","type":"group","name":"Arm","opacity":0.5}
-{"id":"g3xc","type":"group","in":"g3xb","name":"Arm","opacity":0.5}
-{"id":"h3xd","type":"ellipse","in":"g3xc","transform":[1,0,0,1,517.14,586.87],"width":210.5,"height":220.26,"stroke":"#89cf25","strokeWidth":4.73}
-{"id":"s3xe","type":"stroke","in":"g3xc","transform":[1,0,0,1,32.95,-47.03],"color":"#ca2be6","brush":{"id":"colour","kind":"colour","size":7.5,"pressure":0.52,"taper":0.2},"seed":3014,"nodes":[[1242.15,630.86,1.65,-5.74,-1.65,5.74,0.084,1],[1236.53,632.58,6.08,3.72,-6.08,-3.72,0.55,1],[1230.09,633.66,-9.35,-0.7,9.35,0.7,0.89,1]]}
-{"id":"h3xf","type":"line","in":"g3xc","transform":[1,0,0,1,1791.15,318.66],"opacity":0.41,"x1":0,"y1":0,"x2":250.41,"y2":58.08,"stroke":"#89dbbc","strokeWidth":8.18}
-{"id":"h3xg","type":"rect","transform":[1,0,0,1,963.3,297.84],"width":180.9,"height":141.55,"fill":"#ba057b","strokeWidth":5.65}
-{"id":"h3xh","type":"ellipse","transform":[1,0,0,1,1688.01,725.14],"width":279.37,"height":35.44,"fill":"#26a474","strokeWidth":3.44}

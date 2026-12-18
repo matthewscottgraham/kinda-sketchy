@@ -1,4 +1,5 @@
 // The brush the next stroke is drawn with. Kept between runs of the app, not in the project.
+import { isColour } from "@kinda-sketchy/geometry";
 import { BRUSH_SIZE_MAX, BRUSH_SIZE_MIN, PRESETS, presetById } from "@kinda-sketchy/brushes";
 import type { BrushChoice, EraserChoice, EraserMode } from "@kinda-sketchy/editor";
 import { createStore } from "zustand/vanilla";
@@ -27,7 +28,6 @@ const USUAL: BrushState = {
 };
 const KEY = "brushes";
 
-const isHex = (v: unknown) => typeof v === "string" && /^#[0-9a-f]{6}$/.test(v);
 const validSize = (v: unknown) => typeof v === "number" && v >= BRUSH_SIZE_MIN && v <= BRUSH_SIZE_MAX;
 
 /** Settings saved by an older version keep what still makes sense. */
@@ -45,7 +45,7 @@ function load(): BrushState {
         ([id, size]) => known(id) && validSize(size),
       ),
     ),
-    color: isHex(saved.color) ? saved.color! : USUAL.color,
+    color: isColour(saved.color) ? saved.color! : USUAL.color,
     smoothing:
       typeof saved.smoothing === "number" && saved.smoothing >= 0 && saved.smoothing <= 1
         ? saved.smoothing

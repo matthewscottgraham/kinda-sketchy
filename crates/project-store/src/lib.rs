@@ -44,6 +44,7 @@ pub trait Fs {
 
 pub(crate) const PROJECT_FILE: &str = "project.json";
 pub(crate) const CANVASES: &str = "canvases";
+pub(crate) const PALETTES: &str = "palettes";
 /// Where new files wait until a save moves them into place.
 pub(crate) const SAVE_DIR: &str = ".save";
 
@@ -56,6 +57,9 @@ pub fn is_project_file(path: &str) -> bool {
             rest.split('/').all(plain)
                 && (rest.ends_with(".json") || rest.ends_with(".jsonl"))
                 && !rest.contains(char::is_control)
+        })
+        || path.strip_prefix(PALETTES).and_then(|p| p.strip_prefix('/')).is_some_and(|rest| {
+            plain(rest) && !rest.contains('/') && rest.ends_with(".json") && !rest.contains(char::is_control)
         })
 }
 
@@ -74,7 +78,9 @@ mod tests {
 
     #[test]
     fn only_project_files_count() {
-        for path in ["project.json", "canvases/a--b/canvas.json", "canvases/a--b/layers/ink--c.jsonl"] {
+        for path in
+            ["project.json", "canvases/a--b/canvas.json", "canvases/a--b/layers/ink--c.jsonl", "palettes/skin--d.json"]
+        {
             assert!(is_project_file(path), "{path}");
         }
         for path in [
@@ -89,6 +95,10 @@ mod tests {
             "canvases/a\tb.json",
             "canvases/notes.txt",
             "canvasesx/a.json",
+            "palettes/a/b.json",
+            "palettes/.x.json",
+            "palettes/notes.txt",
+            "palettes/../x.json",
         ] {
             assert!(!is_project_file(path), "{path}");
         }

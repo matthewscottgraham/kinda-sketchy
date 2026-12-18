@@ -1,10 +1,13 @@
 // The tools, and the style new shapes are drawn with. Changing the style also changes the selected shapes.
-import { changeObject, newId, type Canvas, type Edit, type KnownObject } from "@kinda-sketchy/document";
+import { newId } from "@kinda-sketchy/document";
 import type { Style } from "@kinda-sketchy/editor";
 import {
   BrushIcon,
   EllipseIcon,
   EraserIcon,
+  EyedropperIcon,
+  FillIcon,
+  GradientIcon,
   WidthIcon,
   HandIcon,
   LassoIcon,
@@ -22,7 +25,10 @@ import { fullTitle, type Commands } from "../commands/commands";
 import { shortcutLabel } from "../commands/shortcuts";
 import type { OpenProject } from "../project/workspace";
 import { IS_MAC } from "../shell/platform";
+import { ColourField } from "../colour/ColourPicker";
+import { GradientOptions } from "../colour/GradientOptions";
 import { ArrangeFields } from "./ArrangeFields";
+import { applyStyle } from "./style";
 import { BrushOptions, EraserOptions } from "./BrushOptions";
 import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
@@ -34,6 +40,9 @@ const ICONS: Record<string, ReactNode> = {
   brush: <BrushIcon />,
   eraser: <EraserIcon />,
   width: <WidthIcon />,
+  eyedropper: <EyedropperIcon />,
+  gradient: <GradientIcon />,
+  fill: <FillIcon />,
   rect: <RectangleIcon />,
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
@@ -42,20 +51,6 @@ const ICONS: Record<string, ReactNode> = {
 };
 
 type Field = keyof Style;
-
-/** Whether a shape has this part of the style. Lines always have an outline and never a fill. */
-function takes(o: KnownObject, field: Field, value: Style[Field]): boolean {
-  if (field === "sides") return o.type === "polygon";
-  if (o.type === "line") return field === "strokeWidth" || (field === "stroke" && value !== null);
-  return o.type === "rect" || o.type === "ellipse" || o.type === "polygon" || o.type === "path";
-}
-
-const LABELS: Record<Field, string> = {
-  fill: "Change Fill",
-  stroke: "Change Outline",
-  strokeWidth: "Change Outline Width",
-  sides: "Change Sides",
-};
 
 export function ToolBar({
   project,
@@ -70,24 +65,14 @@ export function ToolBar({
 }) {
   const tool = useStore(editing.store, (s) => s.tool);
   const style = useStore(editing.store, (s) => s.style);
+  const fillGap = useStore(editing.store, (s) => s.fillGap);
   const split = useStore(editing.store, (s) => s.panes.length > 1);
   // Changes made while one control has focus, such as dragging through colours, are one undo step.
   const gesture = useRef(newId());
   const fresh = () => (gesture.current = newId());
 
-  const set = <F extends Field>(field: F, value: Style[F]) => {
-    editing.setStyle({ [field]: value });
-    const pane = editing.current();
-    const canvas = pane.canvas && project.state.canvases[pane.canvas];
-    if (!canvas || project.readOnly !== null || !pane.selection.length) return;
-    const edits = pane.selection.map((id) =>
-      changeObject(LABELS[field], id, (o) => {
-        if (takes(o as KnownObject, field, value)) (o as unknown as Record<string, unknown>)[field] = value;
-      }),
-    );
-    const together: Edit<Canvas> = { label: LABELS[field], change: (c) => edits.forEach((e) => e.change(c)) };
-    project.doc.editCanvas(canvas.id, together, `${field}-${gesture.current}`);
-  };
+  const set = <F extends Field>(field: F, value: Style[F]) =>
+    applyStyle(project, editing, field, value, gesture.current);
 
   const control = { onFocus: fresh, onBlur: fresh };
   // Turning fill or outline back on brings back the colour it had.
@@ -97,42 +82,46 @@ export function ToolBar({
   // Kept as an element rather than a component, so the inputs keep focus while dragging through colours.
   const shapeOptions = (
     <>
-      <label className="swatch-field">
-        <input
-          type="checkbox"
-          checked={style.fill !== null}
-          onChange={(e) => set("fill", e.target.checked ? lastFill : null)}
-        />
-        Fill
-        <input
-          type="color"
-          aria-label="Fill colour"
+      <span className="swatch-field">
+        <label>
+          <input
+            type="checkbox"
+            checked={style.fill !== null}
+            onChange={(e) => set("fill", e.target.checked ? lastFill : null)}
+          />
+          Fill
+        </label>
+        <ColourField
+          label="Fill colour"
           value={style.fill ?? lastFill}
-          {...control}
-          onChange={(e) => {
-            setLastFill(e.target.value);
-            set("fill", e.target.value);
+          onOpen={fresh}
+          onDone={fresh}
+          onChange={(c) => {
+            setLastFill(c);
+            set("fill", c);
           }}
         />
-      </label>
-      <label className="swatch-field">
-        <input
-          type="checkbox"
-          checked={style.stroke !== null}
-          onChange={(e) => set("stroke", e.target.checked ? lastStroke : null)}
-        />
-        Outline
-        <input
-          type="color"
-          aria-label="Outline colour"
+      </span>
+      <span className="swatch-field">
+        <label>
+          <input
+            type="checkbox"
+            checked={style.stroke !== null}
+            onChange={(e) => set("stroke", e.target.checked ? lastStroke : null)}
+          />
+          Outline
+        </label>
+        <ColourField
+          label="Outline colour"
           value={style.stroke ?? lastStroke}
-          {...control}
-          onChange={(e) => {
-            setLastStroke(e.target.value);
-            set("stroke", e.target.value);
+          onOpen={fresh}
+          onDone={fresh}
+          onChange={(c) => {
+            setLastStroke(c);
+            set("stroke", c);
           }}
         />
-      </label>
+      </span>
       <label className="number-field">
         Width
         <input
@@ -188,6 +177,41 @@ export function ToolBar({
           <BrushOptions brushes={brushes} />
         ) : tool === "eraser" ? (
           <EraserOptions brushes={brushes} />
+        ) : tool === "fill" ? (
+          <>
+            <span className="swatch-field">
+              Colour
+              <ColourField
+                label="Fill colour"
+                value={style.fill ?? lastFill}
+                onChange={(c) => {
+                  setLastFill(c);
+                  editing.setStyle({ fill: c });
+                }}
+              />
+            </span>
+            <label className="number-field" title="The widest gap between line ends that is closed">
+              Gap
+              <input
+                type="number"
+                min={1}
+                max={200}
+                step={1}
+                value={fillGap}
+                onChange={(e) => {
+                  const v = e.target.valueAsNumber;
+                  if (v >= 1 && v <= 200) editing.setFillGap(v);
+                }}
+              />
+            </label>
+            <span className="tool-hint">Click inside line art or a shape. Alt-click picks up a colour.</span>
+          </>
+        ) : tool === "gradient" ? (
+          <GradientOptions project={project} editing={editing} />
+        ) : tool === "eyedropper" ? (
+          <span className="tool-hint">
+            Click to pick up a colour for fills and brushes. Shift-click picks it for outlines.
+          </span>
         ) : tool === "width" ? (
           <span className="tool-hint">Drag away from a stroke to widen it there, towards it to narrow it.</span>
         ) : (

@@ -1,7 +1,7 @@
 // What the user is doing to the open project: the tool, the style for new shapes, and what each pane shows.
 // None of this is saved in the project.
 import { findObject, type Canvas, type Id } from "@kinda-sketchy/document";
-import type { Style, ToolId, View } from "@kinda-sketchy/editor";
+import type { GradientChoice, Style, ToolId, View } from "@kinda-sketchy/editor";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Workspace } from "../project/workspace";
 
@@ -22,12 +22,18 @@ export interface EditingState {
   focused: number;
   /** The layer new shapes go into, for each canvas. */
   layers: Readonly<Record<Id, Id>>;
+  /** What the gradient tool gives shapes. */
+  gradient: GradientChoice;
+  /** The widest gap between line ends the fill tool closes, in canvas pixels. */
+  fillGap: number;
 }
 
 export interface Editing {
   store: StoreApi<EditingState>;
   setTool(tool: ToolId): void;
   setStyle(change: Partial<Style>): void;
+  setGradient(change: Partial<GradientChoice>): void;
+  setFillGap(gap: number): void;
   focus(pane: number): void;
   toggleSplit(): void;
   select(pane: number, ids: readonly Id[]): void;
@@ -43,6 +49,15 @@ export interface Editing {
 }
 
 const STYLE: Style = { fill: "#c77b58", stroke: null, strokeWidth: 2, sides: 6 };
+/** The gap size decision 0003 was measured at. */
+export const FILL_GAP = 24;
+const GRADIENT: GradientChoice = {
+  kind: "linear",
+  stops: [
+    { at: 0, colour: "#c77b58" },
+    { at: 1, colour: "#f2d3a2" },
+  ],
+};
 const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], points: [], views: {} });
 
 export function createEditing(workspace: Workspace): Editing {
@@ -52,6 +67,8 @@ export function createEditing(workspace: Workspace): Editing {
     panes: [blank(workspace.store.getState().project?.canvas ?? null)],
     focused: 0,
     layers: {},
+    gradient: GRADIENT,
+    fillGap: FILL_GAP,
   }));
   const change = (fn: (s: EditingState) => Partial<EditingState>) => store.setState((s) => fn(s));
   const updatePane = (index: number, fn: (p: Pane) => Pane) =>
@@ -94,6 +111,8 @@ export function createEditing(workspace: Workspace): Editing {
     sizes: new Map(),
     setTool: (tool) => store.setState({ tool }),
     setStyle: (style) => change((s) => ({ style: { ...s.style, ...style } })),
+    setFillGap: (fillGap) => store.setState({ fillGap }),
+    setGradient: (gradient) => change((s) => ({ gradient: { ...s.gradient, ...gradient } })),
     focus(pane) {
       const s = store.getState();
       if (pane === s.focused || !s.panes[pane]) return;

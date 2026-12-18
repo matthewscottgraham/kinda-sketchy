@@ -20,6 +20,15 @@ export const stemOf = (name: string, id: string) => `${slug(name)}--${id}`;
 export const canvasPath = (canvas: string) => `canvases/${canvas}/${CANVAS_FILE}`;
 export const layerPath = (canvas: string, layer: string) => `canvases/${canvas}/layers/${layer}.jsonl`;
 
+export const palettePath = (palette: string) => `palettes/${palette}.json`;
+
+/** The palette a path names. */
+export function parsePalettePath(path: string): { stem: string; id: string } | null {
+  const stem = /^palettes\/([^/]+)\.json$/.exec(path)?.[1];
+  const id = stem && idOf(stem);
+  return id ? { stem, id } : null;
+}
+
 const idOf = (stem: string) => /--([a-z0-9]+)$/.exec(stem)?.[1];
 
 /** The canvas folder a path is in, when it names that canvas or one of its layers. */

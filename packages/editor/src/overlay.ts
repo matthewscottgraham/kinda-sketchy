@@ -12,6 +12,7 @@ import {
   type Rect,
   type Segment,
 } from "@kinda-sketchy/geometry";
+import { gradientEnds } from "./gradient";
 import { pointTarget } from "./points";
 import type { ToolOverlay } from "./tools";
 import { HANDLE_SIZE, handlePoint, selectionFrame, visibleHandles } from "./transform";
@@ -205,6 +206,39 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
     marks.push(
       { path: circle, stroke: colours.handleFill, width: 3 },
       { path: circle, stroke: colours.ring, width: 1 },
+    );
+  }
+  if (tool.joins?.length) {
+    const path: Segment[] = tool.joins.flatMap(([a, b]) => [
+      { kind: "move" as const, to: apply(screen, a) },
+      { kind: "line" as const, to: apply(screen, b) },
+    ]);
+    marks.push({ path, stroke: colours.handleFill, width: 4 }, { path, stroke: colours.snap, width: 2 });
+  }
+  if (tool.gradient && selection.length === 1) {
+    const ends = gradientEnds(canvas, selection[0]!);
+    if (ends) {
+      const [a, b] = [apply(screen, ends.from), apply(screen, ends.to)];
+      const line: Path = [
+        { kind: "move", to: a },
+        { kind: "line", to: b },
+      ];
+      marks.push(
+        { path: line, stroke: colours.handleFill, width: 3 },
+        { path: line, stroke: colours.selection, width: 1 },
+        { path: dot(a, 4.5), fill: colours.handleFill, stroke: colours.selection, width: 1 },
+        { path: dot(b, 4.5), fill: colours.selection, stroke: colours.handleFill, width: 1 },
+      );
+    }
+  }
+  if (tool.sample) {
+    // A disc of the colour above the pointer, clear of the finger or pen.
+    const at = apply(screen, tool.sample.at);
+    const disc = dot({ x: at.x, y: at.y - 34 }, 16);
+    marks.push(
+      ...(tool.sample.colour ? [{ path: disc, fill: tool.sample.colour }] : []),
+      { path: disc, stroke: colours.handleFill, width: 3 },
+      { path: disc, stroke: colours.ring, width: 1 },
     );
   }
   return marks;

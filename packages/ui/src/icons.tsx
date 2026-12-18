@@ -83,6 +83,27 @@ export const WidthIcon = (p: Props) => (
     <path d="M8 2.5v1.5M8 8.5v5M6.5 12l1.5 1.5L9.5 12" />
   </Icon>
 );
+export const EyedropperIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M10 3.5l2.5 2.5" />
+    <path d="M11 2.2a1.6 1.6 0 0 1 2.8 2.8L12.2 6.6 9.4 3.8z" />
+    <path d="M10.6 5 4 11.6 3.2 14l-.7-.5.5-.7L5.4 12" />
+  </Icon>
+);
+export const FillIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M7 2.5 12.5 8 7.5 13 2 7.5z" />
+    <path d="M2 7.5h10.5" />
+    <path d="M13.5 10.5c.8 1.1 1 1.7 1 2.1a1 1 0 0 1-2 0c0-.4.2-1 1-2.1z" />
+  </Icon>
+);
+export const GradientIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+    <path d="M5 5.5v5M7.5 5.5v5" />
+    <path d="M10 5.5v.01M10 8v.01M10 10.5v.01M12 6.7v.01M12 9.3v.01" />
+  </Icon>
+);
 export const StarIcon = ({ filled, ...p }: Props & { filled?: boolean }) => (
   <Icon {...p}>
     <path

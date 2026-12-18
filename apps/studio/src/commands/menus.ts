@@ -1,4 +1,5 @@
 // What is in the menus. The native menu bar and the in-app menu are both made from this.
+import { TOOL_LIST } from "./canvasCommands";
 
 /** Items the system provides and runs itself. */
 export type SystemItem = "About" | "Hide" | "HideOthers" | "Cut" | "Copy" | "Paste" | "Minimize" | "Fullscreen";
@@ -104,11 +105,7 @@ export const MENUS: MenuGroup[] = [
   {
     title: "Tools",
     entries: [
-      ...["select", "point", "lasso", "brush", "eraser", "width", "rect", "ellipse", "polygon", "line", "hand"].map(
-        (t) => ({
-          command: `tool.${t}`,
-        }),
-      ),
+      ...TOOL_LIST.map((t) => ({ command: `tool.${t.id}` })),
       "separator",
       { command: "brush.smaller" },
       { command: "brush.larger" },
@@ -141,6 +138,7 @@ export const MENUS: MenuGroup[] = [
       { command: "canvas.down" },
       "separator",
       { command: "canvas.settings" },
+      { command: "canvas.import-reference" },
       "separator",
       { command: "canvas.delete" },
     ],

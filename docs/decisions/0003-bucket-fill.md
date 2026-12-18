@@ -48,3 +48,5 @@ The random shapes were not used for tuning. A second new set gave the chosen met
 - Keep the 20 areas and the random shapes as automated tests.
 
 All code was written for this project. No outside code or assets were used for the fill.
+
+**Built in milestone 6:** the method is in `packages/fill` and gives the same answers as S3: 19 of the 20 areas, with the tiny area the one that fails. It runs in a Web Worker. A click inside a shape with no lines drawn over it changes that shape's fill, and a click on an area filled before changes its colour. New fills go under the lowest stroke or line in the target layer. The gap is set in the tool bar, 24 canvas pixels by default. When an area is open, the joins it tried are shown until the next click. Gap size in screen units is still to try.

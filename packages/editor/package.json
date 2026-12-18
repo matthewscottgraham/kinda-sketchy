@@ -10,6 +10,7 @@
   "dependencies": {
     "@kinda-sketchy/brushes": "*",
     "@kinda-sketchy/document": "*",
+    "@kinda-sketchy/fill": "*",
     "@kinda-sketchy/geometry": "*"
   }
 }

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eraseStroke, ringsToOutlines, strokeOutline } from "@kinda-sketchy/brushes";
-import type { BrushKind, PathShape, Stroke, StrokeNode } from "@kinda-sketchy/document";
+import type { BrushKind, Group, PathShape, Reference, SceneObject, Stroke, StrokeNode } from "@kinda-sketchy/document";
 import { createRenderer, mergeOutline, type Frame, type Look } from "./index";
 import { difference, loadCanvasKit, pixelsOf } from "./testing";
 
@@ -280,5 +280,235 @@ describe("brushes", () => {
     surface.delete();
     expect(first).toBeLessThan(5000);
     expect(again).toBeLessThan(first);
+  });
+});
+
+describe("reading colours", () => {
+  it("gives the artwork's colour without the checks behind see-through parts", () => {
+    const surface = ck.MakeSurface(20, 20)!;
+    const renderer = createRenderer(ck, surface);
+    const canvas = canvasOf([rect("a", 10, 10), rect("b", 30, 10, { fill: "#0000ff80" })], { background: null });
+    expect(renderer.colourAt(canvas, { x: 20, y: 20 })).toBe("#ff0000");
+    // Half see-through blue over red mixes; over nothing it reads as the blue alone.
+    expect(renderer.colourAt(canvas, { x: 45, y: 20 })).toBe("#7f0080");
+    expect(renderer.colourAt(canvas, { x: 60, y: 20 })).toBe("#0000ff");
+    expect(renderer.colourAt(canvas, { x: 100, y: 70 })).toBeNull();
+    expect(renderer.colourAt({ ...canvas, background: "#ffffff" }, { x: 100, y: 70 })).toBe("#ffffff");
+    expect(renderer.colourAt(canvas, { x: -5, y: 20 })).toBeNull();
+    renderer.dispose();
+    surface.delete();
+  });
+});
+
+describe("blend modes and clipping", () => {
+  const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(Math.abs(v - want[i]!)).toBeLessThan(3));
+
+  it("mix an object with what is under it", () => {
+    const under = rect("a", 0, 0, { width: 100, height: 60, fill: "#808080" });
+    const modes = { multiply: [128, 0, 0, 255], screen: [255, 128, 128, 255], difference: [127, 128, 128, 255] };
+    for (const [blend, want] of Object.entries(modes)) {
+      const top = rect("b", 0, 0, { fill: "#ff0000", blend: blend as Rectangle["blend"] });
+      near(draw({ canvas: canvasOf([under, top]) }).at(20, 20), want);
+    }
+  });
+
+  it("never mixes with the squares behind a see-through canvas", () => {
+    const top = rect("b", 0, 0, { fill: "#ff0000", blend: "multiply" });
+    const plain = draw({ canvas: canvasOf([{ ...top, blend: undefined }], { background: null }) });
+    const mixed = draw({ canvas: canvasOf([top], { background: null }) });
+    for (const [x, y] of [
+      [12, 12],
+      [20, 12],
+      [12, 20],
+      [30, 30],
+    ])
+      expect(mixed.at(x!, y!)).toEqual(plain.at(x!, y!));
+  });
+
+  it("show a clipped object only where the one below it has paint", () => {
+    const base = rect("a", 0, 0, { width: 40, height: 30, fill: "#00ff00" });
+    const clipped = rect("b", 20, 0, { width: 60, height: 30, fill: "#0000ff", clip: true });
+    const { at } = draw({ canvas: canvasOf([base, clipped]) });
+    expect(at(15, 20)).toEqual([0, 255, 0, 255]);
+    expect(at(40, 20)).toEqual([0, 0, 255, 255]);
+    // Past the base, the white background shows.
+    expect(at(70, 20)).toEqual([255, 255, 255, 255]);
+    // A hidden base hides what is clipped to it.
+    expect(draw({ canvas: canvasOf([{ ...base, visible: false }, clipped]) }).at(40, 20)).toEqual([255, 255, 255, 255]);
+    // With nothing below, it is drawn as usual.
+    expect(draw({ canvas: canvasOf([clipped]) }).at(70, 20)).toEqual([0, 0, 255, 255]);
+  });
+
+  it("clip a layer to the layer below", () => {
+    const c = createCanvas(120, 80);
+    const layer = c.layers[0]!;
+    const canvas: Canvas = {
+      ...c,
+      layers: [
+        { ...layer, objects: [rect("a", 0, 0, { fill: "#00ff00" })] },
+        { ...layer, id: "l2", clip: true, blend: "multiply", objects: [rect("b", 20, 0, { fill: "#ff00ff" })] },
+      ],
+    };
+    const { at } = draw({ canvas });
+    expect(at(15, 20)).toEqual([0, 255, 0, 255]);
+    expect(at(40, 20)).toEqual([0, 0, 0, 255]);
+    expect(at(60, 20)).toEqual([255, 255, 255, 255]);
+  });
+
+  it("look right side by side", () => {
+    const objects: KnownObject[] = [];
+    (["normal", "multiply", "screen", "overlay", "darken", "lighten", "add", "difference"] as const).forEach(
+      (blend, i) => {
+        const x = (i % 4) * 30;
+        const y = Math.floor(i / 4) * 40;
+        objects.push(
+          rect(`u${i}`, x, y, { width: 26, height: 36, fill: "#3b6fb6" }),
+          rect(`t${i}`, x + 6, y + 6, { width: 20, height: 24, fill: "#e0a040c0", blend }),
+        );
+      },
+    );
+    matchesPicture("blend-modes", draw({ canvas: canvasOf(objects) }));
+  });
+});
+
+describe("gradients", () => {
+  it("run between their two points in the shape's own space", () => {
+    const stops = [
+      { at: 0, colour: "#ff0000" },
+      { at: 1, colour: "#0000ff" },
+    ];
+    const linear = rect("a", 20, 10, {
+      width: 80,
+      height: 40,
+      fill: { kind: "linear", from: { x: 0, y: 0 }, to: { x: 80, y: 0 }, stops },
+    });
+    const { at } = draw({ canvas: canvasOf([linear]) });
+    const near = (got: number[], want: number[]) =>
+      got.forEach((v, i) => expect(Math.abs(v - want[i]!)).toBeLessThanOrEqual(10));
+    near(at(31, 30), [255, 0, 0, 255]);
+    near(at(109, 30), [0, 0, 255, 255]);
+    const middle = at(70, 30);
+    expect(middle[0]).toBeGreaterThan(100);
+    expect(middle[2]).toBeGreaterThan(100);
+
+    const radial = {
+      ...linear,
+      fill: { kind: "radial" as const, from: { x: 40, y: 20 }, to: { x: 60, y: 20 }, stops },
+    };
+    const r = draw({ canvas: canvasOf([radial]) });
+    near(r.at(70, 40), [255, 0, 0, 255]);
+    near(r.at(31, 21), [0, 0, 255, 255]);
+  });
+});
+
+describe("references", () => {
+  /** A bright magenta picture, a colour nothing else in these tests uses. */
+  const MAGENTA = [255, 0, 255, 255];
+  let picture: import("canvaskit-wasm").Image;
+  beforeAll(() => {
+    const pixels = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < pixels.length; i += 4) pixels.set(MAGENTA, i);
+    picture = ck.MakeImage(
+      {
+        width: 8,
+        height: 8,
+        colorType: ck.ColorType.RGBA_8888,
+        alphaType: ck.AlphaType.Unpremul,
+        colorSpace: ck.ColorSpace.SRGB,
+      },
+      pixels,
+      32,
+    )!;
+  });
+
+  const ref = (id: string, extra: Partial<Reference> = {}): Reference => ({
+    type: "reference",
+    id,
+    ...base,
+    transform: [1, 0, 0, 1, 10, 10],
+    file: "sketch--0000000000000001.png",
+    width: 80,
+    height: 50,
+    ...extra,
+  });
+  const strip = (list: readonly SceneObject[]): SceneObject[] =>
+    list
+      .filter((o) => o.type !== "reference")
+      .map((o) => (o.type === "group" ? { ...o, children: strip(o.children) } : o));
+  const renderer = () => createRenderer(ck, ck.MakeSurface(10, 10)!, { picture: () => picture });
+
+  /** Every place a reference can sit, alone and next to the things it could change. */
+  function arrangements(): [string, Canvas][] {
+    const two = (objects: SceneObject[], layer: Partial<Layer> = {}) => canvasOf(objects as KnownObject[], {}, layer);
+    const group = (children: SceneObject[], extra: Partial<Group> = {}): Group => ({
+      type: "group",
+      id: "g",
+      ...base,
+      transform: [1, 0, 0, 1, 5, 5],
+      children,
+      ...extra,
+    });
+    const layered = (bottom: SceneObject[], top: SceneObject[], topLayer: Partial<Layer> = {}): Canvas => {
+      const c = { ...createCanvas(120, 80), background: null };
+      const layer = c.layers[0]!;
+      return {
+        ...c,
+        layers: [
+          { ...layer, objects: bottom },
+          { ...layer, id: "top", objects: top, ...topLayer },
+        ],
+      };
+    };
+    return [
+      ["alone", two([ref("r")])],
+      ["on top", two([rect("a", 20, 20), ref("r")])],
+      ["at the bottom", two([ref("r"), rect("a", 20, 20)])],
+      ["between", two([rect("a", 0, 0), ref("r"), rect("b", 40, 30, { fill: "#00ff00" })])],
+      ["faded", two([ref("r", { opacity: 0.4 }), rect("a", 20, 20)])],
+      ["scaled past the edge", two([ref("r", { transform: [3, 0, 0, 3, -20, -20] })])],
+      ["with a blend mode", two([rect("a", 20, 20), ref("r", { blend: "multiply" })])],
+      ["as the base of a clip", two([ref("r"), rect("a", 20, 20, { clip: true })])],
+      ["clipped to a shape", two([rect("a", 20, 20), ref("r", { clip: true })])],
+      ["in a group", two([group([rect("a", 0, 0), ref("r")])])],
+      ["in a faded group", two([group([ref("r"), rect("a", 0, 0)], { opacity: 0.5 })])],
+      ["in a nested group", two([group([group([ref("r")], { id: "h" }), rect("a", 30, 30)])])],
+      ["hidden", two([ref("r", { visible: false }), rect("a", 20, 20)])],
+      ["locked", two([ref("r", { locked: true })])],
+      ["in a layer of its own", layered([rect("a", 10, 10)], [ref("r")])],
+      ["in a layer with a blend mode", layered([rect("a", 10, 10)], [ref("r")], { blend: "screen" })],
+      ["in a clipped layer", layered([rect("a", 10, 10)], [ref("r"), rect("b", 30, 30)], { clip: true })],
+      ["in a hidden layer", layered([rect("a", 10, 10)], [ref("r")], { visible: false })],
+      ["on a see-through canvas", { ...two([ref("r"), rect("a", 20, 20)]), background: null }],
+    ];
+  }
+
+  it("show on the canvas", () => {
+    const r = renderer();
+    expect(r.colourAt(canvasOf([ref("r") as KnownObject]), { x: 30, y: 30 })).toBe("#ff00ff");
+    r.dispose();
+  });
+
+  it("never appear in an export, wherever they are", () => {
+    const r = renderer();
+    for (const [name, canvas] of arrangements()) {
+      const exported = r.exportPixels(canvas, 2)!;
+      const without = r.exportPixels(
+        { ...canvas, layers: canvas.layers.map((l) => ({ ...l, objects: strip(l.objects) })) },
+        2,
+      )!;
+      expect([name, exported.width, exported.height]).toEqual([name, 240, 160]);
+      expect([name, difference(exported.pixels, without.pixels, 0)]).toEqual([name, 0]);
+      for (let i = 0; i < exported.pixels.length; i += 4) {
+        const [red, green, blue] = exported.pixels.slice(i, i + 3);
+        if (red! > 200 && green! < 60 && blue! > 200) throw new Error(`A reference shows in the export "${name}"`);
+      }
+    }
+    r.dispose();
+  });
+
+  it("draw a box with a cross while the picture loads", () => {
+    const r = createRenderer(ck, ck.MakeSurface(10, 10)!);
+    expect(r.colourAt(canvasOf([ref("r") as KnownObject]), { x: 30, y: 30 })).not.toBe("#ff00ff");
+    r.dispose();
   });
 });

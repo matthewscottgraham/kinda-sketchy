@@ -2,9 +2,12 @@
 import {
   boundsOf,
   outlineOf,
+  type BlendMode,
   type Canvas,
+  type Gradient,
   type KnownObject,
   type Layer,
+  type Reference,
   type SceneObject,
   type Stroke,
 } from "@kinda-sketchy/document";
@@ -14,7 +17,9 @@ import {
   transformRect,
   intersects,
   type Matrix,
+  formatColour,
   type Path,
+  type Point,
   type Rect,
 } from "@kinda-sketchy/geometry";
 import { pencilStamps, STAMP_PIXELS, stampTexture, strokeOutline } from "@kinda-sketchy/brushes";
@@ -63,6 +68,15 @@ export interface Renderer {
   draw(frame: Frame, quality?: Quality): number;
   /** The screen surface changed size. */
   resize(surface: CK.Surface): void;
+  /** The colour of the artwork at a point on the canvas, as solid "#rrggbb", or null where nothing is drawn. */
+  colourAt(canvas: Canvas, at: Point): string | null;
+  /**
+   * The canvas as it is exported: `scale` pixels for each canvas pixel, as unpremultiplied RGBA rows. References are
+   * always left out. Every export goes through here.
+   */
+  exportPixels(canvas: Canvas, scale?: number): { width: number; height: number; pixels: Uint8Array } | null;
+  /** Something the drawing depends on changed outside the canvas, such as a reference picture loading. */
+  refresh(): void;
   /** How many outlines are held, for leak tests. */
   readonly held: number;
   dispose(): void;
@@ -76,12 +90,20 @@ interface Drawing {
 
 const ck3x3 = ([a, b, c, d, e, f]: Matrix) => [a, c, e, b, d, f, 0, 0, 1];
 
-export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer {
+export interface RendererOptions {
+  /** The picture for a reference file, or null while it loads or if it is missing. */
+  picture?: (file: string) => CK.Image | null;
+}
+
+export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: RendererOptions = {}): Renderer {
+  /** Set while exporting, when references are left out. */
+  let exporting = false;
   let screen = surface;
   let content: CK.Surface | null = null;
   let picture: { image: CK.Image; canvas: Canvas; view: Matrix; look: Look; preview: Frame["preview"] } | null = null;
   const paths = new Map<SceneObject, CK.Path>();
   const strokes = new Map<SceneObject, Drawing>();
+  const gradients = new Map<SceneObject, CK.Paint>();
   const used = new Set<SceneObject>();
   const paints = new Map<string, CK.Paint>();
   const checkers = new Map<string, CK.Shader>();
@@ -89,6 +111,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
   scratch.setAntiAlias(true);
 
   let stamps: CK.Image | null = null;
+  /** One pixel, for reading colours. */
+  let probe: CK.Surface | null = null;
 
   const contentSurface = () => (content ??= screen.makeSurface(screen.imageInfo()));
 
@@ -217,8 +241,35 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
     return p;
   }
 
+  /** A paint for a gradient fill. Kept for as long as the object, as gradients change while they are dragged. */
+  function gradientPaint(o: SceneObject, g: Gradient): CK.Paint {
+    used.add(o);
+    let p = gradients.get(o);
+    if (!p) {
+      p = new ck.Paint();
+      p.setAntiAlias(true);
+      const colours = g.stops.map((s) => ck.parseColorString(s.colour));
+      const places = g.stops.map((s) => s.at);
+      const reach = Math.hypot(g.to.x - g.from.x, g.to.y - g.from.y);
+      const shader =
+        g.kind === "radial"
+          ? ck.Shader.MakeRadialGradient(
+              [g.from.x, g.from.y],
+              Math.max(reach, 0.01),
+              colours,
+              places,
+              ck.TileMode.Clamp,
+            )
+          : ck.Shader.MakeLinearGradient([g.from.x, g.from.y], [g.to.x, g.to.y], colours, places, ck.TileMode.Clamp);
+      p.setShader(shader);
+      shader.delete();
+      gradients.set(o, p);
+    }
+    return p;
+  }
+
   /** The paints an object is drawn with, in order. */
-  function paintsOf(o: Exclude<KnownObject, Stroke>): CK.Paint[] {
+  function paintsOf(o: Exclude<KnownObject, Stroke | Reference>): CK.Paint[] {
     switch (o.type) {
       case "line":
         return [paint(o.stroke, "stroke", o.strokeWidth, true)];
@@ -226,7 +277,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
         return [];
       default:
         return [
-          ...(o.fill === null ? [] : [paint(o.fill, "fill")]),
+          ...(o.fill === null ? [] : [typeof o.fill === "string" ? paint(o.fill, "fill") : gradientPaint(o, o.fill)]),
           ...(o.stroke === null ? [] : [paint(o.stroke, "stroke", o.strokeWidth)]),
         ];
     }
@@ -241,15 +292,118 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
     c.restore();
   }
 
+  const BLENDS: Record<BlendMode, CK.EmbindEnumEntity> = {
+    normal: ck.BlendMode.SrcOver,
+    multiply: ck.BlendMode.Multiply,
+    screen: ck.BlendMode.Screen,
+    overlay: ck.BlendMode.Overlay,
+    darken: ck.BlendMode.Darken,
+    lighten: ck.BlendMode.Lighten,
+    add: ck.BlendMode.Plus,
+    difference: ck.BlendMode.Difference,
+  };
+  const blendPaints = new Map<CK.EmbindEnumEntity, CK.Paint>();
+  /** A paint for a layer that is put down with a blend mode when it is restored. */
+  function blendPaint(mode: CK.EmbindEnumEntity): CK.Paint {
+    let p = blendPaints.get(mode);
+    if (!p) {
+      p = new ck.Paint();
+      p.setBlendMode(mode);
+      blendPaints.set(mode, p);
+    }
+    return p;
+  }
+  /** Draws into a layer that is put down with a blend mode, when the mode is not normal. */
+  function withBlend(c: CK.Canvas, mode: BlendMode | undefined, draw: () => void) {
+    if (!mode || mode === "normal") return draw();
+    c.saveLayer(blendPaint(BLENDS[mode]));
+    draw();
+    c.restore();
+  }
+
+  /**
+   * Draws a list bottom first. Something marked `clip` shows only where the nearest unclipped item below it has paint.
+   * The base and what is clipped to it are mixed together first, then put down with the base's blend mode. Each
+   * clipped item mixes into that with its own mode. Hiding the base hides what is clipped to it.
+   */
+  function drawStack<T>(
+    c: CK.Canvas,
+    items: readonly T[],
+    look: (item: T) => { shown: boolean; blend?: BlendMode; clip?: boolean },
+    draw: (item: T) => void,
+  ) {
+    for (let i = 0; i < items.length; i++) {
+      const base = items[i]!;
+      let end = i + 1;
+      while (end < items.length && look(items[end]!).clip) end++;
+      const clipped = items.slice(i + 1, end).filter((k) => look(k).shown);
+      i = end - 1;
+      const { shown, blend } = look(base);
+      if (!shown) continue;
+      withBlend(c, blend, () => {
+        if (!clipped.length) return draw(base);
+        // Kept apart from what is below, so the base's own mode applies to the whole group at once.
+        if (!blend || blend === "normal") c.saveLayer();
+        draw(base);
+        for (const k of clipped) {
+          c.saveLayer(blendPaint(BLENDS[look(k).blend ?? "normal"]));
+          draw(k);
+          c.saveLayer(blendPaint(ck.BlendMode.DstIn));
+          draw(base);
+          c.restore();
+          c.restore();
+        }
+        if (!blend || blend === "normal") c.restore();
+      });
+    }
+  }
+
+  const objectLook = (o: SceneObject) =>
+    o.type === "unknown" ? { shown: false } : { shown: o.visible, blend: o.blend, clip: o.clip };
+  /** References are taken out of an export entirely, so nothing below or clipped to one changes because of it. */
+  const withoutReferences = (list: readonly SceneObject[]) =>
+    exporting ? list.filter((o) => o.type !== "reference") : list;
+
+  /** A reference picture, scaled to its box. A box with a cross stands in while it loads or if it is missing. */
+  function drawReference(c: CK.Canvas, o: Reference) {
+    const image = options.picture?.(o.file);
+    const box = ck.XYWHRect(0, 0, o.width, o.height);
+    if (!image) {
+      const missing = paint("#8888884d", "fill");
+      const edge = paint("#888888", "stroke", 0);
+      c.drawRect(box, missing);
+      c.drawRect(box, edge);
+      c.drawLine(0, 0, o.width, o.height, edge);
+      c.drawLine(o.width, 0, 0, o.height, edge);
+      return;
+    }
+    scratch.setAlphaf(o.opacity);
+    c.drawImageRectOptions(
+      image,
+      ck.XYWHRect(0, 0, image.width(), image.height()),
+      box,
+      ck.FilterMode.Linear,
+      ck.MipmapMode.Linear,
+      scratch,
+    );
+    scratch.setAlphaf(1);
+  }
+  const layerLook = (l: Layer) => ({ shown: l.visible, blend: l.blend, clip: l.clip });
+
+  function drawObjects(c: CK.Canvas, list: readonly SceneObject[], parent: Matrix, visible: Rect) {
+    drawStack(c, withoutReferences(list), objectLook, (o) => drawObject(c, o, parent, visible));
+  }
+
+  /** One object, without its blend mode, which the list it is in applies. */
   function drawObject(c: CK.Canvas, o: SceneObject, parent: Matrix, visible: Rect) {
     if (o.type === "unknown" || !o.visible) return;
     if (!intersects(boundsOf(o, parent), visible)) return;
     const matrix = multiply(parent, o.transform);
     c.save();
     c.concat(ck3x3(o.transform));
-    if (o.type === "group")
-      withOpacity(c, o.opacity, () => o.children.forEach((child) => drawObject(c, child, matrix, visible)));
+    if (o.type === "group") withOpacity(c, o.opacity, () => drawObjects(c, o.children, matrix, visible));
     else if (o.type === "stroke") strokeOf(o).draw(c, o.opacity);
+    else if (o.type === "reference") drawReference(c, o);
     else {
       const path = pathOf(o);
       const list = paintsOf(o);
@@ -264,9 +418,10 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
     c.restore();
   }
 
-  function drawLayer(c: CK.Canvas, layer: Layer, visible: Rect) {
-    if (!layer.visible) return;
-    withOpacity(c, layer.opacity, () => layer.objects.forEach((o) => drawObject(c, o, [1, 0, 0, 1, 0, 0], visible)));
+  function drawLayers(c: CK.Canvas, layers: readonly Layer[], visible: Rect) {
+    drawStack(c, layers, layerLook, (layer) =>
+      withOpacity(c, layer.opacity, () => drawObjects(c, layer.objects, [1, 0, 0, 1, 0, 0], visible)),
+    );
   }
 
   function checker({ size, light, dark }: Look["checker"]): CK.Shader {
@@ -323,7 +478,10 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
       scratch.setShader(null);
       c.restore();
     } else c.drawColor(ck.parseColorString(canvas.background));
-    canvas.layers.forEach((layer) => drawLayer(c, layer, visible));
+    // On a see-through canvas the artwork is mixed on its own, so blend modes never mix with the squares behind.
+    if (canvas.background === null) c.saveLayer();
+    drawLayers(c, canvas.layers, visible);
+    if (canvas.background === null) c.restore();
     if (frame.preview) {
       const [a, b, cc, d, e, f] = frame.preview.matrix;
       const parent = multiply(frame.preview.matrix, invert(frame.preview.object.transform) ?? [a, b, cc, d, e, f]);
@@ -349,6 +507,11 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
       if (!used.has(o)) {
         drawn.free();
         strokes.delete(o);
+      }
+    for (const [o, p] of gradients)
+      if (!used.has(o)) {
+        p.delete();
+        gradients.delete(o);
       }
     used.clear();
     picture?.image.delete();
@@ -420,18 +583,74 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
       picture?.image.delete();
       picture = null;
     },
+    colourAt(canvas, at) {
+      if (at.x < 0 || at.y < 0 || at.x >= canvas.width || at.y >= canvas.height) return null;
+      probe ??= ck.MakeSurface(1, 1);
+      if (!probe) return null;
+      const c = probe.getCanvas();
+      c.clear(ck.TRANSPARENT);
+      c.save();
+      // The middle of the one pixel sits on the point.
+      c.translate(0.5 - at.x, 0.5 - at.y);
+      if (canvas.background !== null) c.drawColor(ck.parseColorString(canvas.background));
+      const spot = { x: at.x - 1, y: at.y - 1, width: 2, height: 2 };
+      drawLayers(c, canvas.layers, spot);
+      c.restore();
+      const px = c.readPixels(0, 0, {
+        width: 1,
+        height: 1,
+        colorType: ck.ColorType.RGBA_8888,
+        alphaType: ck.AlphaType.Unpremul,
+        colorSpace: ck.ColorSpace.SRGB,
+      }) as Uint8Array | null;
+      if (!px || px[3] === 0) return null;
+      return formatColour({ r: px[0]!, g: px[1]!, b: px[2]!, a: 1 });
+    },
+    exportPixels(canvas, scale = 1) {
+      const width = Math.max(1, Math.round(canvas.width * scale));
+      const height = Math.max(1, Math.round(canvas.height * scale));
+      const target = ck.MakeSurface(width, height);
+      if (!target) return null;
+      const c = target.getCanvas();
+      c.clear(ck.TRANSPARENT);
+      c.scale(scale, scale);
+      if (canvas.background !== null) c.drawColor(ck.parseColorString(canvas.background));
+      exporting = true;
+      try {
+        drawLayers(c, canvas.layers, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+      } finally {
+        exporting = false;
+      }
+      const pixels = c.readPixels(0, 0, {
+        width,
+        height,
+        colorType: ck.ColorType.RGBA_8888,
+        alphaType: ck.AlphaType.Unpremul,
+        colorSpace: ck.ColorSpace.SRGB,
+      }) as Uint8Array | null;
+      target.delete();
+      return pixels ? { width, height, pixels } : null;
+    },
+    refresh() {
+      picture?.image.delete();
+      picture = null;
+    },
     get held() {
-      return paths.size + strokes.size;
+      return paths.size + strokes.size + gradients.size;
     },
     dispose() {
       for (const path of paths.values()) path.delete();
       paths.clear();
       for (const drawn of strokes.values()) drawn.free();
       strokes.clear();
+      for (const p of gradients.values()) p.delete();
+      gradients.clear();
       stamps?.delete();
       for (const p of paints.values()) p.delete();
       for (const s of checkers.values()) s.delete();
+      for (const p of blendPaints.values()) p.delete();
       scratch.delete();
+      probe?.delete();
       picture?.image.delete();
       content?.delete();
     },

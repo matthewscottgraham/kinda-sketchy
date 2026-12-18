@@ -3,7 +3,7 @@ import type { Draft } from "immer";
 import type { Edit } from "./history";
 import { multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
-import type { Canvas, CanvasEntry, Group, Guide, Id, KnownObject, Layer, Project, SceneObject } from "./types";
+import type { Canvas, CanvasEntry, Group, Guide, Id, KnownObject, Layer, Palette, Project, SceneObject } from "./types";
 
 const find = <T extends { id: Id }>(list: T[], id: Id): T => {
   const item = list.find((x) => x.id === id);
@@ -234,5 +234,24 @@ export const deleteGuides = (ids: readonly Id[]): Edit<Canvas> => ({
   label: ids.length === 1 ? "Delete Guide" : "Delete Guides",
   change: (c) => {
     c.guides = c.guides.filter((g) => !ids.includes(g.id));
+  },
+});
+
+export const addPalette = (palette: Palette, at?: number): Edit<Project> => ({
+  label: "Add Palette",
+  change: (p) => void p.palettes.splice(at ?? p.palettes.length, 0, palette as Draft<Palette>),
+});
+
+export const deletePalette = (id: Id): Edit<Project> => ({
+  label: "Delete Palette",
+  change: (p) => void (p.palettes = p.palettes.filter((x) => x.id !== id)),
+});
+
+/** Any change to one palette: its name, groups or swatches. */
+export const changePalette = (label: string, id: Id, change: (p: Draft<Palette>) => void): Edit<Project> => ({
+  label,
+  change: (p) => {
+    const palette = p.palettes.find((x) => x.id === id);
+    if (palette) change(palette);
   },
 });

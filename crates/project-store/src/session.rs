@@ -5,7 +5,8 @@ use std::io::{Error, ErrorKind, Result};
 use crate::journal::{Entry, JOURNAL, NEW_JOURNAL, encode, temp_path};
 use crate::recover::{apply, clear_temps, content, make_dirs};
 use crate::{
-    CANVASES, Fs, Interrupted, PROJECT_FILE, Recovery, SAVE_DIR, Stamp, fingerprint, is_project_file, parent, recover,
+    CANVASES, Fs, Interrupted, PALETTES, PROJECT_FILE, Recovery, SAVE_DIR, Stamp, fingerprint, is_project_file, parent,
+    recover,
 };
 
 /// Path to text.
@@ -62,6 +63,7 @@ impl<F: Fs> Session<F> {
 
     fn paths(&self) -> Result<Vec<String>> {
         let mut paths = self.fs.list(CANVASES)?;
+        paths.extend(self.fs.list(PALETTES)?);
         paths.push(PROJECT_FILE.into());
         paths.retain(|p| is_project_file(p));
         Ok(paths)

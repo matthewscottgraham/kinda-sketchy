@@ -33,6 +33,10 @@ import {
 import { brushTool, type BrushChoice } from "./brush";
 import { eraserTool, type EraserChoice } from "./eraser";
 import { widthTool } from "./width";
+import { eyedropperTool } from "./eyedropper";
+import { gradientTool, type GradientChoice } from "./gradient";
+import { fillTool } from "./fill";
+import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
 import { pointTool } from "./points";
 import {
@@ -78,7 +82,9 @@ export interface Pointer {
 }
 
 /** The style new shapes are drawn with. */
-export interface Style extends Paint {
+export interface Style extends Omit<Paint, "fill"> {
+  /** New shapes start with a plain colour. The gradient tool gives them a gradient afterwards. */
+  readonly fill: string | null;
   readonly sides: number;
 }
 
@@ -101,9 +107,20 @@ export interface ToolContext {
   style(): Style;
   brush(): BrushChoice;
   eraser(): EraserChoice;
+  gradient(): GradientChoice;
   snapping(): SnapSettings;
   /** Shown to the user, such as why nothing was drawn. */
   tell(message: string): void;
+  /** Takes away what a tool last told the user, once it no longer applies. Leaves other messages alone. */
+  untell(): void;
+  /** The colour of the artwork at a point on the canvas, or null where nothing is drawn. */
+  colourAt(at: Point): string | null;
+  /** The widest gap between line ends the fill tool closes, in canvas pixels. */
+  fillGap(): number;
+  /** Works out a fill. The app may do it away from the main thread, as a big one can take a moment. */
+  runFill(lines: readonly InkLine[], at: Point, gap: number): Promise<FillResult>;
+  /** Makes a colour picked up from the artwork the one to draw with. */
+  pickColour(colour: string, use: "fill" | "outline"): void;
 }
 
 /** Drawn over the canvas while a tool is busy. Everything is in canvas pixels. */
@@ -124,6 +141,12 @@ export interface ToolOverlay {
   dots?: readonly { at: Point; picked: boolean }[] | null;
   /** A circle showing the size of a brush or eraser, centred on the pointer. */
   ring?: { at: Point; radius: number } | null;
+  /** Gaps the fill tool would have joined, shown when it found an area open. In canvas pixels. */
+  joins?: readonly (readonly [Point, Point])[];
+  /** Show the ends of the selected object's gradient. */
+  gradient?: boolean;
+  /** The colour the eyedropper would pick up here. */
+  sample?: { at: Point; colour: string | null } | null;
 }
 
 /** What the pointer would do if pressed here, shown by its shape. */
@@ -153,7 +176,18 @@ export interface Tool {
   leave?(): void;
 }
 
-export type ToolId = "select" | "lasso" | "point" | "hand" | "brush" | "eraser" | "width" | Shape["type"];
+export type ToolId =
+  | "select"
+  | "lasso"
+  | "point"
+  | "hand"
+  | "brush"
+  | "eraser"
+  | "width"
+  | "eyedropper"
+  | "gradient"
+  | "fill"
+  | Shape["type"];
 
 /** Clicks within this many screen pixels of a thin line still hit it. */
 export const REACH = 4;
@@ -566,6 +600,9 @@ export function createTool(id: ToolId): Tool {
   if (id === "brush") return brushTool();
   if (id === "eraser") return eraserTool();
   if (id === "width") return widthTool();
+  if (id === "eyedropper") return eyedropperTool();
+  if (id === "gradient") return gradientTool();
+  if (id === "fill") return fillTool();
   return shapeTool(id);
 }
 
