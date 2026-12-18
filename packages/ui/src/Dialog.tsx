@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 interface Props {
   title: string;
+  /** Leave out the closing button when the dialog has buttons of its own. Escape still closes it. */
+  buttons?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -10,7 +12,7 @@ interface Props {
  * A window over the app. The browser's own dialog keeps focus inside, closes on Escape and gives focus back.
  * Focus starts on the element marked data-autofocus, or the Done button.
  */
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, buttons, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
 
@@ -35,9 +37,10 @@ export function Dialog({ title, onClose, children }: Props) {
       <div className="dialog-body">
         <header>
           <h2 id={id}>{title}</h2>
-          <button onClick={onClose}>Done</button>
+          {!buttons && <button onClick={onClose}>Done</button>}
         </header>
         {children}
+        {buttons && <footer>{buttons}</footer>}
       </div>
     </dialog>
   );

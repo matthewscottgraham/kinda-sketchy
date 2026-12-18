@@ -1,7 +1,7 @@
 import { Dialog } from "@kinda-sketchy/ui";
 import { useState } from "react";
 import { IS_MAC } from "../shell/platform";
-import { fullTitle, type Commands } from "./commands";
+import { fullTitle, isEnabled, type Commands } from "./commands";
 import { shortcutLabel } from "./shortcuts";
 
 /** Every command with its shortcut. Type to narrow the list, and press one to run it. */
@@ -9,7 +9,7 @@ export function CommandsDialog({ commands, onClose }: { commands: Commands; onCl
   const [query, setQuery] = useState("");
   const words = query.toLowerCase().split(/\s+/);
   const found = commands.all.filter((c) => words.every((w) => fullTitle(c).toLowerCase().includes(w)));
-  const enabled = (i: number) => found[i] && (found[i].isEnabled?.() ?? true);
+  const enabled = (i: number) => found[i] && isEnabled(found[i]);
   const run = (id: string) => {
     onClose();
     commands.run(id);

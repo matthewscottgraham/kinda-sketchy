@@ -1,2 +1,4 @@
 # Compared byte for byte by CI.
 apps/studio/src/about/THIRD-PARTY-LICENCES.txt text eol=lf linguist-generated -diff
+# Samples of each project format, compared byte for byte by tests.
+packages/document/fixtures/** text eol=lf

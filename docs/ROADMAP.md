@@ -95,6 +95,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 2. Projects, saving and undo (L)
 
+**Status:** built and checked on macOS. Windows still to check. The file format is version 1 and can still be changed freely until the first release.
+
 - **Objective:** documents that cannot be lost.
 - **Includes:** document types, commands, undo, folder format, autosave, journal, session backup, outside change warning, migrations, canvas list.
 - **Excludes:** drawing tools. Test data comes from scripts.

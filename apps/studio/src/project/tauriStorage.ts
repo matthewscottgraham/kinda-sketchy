@@ -1,0 +1,23 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { ProjectStorage } from "./storage";
+
+/** Local time, in a form that sorts and is safe in a folder name. */
+function now(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  const date = [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join("-");
+  return `${date} ${[d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(".")}`;
+}
+
+export const tauriStorage: ProjectStorage = {
+  create: (name) => invoke("new_project", { name }),
+  pick: () => invoke("pick_project"),
+  open: (path, answer) => invoke("open_project", { path, answer, started: now() }),
+  close: () => invoke("close_project"),
+  save: (changes) => invoke("save_project", { changes }),
+  outsideChanges: () => invoke("outside_changes"),
+  readAgain: (keepCopy) => invoke("read_project_again", { keepCopy, started: now() }),
+  recent: () => invoke("recent_projects"),
+  forget: (path) => invoke("forget_recent", { path }),
+  showBackups: () => invoke("show_backups"),
+};

@@ -1,6 +1,6 @@
 # Kinda Sketchy
 
-A vector illustration app for making game assets, for macOS and Windows. Early days: the app opens, but it cannot draw yet.
+A vector illustration app for making game assets, for macOS and Windows. Early days: it makes, opens and saves projects, but it cannot draw yet.
 
 The [roadmap](docs/ROADMAP.md) has what is planned and the [architecture](docs/ARCHITECTURE.md) has how it fits together. [docs/decisions](docs/decisions) has the measurements behind the main choices.
 
@@ -19,6 +19,8 @@ npm run app -- dev
 | `npm run app -- build` | Builds the app and its installer into `target/release/bundle/` |
 | `npm run dev` | Runs the interface alone in a browser. Add `/#controls` to the address to see every control. |
 | `npm run check` | Type check, lint, tests and licence check, as CI does |
+| `cargo test --workspace` | Tests the saving code, as CI does |
+| `node scripts/sample-project.mjs <folder> 10 1000` | Makes a project with 10 layers of 1,000 strokes to try the app with |
 | `npm run licences` | Rewrites the licence list after a dependency change |
 
 Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
@@ -28,6 +30,8 @@ Mac builds are signed for use on your own machine only, so a downloaded one will
 | Folder | Holds |
 |---|---|
 | `apps/studio` | The app: React interface and the Tauri shell |
+| `crates/project-store` | Safe saving, with no Tauri in it |
+| `packages/document` | What a project is made of, undo and the file format |
 | `packages/ui` | Theme and controls |
 | `packages/asset-package` | The export format other apps read. Nothing there yet. |
 | `tools` | Project rules that run as lint checks and tests |

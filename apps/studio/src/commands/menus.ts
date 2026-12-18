@@ -2,7 +2,7 @@
 
 /** Items the system provides and runs itself. */
 export type SystemItem =
-  "About" | "Hide" | "HideOthers" | "Quit" | "Cut" | "Copy" | "Paste" | "SelectAll" | "Minimize" | "Fullscreen";
+  "About" | "Hide" | "HideOthers" | "Cut" | "Copy" | "Paste" | "SelectAll" | "Minimize" | "Fullscreen";
 
 export type MenuEntry = { command: string } | { system: SystemItem } | { submenu: MenuGroup } | "separator";
 
@@ -31,10 +31,46 @@ export const MENUS: MenuGroup[] = [
       { system: "Hide" },
       { system: "HideOthers" },
       "separator",
-      { system: "Quit" },
+      { command: "app.quit" },
     ],
   },
-  { title: "Edit", entries: [{ system: "Cut" }, { system: "Copy" }, { system: "Paste" }, { system: "SelectAll" }] },
+  {
+    title: "File",
+    entries: [
+      { command: "project.new" },
+      { command: "project.open" },
+      "separator",
+      { command: "project.save" },
+      { command: "project.rename" },
+      { command: "project.backups" },
+      "separator",
+      { command: "project.close" },
+    ],
+  },
+  {
+    title: "Edit",
+    entries: [
+      { command: "edit.undo" },
+      { command: "edit.redo" },
+      "separator",
+      { system: "Cut" },
+      { system: "Copy" },
+      { system: "Paste" },
+      { system: "SelectAll" },
+    ],
+  },
+  {
+    title: "Canvas",
+    entries: [
+      { command: "canvas.new" },
+      { command: "canvas.rename" },
+      "separator",
+      { command: "canvas.up" },
+      { command: "canvas.down" },
+      "separator",
+      { command: "canvas.delete" },
+    ],
+  },
   { title: "Window", role: "window", entries: [{ system: "Minimize" }, { system: "Fullscreen" }] },
   { title: "Help", role: "help", entries: [{ command: "help.commands" }] },
 ];

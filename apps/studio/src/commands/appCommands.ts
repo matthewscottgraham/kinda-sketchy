@@ -7,9 +7,10 @@ const APPEARANCE_TITLES: Record<Appearance, string> = { system: "Match System", 
 export interface AppActions {
   appearance: AppearanceSetting;
   openDialog: (id: DialogId) => void;
+  quit: () => void;
 }
 
-export const appCommands = ({ appearance, openDialog }: AppActions): Command[] => [
+export const appCommands = ({ appearance, openDialog, quit }: AppActions): Command[] => [
   ...(Object.keys(APPEARANCE_TITLES) as Appearance[]).map((value) => ({
     id: `appearance.${value}`,
     title: APPEARANCE_TITLES[value],
@@ -17,6 +18,7 @@ export const appCommands = ({ appearance, openDialog }: AppActions): Command[] =
     isChecked: () => appearance.get() === value,
     run: () => appearance.set(value),
   })),
+  { id: "app.quit", title: "Quit Kinda Sketchy", shortcut: "Mod+Q", run: quit },
   { id: "help.commands", title: "Commands and Shortcuts", shortcut: "Mod+/", run: () => openDialog("commands") },
   { id: "help.acknowledgements", title: "Acknowledgements", run: () => openDialog("acknowledgements") },
 ];

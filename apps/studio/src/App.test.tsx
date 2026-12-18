@@ -5,11 +5,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { createCommands } from "./commands/commands";
 import { appCommands } from "./commands/appCommands";
+import { projectCommands } from "./commands/projectCommands";
+import { createMemoryStorage } from "./project/memoryStorage";
+import { createWorkspace, type Workspace } from "./project/workspace";
 import { createView } from "./view";
 
 const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
 let root: Root;
 let view: ReturnType<typeof createView>;
+let workspace: Workspace;
 
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent)!.startsWith(name))!;
@@ -25,9 +29,13 @@ beforeEach(async () => {
     this.open = false;
   };
   view = createView();
-  const commands = createCommands(appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }) }));
+  workspace = createWorkspace(createMemoryStorage());
+  const commands = createCommands([
+    ...projectCommands(workspace, view),
+    ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
+  ]);
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(<App commands={commands} view={view} />));
+  await act(async () => root.render(<App commands={commands} view={view} workspace={workspace} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -57,4 +65,30 @@ it("opens the command list with the cursor in the search box", async () => {
   expect(button("Appearance: Light")).toBeTruthy();
   await press("Done");
   expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("makes a project, adds and deletes a canvas, and undoes it", async () => {
+  await press("New Project");
+  expect(document.querySelector(".sidebar li")!.textContent).toBe("Canvas 1");
+  await press("New Canvas");
+  await press("Sprite");
+  await press("Create");
+  expect(document.querySelector(".canvas-summary p")!.textContent).toBe("512 x 512 px, 1 layer, 0 objects");
+  await press("Options for Canvas 2");
+  await press("Delete");
+  expect(button("Canvas 2")).toBeUndefined();
+  await press("Menu");
+  await press("Undo Delete Canvas");
+  expect(button("Canvas 2")).toBeTruthy();
+});
+
+it("offers nothing that needs a project when none is open", async () => {
+  await press("Menu");
+  for (const name of ["Save Now", "Undo", "New Canvas", "Close Project"])
+    expect(button(name).disabled, name).toBe(true);
+  expect(
+    [...document.querySelectorAll<HTMLButtonElement>(".menu button")].find((b) =>
+      b.textContent!.startsWith("New Project"),
+    )!.disabled,
+  ).toBe(false);
 });

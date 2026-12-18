@@ -1,0 +1,9 @@
+[package]
+name = "project-store"
+version = "0.1.0"
+description = "Saves a project's files as one step, so an interruption never leaves a mix"
+license = "GPL-3.0-or-later"
+edition = "2024"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

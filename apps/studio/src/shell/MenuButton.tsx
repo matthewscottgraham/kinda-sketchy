@@ -1,7 +1,7 @@
 // The menus inside the window, for when there is no system menu bar.
 import { Menu, MenuIcon, Popover, type MenuEntry as UiEntry } from "@kinda-sketchy/ui";
 import { useCallback, useState } from "react";
-import type { Commands } from "../commands/commands";
+import { isEnabled, labelOf, type Commands } from "../commands/commands";
 import { MENUS, type MenuGroup } from "../commands/menus";
 import { shortcutLabel } from "../commands/shortcuts";
 import { IS_MAC } from "./platform";
@@ -11,9 +11,9 @@ const toEntries = (groups: MenuGroup[], commands: Commands): UiEntry[] =>
   groups.flatMap(({ title, entries }) => {
     const own = entries.flatMap((e) => (e !== "separator" && "command" in e ? [commands.get(e.command)] : []));
     const items = own.map((c) => ({
-      label: c.title,
+      label: labelOf(c),
       onSelect: () => commands.run(c.id),
-      disabled: !(c.isEnabled?.() ?? true),
+      disabled: !isEnabled(c),
       checked: c.isChecked?.(),
       shortcut: c.shortcut && shortcutLabel(c.shortcut, IS_MAC),
     }));

@@ -3,6 +3,8 @@
 export interface Command {
   id: string;
   title: string;
+  /** A title that says more at the moment, such as what Undo would undo. */
+  label?: () => string;
   /** Says what the title is about, for places that do not show the menu it is in. */
   group?: string;
   shortcut?: string;
@@ -19,7 +21,9 @@ export interface Commands {
   run(id: string): void;
 }
 
-export const fullTitle = (c: Command) => (c.group ? `${c.group}: ${c.title}` : c.title);
+export const labelOf = (c: Command) => c.label?.() ?? c.title;
+export const isEnabled = (c: Command) => c.isEnabled?.() ?? true;
+export const fullTitle = (c: Command) => (c.group ? `${c.group}: ${c.title}` : labelOf(c));
 
 export function createCommands(all: readonly Command[]): Commands {
   const byId = new Map<string, Command>();
@@ -42,7 +46,7 @@ export function createCommands(all: readonly Command[]): Commands {
     get,
     run(id) {
       const command = get(id);
-      if (command.isEnabled?.() ?? true) command.run();
+      if (isEnabled(command)) command.run();
     },
   };
 }

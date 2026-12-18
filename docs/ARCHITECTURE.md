@@ -1,6 +1,6 @@
 # Kinda Sketchy: architecture plan
 
-Status: approved, 18 December 2026. Milestone 1 is built.
+Status: approved, 18 December 2026. Milestones 1 and 2 are built.
 
 Labels used here: **Brief** means you asked for it. **Found** means I checked it in code or measured it. **Proposed** means it is my recommendation and open to change.
 
@@ -197,7 +197,7 @@ Stable IDs, stored transforms and sequence entries that point at things are enou
 
 - The document is immutable and changes only through named commands.
 - Undo uses Immer patches, as in Loops. A drag is one step. Point lists are replaced whole, so each stroke edit is one small patch.
-- Each canvas has its own history. Palettes and components have theirs. Undo in one canvas never changes another.
+- Each canvas has its own history, and so does the list of canvases. Undo takes back the latest step in the list or the open canvas. Palettes and components will have their own. Undo in one canvas never changes another.
 - An action that touches two histories, such as making a component from a selection, adds a step to the one you are looking at. Undoing it leaves the unused component in the library.
 - Selection, zoom, tool and panel layout are separate from the document and have no undo.
 
@@ -210,8 +210,8 @@ MyGame/
     giuseppe-walk--c7f2/
       canvas.json                  size, layer order, regions, sequences
       layers/
-        ink--l91a.json             one object per line
-        colour--l3be.json
+        ink--l91a.jsonl            one object per line
+        colour--l3be.jsonl
   references/                      imported images
   palettes/
   exports/                         optional, chosen by the user
@@ -221,19 +221,20 @@ MyGame/
 - Drawing a stroke rewrites one layer file.
 - Files use fixed key order, coordinates rounded to 0.01 px, one object per line, and a final newline. Saving an unchanged file produces identical bytes.
 - No timestamps, zoom, selection or thumbnails in the project. Thumbnails live in the system cache folder.
-- The app does not edit your `.gitignore`. The documentation explains whether to commit `exports/`.
+- In a layer file, an object inside a group names it with `in`, and comes after it. Moving one object changes one line.
+- A new project gets a `.gitignore` for `.save/`, the folder a save works in. The app does not edit it after that. The documentation explains whether to commit `exports/`.
 
 **Saving:**
 
-1. Autosave 1.5 s after an edit. A project is a folder from the moment it is created, so there is no unsaved state.
+1. Autosave 1.5 s after the first unsaved edit, and at once when you leave the app. A project is a folder from the moment it is created, so there is no unsaved state.
 2. Write changed files under temporary names and flush them.
 3. Write a short journal listing the renames, do the renames, delete the journal.
 4. On open, finish or discard any journal left by a crash.
-5. Keep one backup of the project from the start of each session in the app data folder.
+5. Back up the project each time it opens, in the app data folder, unless nothing changed. The last 10 are kept.
 
 **Git while the app is open:** before each save, compare the files with what was last read. If something else changed them, ask whether to reload or keep the current version. Without this, autosave would overwrite a branch switch.
 
-**Versions:** one number in `project.json`, with migrations as pure functions tested against saved examples. A project from a newer app opens read-only.
+**Versions:** one number in `project.json`, with migrations as pure functions tested against saved examples. A project from a newer app opens read-only. So does one with damaged files or a Git merge conflict, with a list of what is wrong.
 
 ## 9. Export
 

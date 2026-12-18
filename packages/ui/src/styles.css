@@ -74,6 +74,9 @@ button.on:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent-text);
 }
+button.danger {
+  color: var(--danger-text);
+}
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -135,6 +138,9 @@ input[type="text"]:focus,
 input[type="search"]:focus {
   border-color: var(--accent);
   outline: none;
+}
+input[aria-invalid="true"] {
+  border-color: var(--danger-text);
 }
 input[type="checkbox"] {
   accent-color: var(--accent);
@@ -254,6 +260,11 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .dialog h2 {
   margin: 0;

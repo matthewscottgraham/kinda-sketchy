@@ -29,6 +29,16 @@ export const MenuIcon = (p: Props) => (
     <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
   </Icon>
 );
+export const PlusIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M8 3v10M3 8h10" />
+  </Icon>
+);
+export const MoreIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.2} />
+  </Icon>
+);
 export const CheckIcon = (p: Props) => (
   <Icon {...p}>
     <path d="m3 8.5 3.2 3.2L13 4.8" />

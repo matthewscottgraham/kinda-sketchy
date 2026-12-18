@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import {
+  addObject,
+  changedFiles,
+  createDocument,
+  readProject,
+  renameCanvas,
+  replaceFrom,
+  writeProject,
+} from "../index";
+import { randomState, stroke } from "../testing";
+import { migrate } from "./migrate";
+import { slug } from "./paths";
+
+const edit = (files: ReadonlyMap<string, string>, match: string, change: (text: string) => string | null) => {
+  const out = new Map(files);
+  const path = [...files.keys()].find((p) => p.includes(match))!;
+  const text = change(files.get(path)!);
+  if (text === null) out.delete(path);
+  else out.set(path, text);
+  return out;
+};
+
+describe("project files", () => {
+  it("read back as the same project, and write the same bytes again", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const state = randomState(seed);
+      const { files } = writeProject(state);
+      const read = readProject(files);
+      expect(read.problems, `seed ${seed}`).toEqual([]);
+      expect(read.state).toEqual(state);
+      expect(changedFiles(files, read.saved.files)).toEqual([]);
+      expect(changedFiles(files, writeProject(structuredClone(read.state), read.saved.layout).files)).toEqual([]);
+    }
+  });
+
+  it("change one line of one file when a stroke is added", () => {
+    const state = randomState(3);
+    const before = writeProject(state);
+    const doc = createDocument(state);
+    const canvas = Object.values(state.canvases)[0]!;
+    doc.editCanvas(canvas.id, addObject(canvas.layers[0]!.id, stroke(99)));
+    const changes = changedFiles(before.files, writeProject(doc.state, before.layout).files);
+    expect(changes).toHaveLength(1);
+    const was = before.files.get(changes[0]!.path)!;
+    expect(changes[0]!.text!.startsWith(was)).toBe(true);
+    expect(changes[0]!.text!.slice(was.length).match(/\n/g)).toHaveLength(1);
+  });
+
+  it("keep fields and object types this version does not know", () => {
+    const { files } = writeProject(randomState(3));
+    let odd = edit(files, "project.json", (t) => t.replace('"colorSpace"', '"zebra": {"a": 1},\n  "colorSpace"'));
+    odd = edit(odd, ".jsonl", (t) => `${t}{"id":"new1","type":"hologram","beam":[1,2]}\n`);
+    const read = readProject(odd);
+    expect(read.problems).toEqual([]);
+    const again = [...writeProject(read.state).files.values()].join("");
+    expect(again).toContain('"zebra": {"a":1}');
+    expect(again).toContain('{"id":"new1","type":"hologram","beam":[1,2]}');
+  });
+
+  it("keep a folder name changed by hand until the canvas is renamed in the app", () => {
+    const { files } = writeProject(randomState(3));
+    const folder = /canvases\/([^/]+)/.exec([...files.keys()][1]!)![1]!;
+    const id = folder.split("--")[1]!;
+    const moved = new Map([...files].map(([p, t]) => [p.replace(folder, `my-own-name--${id}`), t]));
+    const read = readProject(moved);
+    expect(changedFiles(moved, writeProject(read.state, read.saved.layout).files)).toEqual([]);
+
+    const doc = createDocument(read.state);
+    doc.editProject(renameCanvas(id, "Café Noir"));
+    const changes = changedFiles(read.saved.files, writeProject(doc.state, read.saved.layout).files);
+    expect(changes.filter((c) => c.text === null).every((c) => c.path.includes("my-own-name"))).toBe(true);
+    expect(changes.some((c) => c.path === `canvases/cafe-noir--${id}/canvas.json`)).toBe(true);
+  });
+
+  it("read the same with Windows line endings", () => {
+    const state = randomState(5);
+    const files = new Map([...writeProject(state).files].map(([p, t]) => [p, t.replaceAll("\n", "\r\n")]));
+    expect(readProject(files).state).toEqual(state);
+  });
+});
+
+describe("damaged projects", () => {
+  const { files } = writeProject(randomState(3));
+  const problems = (match: string, change: (text: string) => string | null) =>
+    readProject(edit(files, match, change)).problems.map((p) => `${p.line ?? ""} ${p.message}`.trim());
+
+  it.each([
+    [
+      "a merge conflict in a layer",
+      ".jsonl",
+      (t: string) => `<<<<<<< HEAD\n${t}`,
+      "1 has a Git merge conflict to resolve",
+    ],
+    ["a cut-off line", ".jsonl", (t: string) => t.slice(0, 30), "1 is not valid JSON"],
+    ["a missing layer", ".jsonl", () => null, "is a layer file that is missing"],
+    ["a missing canvas", "canvas.json", () => null, "is listed in the project but missing"],
+    ["a bad number", "canvas.json", (t: string) => t.replace(/"width": \d+/, '"width": -4'), '"width" is not valid'],
+    [
+      "an object in no known group",
+      ".jsonl",
+      (t: string) => `${t}{"id":"a1","type":"group","in":"gone"}\n`,
+      "is in a group that is not here",
+    ],
+    ["a repeated object", ".jsonl", (t: string) => t + t.split("\n")[0], "repeats the ID"],
+  ])("report %s and still open", (_, match, change, message) => {
+    expect(problems(match, change).join("\n")).toContain(message);
+  });
+
+  it("report two folders for one canvas", () => {
+    const [path, text] = [...files].find(([p]) => p.endsWith("canvas.json"))!;
+    const copy = path.replace(/canvases\/.*--/, "canvases/copy--");
+    expect(readProject(new Map([...files, [copy, text]])).problems[0]!.message).toContain("has the same ID as");
+  });
+
+  it("refuse a folder with no usable project.json, and say why", () => {
+    expect(() => readProject(new Map())).toThrow("not a Kinda Sketchy project");
+    expect(() => readProject(edit(files, "project.json", (t) => `<<<<<<< a\n${t}`))).toThrow("merge conflict");
+    expect(() => readProject(edit(files, "project.json", (t) => t.replace('"version": 1', '"version": "x"')))).toThrow(
+      "version",
+    );
+  });
+});
+
+describe("versions", () => {
+  it("open a project from a newer app and mark it", () => {
+    const { files } = writeProject(randomState(3));
+    const read = readProject(edit(files, "project.json", (t) => t.replace('"version": 1', '"version": 2')));
+    expect(read.newer).toBe(true);
+    expect(read.state.project.canvases.length).toBeGreaterThan(0);
+  });
+
+  it("run each step in turn", () => {
+    const add = (mark: string) => (f: ReadonlyMap<string, string>) => new Map([["a", f.get("a") + mark]]);
+    const steps = { 1: add("2"), 2: add("3") };
+    expect(migrate(new Map([["a", "1"]]), 1, steps, 3).get("a")).toBe("123");
+    expect(() => migrate(new Map(), 1, {}, 2)).toThrow("version 1");
+  });
+});
+
+it("names files safely", () => {
+  expect(slug("  Giuseppe: walk/left! ")).toBe("giuseppe-walk-left");
+  expect(slug("Été")).toBe("ete");
+  expect(slug("漢字")).toBe("untitled");
+  expect(slug("a".repeat(90))).toHaveLength(40);
+});
+
+it("replaces another version of a project without moving its folders or touching other files", () => {
+  const state = randomState(3);
+  const mine = writeProject(state);
+  const theirs = new Map([...mine.files].map(([p, t]) => [p.replace(/canvases\/.*?--/, "canvases/theirs--"), `${t} `]));
+  theirs.set("canvases/extra--zz/canvas.json", "{}").set("canvases/notes.json", "{}");
+  const from = replaceFrom(theirs, mine.layout);
+  const changes = changedFiles(from.files, writeProject(state, from.layout).files);
+  expect(changes.filter((c) => c.text === null).map((c) => c.path)).toEqual(["canvases/extra--zz/canvas.json"]);
+  expect(changes).toHaveLength(mine.files.size + 1);
+});
+
+describe("the saved sample of version 1", () => {
+  const raw = import.meta.glob<string>("../../fixtures/v1/**/*.{json,jsonl}", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const files = new Map(Object.entries(raw).map(([path, text]) => [path.replace("../../fixtures/v1/", ""), text]));
+
+  // If this fails, projects saved by released versions would change. Add a new version with a migration instead.
+  it("still opens, and still saves as the same bytes", () => {
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state).toEqual(randomState(3));
+    expect(changedFiles(files, writeProject(randomState(3)).files)).toEqual([]);
+  });
+});

@@ -1,0 +1,13 @@
+{
+  "name": "@kinda-sketchy/document",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "immer": "^11.2.15"
+  }
+}

@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/studio/src-tauri"]
+members = ["apps/studio/src-tauri", "crates/*"]
 resolver = "3"
 
 # With a minimum macOS version set, Rust 1.96 strips build helpers into files that macOS 27 will not load

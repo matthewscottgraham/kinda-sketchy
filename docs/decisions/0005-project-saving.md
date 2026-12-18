@@ -53,6 +53,8 @@ Passing a layer from the web view to Rust was not measured.
 - If the journal itself is damaged, open the project read-only and say so. Power cuts never caused this in the tests.
 - Keep the simulated disk and the left-out flush checks as automated tests.
 
+**Built in milestone 2**, in `crates/project-store`. The simulated disk, the left-out flush checks and a test that stops a real process while it saves all run with `cargo test`.
+
 ## Still to check
 
 - Windows, where flushing folders works differently and virus scanners can briefly lock files.

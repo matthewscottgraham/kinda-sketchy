@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { createMemoryStorage } from "../project/memoryStorage";
+import { createWorkspace } from "../project/workspace";
+import { createView } from "../view";
 import { appCommands } from "./appCommands";
+import { projectCommands } from "./projectCommands";
 import { createCommands } from "./commands";
 import { MENUS, menuCommands } from "./menus";
 import { matches, parseShortcut, shortcutLabel, type KeyPress } from "./shortcuts";
@@ -37,7 +41,10 @@ describe("commands", () => {
 
 describe("the app's commands", () => {
   const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
-  const commands = createCommands(appCommands({ appearance, openDialog: vi.fn() }));
+  const commands = createCommands([
+    ...projectCommands(createWorkspace(createMemoryStorage()), createView()),
+    ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
+  ]);
 
   it("are all valid and all in the menus, and the menus hold nothing else", () => {
     commands.all.forEach((c) => c.shortcut && parseShortcut(c.shortcut));
