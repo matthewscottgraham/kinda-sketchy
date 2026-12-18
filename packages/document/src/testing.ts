@@ -1,5 +1,13 @@
 // Made-up projects for tests and for the sample script. The same seed always gives the same project.
-import { IDENTITY, type DocumentState, type Layer, type SceneObject, type Stroke } from "./types";
+import {
+  IDENTITY,
+  type Canvas,
+  type DocumentState,
+  type Layer,
+  type SceneObject,
+  type Shape,
+  type Stroke,
+} from "./types";
 
 export function random(seed: number) {
   let s = seed;
@@ -11,6 +19,43 @@ export function random(seed: number) {
   };
 }
 const round = (v: number, places = 2) => Number(v.toFixed(places)) || 0;
+const hex = (r: () => number) =>
+  `#${Math.floor(r() * 0xffffff)
+    .toString(16)
+    .padStart(6, "0")}`;
+
+/** One shape of each type in turn, with every optional field sometimes set. */
+export function shape(seed: number, id: string): Shape {
+  const r = random(seed);
+  const base = {
+    id,
+    transform: [1, 0, 0, 1, round(r() * 1800), round(r() * 1000)] as const,
+    opacity: r() < 0.7 ? 1 : round(r()),
+    visible: r() < 0.9,
+    locked: r() < 0.1,
+  };
+  const paint = { fill: r() < 0.8 ? hex(r) : null, stroke: r() < 0.5 ? hex(r) : null, strokeWidth: round(1 + r() * 8) };
+  const [width, height] = [round(10 + r() * 300), round(10 + r() * 300)];
+  switch (seed % 4) {
+    case 0:
+      return { type: "rect", ...base, ...paint, width, height, radius: r() < 0.5 ? 0 : round(r() * 20) };
+    case 1:
+      return { type: "ellipse", ...base, ...paint, width, height };
+    case 2:
+      return { type: "polygon", ...base, ...paint, width, height, sides: 3 + Math.floor(r() * 6) };
+    default:
+      return {
+        type: "line",
+        ...base,
+        x1: 0,
+        y1: 0,
+        x2: width,
+        y2: round(r() * 100),
+        stroke: hex(r),
+        strokeWidth: round(1 + r() * 8),
+      };
+  }
+}
 
 export function stroke(seed: number, nodeCount = 20): Stroke {
   const r = random(seed);
@@ -21,9 +66,9 @@ export function stroke(seed: number, nodeCount = 20): Stroke {
     id: `s${seed.toString(36)}`,
     transform: r() < 0.8 ? IDENTITY : [1, 0, 0, 1, span(100), span(100)],
     opacity: r() < 0.5 ? 1 : round(r()),
-    color: `#${Math.floor(r() * 0xffffff)
-      .toString(16)
-      .padStart(6, "0")}`,
+    visible: true,
+    locked: false,
+    color: hex(r),
     brush: { id: "sketch", size: round(1 + r() * 20) },
     seed,
     nodes: Array.from({ length: nodeCount }, () => {
@@ -57,9 +102,13 @@ export function randomState(seed: number): DocumentState {
             name: "Arm",
             transform: IDENTITY,
             opacity: 0.5,
+            visible: true,
+            locked: r() < 0.2,
             children: r() < 0.2 ? [] : objects(depth + 1),
           }
-        : { ...stroke(seed * 1000 + count, 3), id: id("s") },
+        : r() < 0.5
+          ? { ...stroke(seed * 1000 + count, 3), id: id("s") }
+          : shape(seed * 1000 + count, id("h")),
     );
   const layer = (i: number): Layer => ({
     id: id("l"),
@@ -69,10 +118,11 @@ export function randomState(seed: number): DocumentState {
     opacity: 1,
     objects: objects(0),
   });
-  const canvases = Array.from({ length: 1 + Math.floor(r() * 3) }, () => ({
+  const canvases = Array.from({ length: 1 + Math.floor(r() * 3) }, (): Canvas => ({
     id: id("c"),
     width: 1920,
     height: 1080,
+    background: r() < 0.7 ? "#ffffff" : r() < 0.5 ? null : hex(r),
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
   }));
   return {

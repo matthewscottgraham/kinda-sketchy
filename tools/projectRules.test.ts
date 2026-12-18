@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const SKIP =
@@ -9,7 +9,7 @@ const SKIP =
 const files = () =>
   execFileSync("git", ["ls-files", "-co", "--exclude-standard"], { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && !SKIP.test(f));
+    .filter((f) => f && !SKIP.test(f) && existsSync(f));
 
 it.each([
   ["long dashes", /[\u2013\u2014]/u],

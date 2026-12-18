@@ -1,0 +1,15 @@
+{"id":"g3xq","type":"group","name":"Arm","opacity":0.5,"locked":true}
+{"id":"h3xr","type":"line","in":"g3xq","transform":[1,0,0,1,680.56,952.4],"x1":0,"y1":0,"x2":231.72,"y2":89.12,"stroke":"#287de9","strokeWidth":4.65}
+{"id":"g3xs","type":"group","in":"g3xq","name":"Arm","opacity":0.5}
+{"id":"h3xt","type":"ellipse","in":"g3xs","transform":[1,0,0,1,888.83,138],"width":58.97,"height":277.7,"fill":"#8ee51f","stroke":"#927756","strokeWidth":3.88}
+{"id":"g3xu","type":"group","in":"g3xs","name":"Arm","opacity":0.5}
+{"id":"h3xv","type":"line","in":"g3xu","transform":[1,0,0,1,1383.45,588.68],"x1":0,"y1":0,"x2":69.96,"y2":67.58,"stroke":"#7de5c9","strokeWidth":3.28}
+{"id":"s3xw","type":"stroke","in":"g3xu","opacity":0.16,"color":"#145ba7","brush":{"id":"sketch","size":1.04},"seed":3032,"nodes":[[1594.29,621.59,3.84,-4.28,-3.84,4.28,0.633,1],[1580.84,635.62,-0.43,5.76,0.43,-5.76,0.792,1],[1568.24,645.05,9.09,-10.64,-9.09,10.64,0.542,1]]}
+{"id":"s3xx","type":"stroke","in":"g3xu","color":"#98d571","brush":{"id":"sketch","size":13.38},"seed":3033,"nodes":[[1475.95,776.16,-0.45,13.87,0.45,-13.87,0.368,1],[1458.06,806.1,7.11,13.11,-7.11,-13.11,0.135,1],[1449.19,820.36,4,13.55,-4,-13.55,0.2,1]]}
+{"id":"s3xy","type":"stroke","in":"g3xu","color":"#9b4b97","brush":{"id":"sketch","size":13.35},"seed":3034,"nodes":[[963.05,494.26,7.04,6.34,-7.04,-6.34,0.259,1],[945.13,466.8,11.19,9.02,-11.19,-9.02,0.978,1],[955.9,450.43,-8.05,4.02,8.05,-4.02,0.784,1]]}
+{"id":"h3xz","type":"line","in":"g3xs","transform":[1,0,0,1,1550.12,394.14],"opacity":0.89,"x1":0,"y1":0,"x2":299.93,"y2":91.83,"stroke":"#ea57ae","strokeWidth":2.16}
+{"id":"h3x10","type":"rect","in":"g3xq","transform":[1,0,0,1,1615.57,164.27],"locked":true,"width":119.99,"height":78.25,"radius":0.81,"fill":"#466fab","strokeWidth":8.55}
+{"id":"h3x11","type":"ellipse","in":"g3xq","transform":[1,0,0,1,372.82,530.6],"width":294.36,"height":306.35,"fill":"#710de2","stroke":"#eaf0eb","strokeWidth":2.1}
+{"id":"h3x12","type":"polygon","transform":[1,0,0,1,1110.73,824.17],"width":118.03,"height":135.74,"sides":7,"fill":"#707db9","stroke":"#cb672b","strokeWidth":7.42}
+{"id":"h3x13","type":"line","transform":[1,0,0,1,1187.87,504.38],"locked":true,"x1":0,"y1":0,"x2":282.18,"y2":88.77,"stroke":"#eb5717","strokeWidth":4.84}
+{"id":"h3x14","type":"rect","transform":[1,0,0,1,797.03,934.26],"width":292.84,"height":189.59,"fill":"#3b4685","strokeWidth":4.74}

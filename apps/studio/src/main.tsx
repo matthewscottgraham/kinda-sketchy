@@ -9,6 +9,7 @@ import { App } from "./App";
 import { appCommands } from "./commands/appCommands";
 import { createCommands } from "./commands/commands";
 import { MENUS, menuCommands } from "./commands/menus";
+import { hasModifier } from "./commands/shortcuts";
 import { installShortcuts } from "./shell/keyboard";
 import { installNativeMenu } from "./shell/nativeMenu";
 import { appearanceStorage } from "./shell/storage";
@@ -18,11 +19,16 @@ import { createMemoryStorage } from "./project/memoryStorage";
 import { tauriStorage } from "./project/tauriStorage";
 import { createWorkspace } from "./project/workspace";
 import { createView } from "./view";
+import { loadCanvasKit } from "./canvas/canvasKit";
+import { createCanvasParts } from "./canvas/parts";
+import { canvasCommands } from "./commands/canvasCommands";
+import { devCommands } from "./commands/devCommands";
 
 const root = document.documentElement;
 const appearance = createAppearance(root, appearanceStorage, matchMedia("(prefers-color-scheme: dark)"));
 const view = createView();
 const workspace = createWorkspace(isTauri() ? tauriStorage : createMemoryStorage());
+const canvas = createCanvasParts(workspace, loadCanvasKit);
 
 /** Every way out of the app comes through here, so nothing is left unsaved. */
 const quit = async () => {
@@ -31,6 +37,9 @@ const quit = async () => {
 
 const commands = createCommands([
   ...projectCommands(workspace, view),
+  ...canvasCommands(workspace, view, canvas.editing),
+  // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.
+  ...(import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === "1" ? devCommands(workspace, canvas.editing) : []),
   ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit() }),
 ]);
 
@@ -39,12 +48,15 @@ window.addEventListener("blur", () => void workspace.saveNow());
 window.addEventListener("focus", () => void workspace.checkOutside());
 
 const inMenus = new Set(menuCommands(MENUS));
-installShortcuts(commands, (id) => view.getState().nativeMenu && inMenus.has(id));
+installShortcuts(commands, (id) => {
+  const { shortcut } = commands.get(id);
+  return view.getState().nativeMenu && inMenus.has(id) && !!shortcut && hasModifier(shortcut);
+});
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App commands={commands} view={view} workspace={workspace} />
+      <App commands={commands} view={view} workspace={workspace} canvas={canvas} />
     </StrictMode>,
   );
 
@@ -62,6 +74,7 @@ if (isTauri()) {
         const updateMenu = () => void update();
         appearance.subscribe(updateMenu);
         workspace.store.subscribe(updateMenu);
+        canvas.editing.store.subscribe(updateMenu);
         view.subscribe(updateMenu);
         // Undo means something else while typing.
         for (const event of ["focusin", "focusout"]) window.addEventListener(event, () => setTimeout(updateMenu));

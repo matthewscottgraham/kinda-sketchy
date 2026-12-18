@@ -1,7 +1,9 @@
 // The changes that can be made to a project and to a canvas.
 import type { Draft } from "immer";
 import type { Edit } from "./history";
-import type { Canvas, CanvasEntry, Id, Layer, Project, SceneObject } from "./types";
+import { multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
+import { SHAPE_NAMES } from "./create";
+import type { Canvas, CanvasEntry, Group, Id, KnownObject, Layer, Project, SceneObject } from "./types";
 
 const find = <T extends { id: Id }>(list: T[], id: Id): T => {
   const item = list.find((x) => x.id === id);
@@ -34,11 +36,143 @@ export const deleteCanvas = (id: Id): Edit<Project> => ({
   change: (p) => void cutOut(p.canvases, id),
 });
 
-export const addLayer = (layer: Layer): Edit<Canvas> => ({
+/** Adds a layer at a place in the list, or on top. */
+export const addLayer = (layer: Layer, at?: number): Edit<Canvas> => ({
   label: "Add Layer",
-  change: (c) => void c.layers.push(layer as Draft<Layer>),
+  change: (c) => void c.layers.splice(at ?? c.layers.length, 0, layer as Draft<Layer>),
 });
+const ADD_LABELS: Partial<Record<SceneObject["type"], string>> = {
+  stroke: "Draw Stroke",
+  ...Object.fromEntries(Object.entries(SHAPE_NAMES).map(([type, name]) => [type, `Draw ${name}`])),
+};
+
 export const addObject = (layerId: Id, object: SceneObject): Edit<Canvas> => ({
-  label: object.type === "stroke" ? "Draw Stroke" : "Add Object",
+  label: ADD_LABELS[object.type] ?? "Add Object",
   change: (c) => void find(c.layers, layerId).objects.push(object as Draft<SceneObject>),
+});
+
+type DraftList = Draft<SceneObject>[];
+
+/** The list an object is in, wherever it is in the canvas. */
+function home(c: Draft<Canvas>, id: Id): { list: DraftList; index: number } {
+  const search = (list: DraftList): { list: DraftList; index: number } | null => {
+    for (const [index, o] of list.entries()) {
+      if (o.id === id) return { list, index };
+      if (o.type === "group") {
+        const found = search(o.children as DraftList);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  for (const layer of c.layers) {
+    const found = search(layer.objects as DraftList);
+    if (found) return found;
+  }
+  throw new Error(`Nothing here has the ID ${id}`);
+}
+const objectAt = (c: Draft<Canvas>, id: Id) => {
+  const { list, index } = home(c, id);
+  return list[index]!;
+};
+const known = (o: Draft<SceneObject>) => {
+  if (o.type === "unknown") throw new Error("Objects from a newer version cannot be changed");
+  return o as Draft<KnownObject>;
+};
+
+/** Changes one object's own fields. Edits in a row with the same gesture become one undo step. */
+export const changeObject = (label: string, id: Id, change: (o: Draft<KnownObject>) => void): Edit<Canvas> => ({
+  label,
+  change: (c) => change(known(objectAt(c, id))),
+});
+
+/** Moves objects by a distance on the canvas. `parents` turns canvas distances into each object's own. */
+export const moveObjects = (moves: readonly { id: Id; parent: Matrix }[], dx: number, dy: number): Edit<Canvas> => ({
+  label: "Move",
+  change: (c) => {
+    for (const { id, parent } of moves) {
+      const o = known(objectAt(c, id));
+      // A distance in the parent's space: undo the parent's scale and rotation, not its position.
+      const [a, b, cc, d] = parent;
+      const det = a * d - b * cc || 1;
+      const local = translation((d * dx - cc * dy) / det, (a * dy - b * dx) / det);
+      o.transform = multiply(local, o.transform as Matrix) as Draft<Matrix>;
+    }
+  },
+});
+
+export const deleteObjects = (ids: readonly Id[]): Edit<Canvas> => ({
+  label: "Delete",
+  change: (c) => {
+    for (const id of ids) {
+      const { list, index } = home(c, id);
+      list.splice(index, 1);
+    }
+  },
+});
+
+/** Moves an object up or down among the objects beside it. Later objects are drawn on top. */
+export const reorderObject = (id: Id, where: "forward" | "backward" | "front" | "back"): Edit<Canvas> => ({
+  label: { forward: "Bring Forward", backward: "Send Backward", front: "Bring to Front", back: "Send to Back" }[where],
+  change: (c) => {
+    const { list, index } = home(c, id);
+    const to = { forward: index + 1, backward: index - 1, front: list.length - 1, back: 0 }[where];
+    if (to < 0 || to >= list.length || to === index) return;
+    list.splice(to, 0, list.splice(index, 1)[0]!);
+  },
+});
+
+/** Puts objects that sit side by side into a new group, where the topmost of them was. */
+export const groupObjects = (ids: readonly Id[], group: Omit<Group, "children">): Edit<Canvas> => ({
+  label: "Group",
+  change: (c) => {
+    const places = ids.map((id) => home(c, id));
+    const list = places[0]!.list;
+    if (places.some((p) => p.list !== list)) throw new Error("Only objects in the same group or layer can be grouped");
+    const indexes = places.map((p) => p.index).sort((a, b) => a - b);
+    const children = indexes.map((i) => list[i]!);
+    const top = indexes.at(-1)!;
+    for (const i of [...indexes].reverse()) list.splice(i, 1);
+    // The top one's place, less the ones removed from below it.
+    list.splice(top - (indexes.length - 1), 0, { ...group, children } as Draft<Group>);
+  },
+});
+
+/** Puts a group's objects back where the group was, keeping where they are on the canvas. */
+export const ungroup = (id: Id): Edit<Canvas> => ({
+  label: "Ungroup",
+  change: (c) => {
+    const { list, index } = home(c, id);
+    const g = list[index]!;
+    if (g.type !== "group") return;
+    const children = (g.children as DraftList).map((child) => {
+      if (child.type === "unknown") return child;
+      child.transform = multiply(g.transform as Matrix, child.transform as Matrix) as Draft<Matrix>;
+      child.opacity *= g.opacity;
+      return child;
+    });
+    list.splice(index, 1, ...children);
+  },
+});
+
+export const changeLayer = (label: string, id: Id, change: (l: Draft<Layer>) => void): Edit<Canvas> => ({
+  label,
+  change: (c) => change(find(c.layers, id)),
+});
+
+export const deleteLayer = (id: Id): Edit<Canvas> => ({
+  label: "Delete Layer",
+  change: (c) => void cutOut(c.layers, id),
+});
+
+export const moveLayer = (id: Id, to: number): Edit<Canvas> => ({
+  label: "Move Layer",
+  change: (c) => {
+    if (to >= 0 && to < c.layers.length) c.layers.splice(to, 0, cutOut(c.layers, id));
+  },
+});
+
+export const setBackground = (background: string | null): Edit<Canvas> => ({
+  label: "Change Background",
+  change: (c) => void (c.background = background),
 });

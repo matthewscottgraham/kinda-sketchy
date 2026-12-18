@@ -5,9 +5,11 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "dependencies": {
+    "@kinda-sketchy/geometry": "*",
     "immer": "^11.2.15"
   }
 }

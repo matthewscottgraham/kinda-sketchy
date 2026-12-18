@@ -44,3 +44,77 @@ export const CheckIcon = (p: Props) => (
     <path d="m3 8.5 3.2 3.2L13 4.8" />
   </Icon>
 );
+export const SelectIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 2.5v10l3-2.8 2 4.3 1.8-.8-2-4.2h4.2z" />
+  </Icon>
+);
+export const RectangleIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="2.5" y="3.5" width="11" height="9" rx="0.5" />
+  </Icon>
+);
+export const EllipseIcon = (p: Props) => (
+  <Icon {...p}>
+    <ellipse cx="8" cy="8" rx="5.5" ry="4.5" />
+  </Icon>
+);
+export const PolygonIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M8 2.5l5.2 3.8-2 6.2H4.8l-2-6.2z" />
+  </Icon>
+);
+export const LineIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3 13L13 3" />
+  </Icon>
+);
+export const HandIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5.5 8.5V4a1 1 0 0 1 2 0v3.5V3a1 1 0 0 1 2 0v4.5V4a1 1 0 0 1 2 0v5c0 2.5-1.5 4.5-4 4.5-1.6 0-2.6-.8-3.4-2L2.6 9a1 1 0 0 1 1.6-1.2z" />
+  </Icon>
+);
+export const EyeIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
+    <circle cx="8" cy="8" r="1.8" />
+  </Icon>
+);
+export const EyeOffIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3 3l10 10M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5a12 12 0 0 1-1.8 2.3M10 11.9c-.6.4-1.3.6-2 .6-4 0-6.5-4.5-6.5-4.5a12 12 0 0 1 2.3-2.8" />
+  </Icon>
+);
+export const LockIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
+    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+  </Icon>
+);
+export const UnlockIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
+    <path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" />
+  </Icon>
+);
+export const SplitIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="2" y="3" width="12" height="10" rx="1" />
+    <path d="M8 3v10" />
+  </Icon>
+);
+export const TrashIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+  </Icon>
+);
+export const ArrowUpIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M8 13V3M4 7l4-4 4 4" />
+  </Icon>
+);
+export const ArrowDownIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M8 3v10M4 9l4 4 4-4" />
+  </Icon>
+);

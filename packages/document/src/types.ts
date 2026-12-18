@@ -5,9 +5,8 @@ export type Id = string;
 /** Fields a newer version of the app wrote that this one does not know. Kept and saved again. */
 export type Extra = Readonly<Record<string, unknown>>;
 
-/** [a, b, c, d, e, f], as in SVG and Canvas. */
-export type Matrix = readonly [number, number, number, number, number, number];
-export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+import type { Matrix } from "@kinda-sketchy/geometry";
+export { IDENTITY, type Matrix } from "@kinda-sketchy/geometry";
 
 interface ObjectBase {
   readonly id: Id;
@@ -15,8 +14,53 @@ interface ObjectBase {
   readonly transform: Matrix;
   /** 0 to 1. */
   readonly opacity: number;
+  readonly visible: boolean;
+  /** Cannot be selected on the canvas. */
+  readonly locked: boolean;
   readonly extra?: Extra;
 }
+
+/** Colours are "#rrggbb". Null means none. */
+export interface Paint {
+  readonly fill: string | null;
+  readonly stroke: string | null;
+  /** In canvas pixels, centred on the outline. */
+  readonly strokeWidth: number;
+}
+
+/** Shapes keep their own measurements until their points are edited, so a rectangle stays a rectangle. */
+export interface Rectangle extends ObjectBase, Paint {
+  readonly type: "rect";
+  readonly width: number;
+  readonly height: number;
+  readonly radius: number;
+}
+
+export interface Ellipse extends ObjectBase, Paint {
+  readonly type: "ellipse";
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A regular polygon stretched to fill its box. */
+export interface Polygon extends ObjectBase, Paint {
+  readonly type: "polygon";
+  readonly width: number;
+  readonly height: number;
+  readonly sides: number;
+}
+
+export interface Line extends ObjectBase {
+  readonly type: "line";
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly stroke: string;
+  readonly strokeWidth: number;
+}
+
+export type Shape = Rectangle | Ellipse | Polygon | Line;
 
 export interface Group extends ObjectBase {
   readonly type: "group";
@@ -62,7 +106,10 @@ export interface UnknownObject {
 }
 
 /** Later objects in a list are drawn on top. */
-export type SceneObject = Group | Stroke | UnknownObject;
+export type SceneObject = Group | Stroke | Shape | UnknownObject;
+
+/** Objects that can be selected, moved and drawn. */
+export type KnownObject = Exclude<SceneObject, UnknownObject>;
 
 export interface Layer {
   readonly id: Id;
@@ -78,6 +125,8 @@ export interface Canvas {
   readonly id: Id;
   readonly width: number;
   readonly height: number;
+  /** Null leaves the canvas see-through. */
+  readonly background: string | null;
   readonly layers: readonly Layer[];
   readonly extra?: Extra;
 }

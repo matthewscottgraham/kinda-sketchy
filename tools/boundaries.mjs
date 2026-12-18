@@ -37,7 +37,8 @@ export function forbidden(file, source) {
   if (!allowed) return `${home} has no entry in tools/boundaries.mjs. Add one.`;
   if (allowed === "anything") return null;
   const name = packageName(source);
-  if (name === "vitest" && /\.test\.tsx?$/.test(file)) return null;
+  // Tests, and the helpers only tests and scripts load, may use the test runner and Node itself.
+  if ((name === "vitest" || name.startsWith("node:")) && /(\.test\.tsx?|\/testing\.ts)$/.test(file)) return null;
   const listed = name.startsWith(SCOPE) ? name.slice(SCOPE.length) : name;
   return allowed.includes(listed) ? null : `${home} may not import ${name}. See tools/boundaries.mjs.`;
 }

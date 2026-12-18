@@ -1,4 +1,11 @@
-import type { SceneObject } from "@kinda-sketchy/document";
+import { useStore } from "zustand";
+import { Divider } from "../canvas/Divider";
+import { LayersPanel } from "../canvas/LayersPanel";
+import { LIMITS } from "../canvas/layout";
+import type { CanvasParts } from "../canvas/parts";
+import { Stage } from "../canvas/Stage";
+import { useThemeKey } from "../canvas/theme";
+import { ToolBar } from "../canvas/ToolBar";
 import type { Commands } from "../commands/commands";
 import { CanvasList } from "./CanvasList";
 import { SaveStatus } from "./SaveStatus";
@@ -6,37 +13,33 @@ import type { OpenProject, Workspace } from "./workspace";
 
 const SHOWN_PROBLEMS = 20;
 
-const count = (objects: readonly SceneObject[]): number =>
-  objects.reduce((n, o) => n + (o.type === "group" ? count(o.children) : 1), 0);
-const many = (n: number, thing: string) => `${n.toLocaleString()} ${thing}${n === 1 ? "" : "s"}`;
-
-/** Stands in for the canvas until it can be drawn. */
-function CanvasSummary({ project }: { project: OpenProject }) {
-  const canvas = project.canvas && project.state.canvases[project.canvas];
-  if (!canvas) return <p>This project has no canvases</p>;
-  const objects = canvas.layers.reduce((n, l) => n + count(l.objects), 0);
-  return (
-    <div className="canvas-summary">
-      <div className="paper" style={{ aspectRatio: `${canvas.width} / ${canvas.height}` }} />
-      <p>
-        {canvas.width} x {canvas.height} px, {many(canvas.layers.length, "layer")}, {many(objects, "object")}
-      </p>
-    </div>
-  );
-}
-
 export function ProjectScreen({
   project,
   commands,
   workspace,
+  parts,
 }: {
   project: OpenProject;
   commands: Commands;
   workspace: Workspace;
+  parts: CanvasParts;
 }) {
   const { problems, readOnly } = project;
+  const sizes = useStore(parts.layout.store);
+  const theme = useThemeKey();
+  const panel = (key: "canvases" | "layers", label: string, direction: 1 | -1) => (
+    <Divider
+      label={label}
+      value={sizes[key]}
+      min={LIMITS[key][0]}
+      max={LIMITS[key][1]}
+      direction={direction}
+      onChange={(v) => parts.layout.store.setState({ [key]: v })}
+      onDone={parts.layout.keep}
+    />
+  );
   return (
-    <div className="project">
+    <div className="project" style={{ gridTemplateColumns: `${sizes.canvases}px auto 1fr auto ${sizes.layers}px` }}>
       <div className="project-bar">
         <strong>{project.state.project.name}</strong>
         <SaveStatus project={project} workspace={workspace} />
@@ -60,10 +63,12 @@ export function ProjectScreen({
           )}
         </section>
       )}
+      <ToolBar project={project} editing={parts.editing} commands={commands} />
       <CanvasList project={project} commands={commands} workspace={workspace} />
-      <main className="stage">
-        <CanvasSummary project={project} />
-      </main>
+      {panel("canvases", "Resize canvas list", 1)}
+      <Stage project={project} workspace={workspace} theme={theme} {...parts} />
+      {panel("layers", "Resize layers panel", -1)}
+      <LayersPanel project={project} editing={parts.editing} />
     </div>
   );
 }

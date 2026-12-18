@@ -2,7 +2,9 @@
   "id": "c3x0",
   "width": 1920,
   "height": 1080,
+  "background": "#ffffff",
   "layers": [
-    {"id":"l3x1","name":"Layer 1","locked":true}
+    {"id":"l3x1","name":"Layer 1"},
+    {"id":"l3x4","name":"Layer 2"}
   ]
 }

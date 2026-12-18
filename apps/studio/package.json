@@ -11,8 +11,12 @@
   },
   "dependencies": {
     "@kinda-sketchy/document": "*",
+    "@kinda-sketchy/editor": "*",
+    "@kinda-sketchy/geometry": "*",
+    "@kinda-sketchy/render": "*",
     "@kinda-sketchy/ui": "*",
     "@tauri-apps/api": "^2.13.0",
+    "canvaskit-wasm": "0.42.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

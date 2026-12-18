@@ -4,9 +4,11 @@ import { createWorkspace } from "../project/workspace";
 import { createView } from "../view";
 import { appCommands } from "./appCommands";
 import { projectCommands } from "./projectCommands";
+import { canvasCommands } from "./canvasCommands";
+import { createEditing } from "../canvas/editing";
 import { createCommands } from "./commands";
 import { MENUS, menuCommands } from "./menus";
-import { matches, parseShortcut, shortcutLabel, type KeyPress } from "./shortcuts";
+import { hasModifier, matches, parseShortcut, shortcutLabel, type KeyPress } from "./shortcuts";
 
 const press = (key: string, held: Partial<KeyPress> = {}): KeyPress => ({
   key,
@@ -41,8 +43,11 @@ describe("commands", () => {
 
 describe("the app's commands", () => {
   const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
+  const workspace = createWorkspace(createMemoryStorage());
+  const view = createView();
   const commands = createCommands([
-    ...projectCommands(createWorkspace(createMemoryStorage()), createView()),
+    ...projectCommands(workspace, view),
+    ...canvasCommands(workspace, view, createEditing(workspace)),
     ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
   ]);
 
@@ -53,7 +58,7 @@ describe("the app's commands", () => {
 
   it("tick the appearance in use", () => {
     const ticked = commands.all.filter((c) => c.isChecked?.()).map((c) => c.id);
-    expect(ticked).toEqual(["appearance.dark"]);
+    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select"]);
   });
 });
 
@@ -73,6 +78,15 @@ describe("shortcuts", () => {
   it("are shown the way each system shows them", () => {
     expect(shortcutLabel("Mod+Shift+K", true)).toBe("⇧⌘K");
     expect(shortcutLabel("Mod+Shift+K", false)).toBe("Ctrl+Shift+K");
+    expect(shortcutLabel("Escape", true)).toBe("⎋");
+    expect(shortcutLabel("Backspace", false)).toBe("Backspace");
+  });
+
+  it("match the key under a shifted character, and keep single keys out of the menu bar", () => {
+    expect(matches(press("}", { metaKey: true, shiftKey: true }), "Mod+Shift+]", true)).toBe(true);
+    expect(matches(press("]", { metaKey: true }), "Mod+Shift+]", true)).toBe(false);
+    expect(hasModifier("V")).toBe(false);
+    expect(hasModifier("Mod+G")).toBe(true);
   });
 
   it("reject a misspelt key", () => expect(() => parseShortcut("Cmd+K")).toThrow("Not a shortcut"));

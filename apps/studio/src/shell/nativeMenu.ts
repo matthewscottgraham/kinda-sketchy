@@ -2,7 +2,7 @@
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { isEnabled, labelOf, type Commands } from "../commands/commands";
 import type { MenuEntry, MenuGroup } from "../commands/menus";
-import { accelerator } from "../commands/shortcuts";
+import { accelerator, hasModifier } from "../commands/shortcuts";
 import { IS_MAC } from "./platform";
 
 /** Puts up the menu bar. Returns a function that brings its titles and ticks up to date. */
@@ -30,7 +30,7 @@ export async function installNativeMenu(groups: MenuGroup[], commands: Commands)
       id,
       text: labelOf(command),
       enabled: isEnabled(command),
-      accelerator: shortcut && accelerator(shortcut),
+      accelerator: shortcut && hasModifier(shortcut) ? accelerator(shortcut) : undefined,
       action: () => commands.run(id),
     };
     const made = isChecked

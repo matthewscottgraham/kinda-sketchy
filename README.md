@@ -22,6 +22,8 @@ npm run app -- dev
 | `cargo test --workspace` | Tests the saving code, as CI does |
 | `node scripts/sample-project.mjs <folder> 10 1000` | Makes a project with 10 layers of 1,000 strokes to try the app with |
 | `npm run licences` | Rewrites the licence list after a dependency change |
+| `KS_UPDATE_IMAGES=1 npx vitest run packages/render` | Saves new reference pictures after a change meant to look different. Check them by eye before committing. |
+| `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes, speed test) in the command list |
 
 Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
 
@@ -31,7 +33,10 @@ Mac builds are signed for use on your own machine only, so a downloaded one will
 |---|---|
 | `apps/studio` | The app: React interface and the Tauri shell |
 | `crates/project-store` | Safe saving, with no Tauri in it |
+| `packages/geometry` | Matrices, rectangles, outlines and hit tests |
 | `packages/document` | What a project is made of, undo and the file format |
+| `packages/editor` | Views, tools, selection and hit testing, with no React |
+| `packages/render` | Drawing with CanvasKit, and its picture tests in `test-images` |
 | `packages/ui` | Theme and controls |
 | `packages/asset-package` | The export format other apps read. Nothing there yet. |
 | `tools` | Project rules that run as lint checks and tests |

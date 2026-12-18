@@ -17,6 +17,7 @@ describe("package boundaries", () => {
     ["packages/ui/src/a.ts", 'type A = import("@kinda-sketchy/document").A; export type B = A;'],
     ["packages/geometry/src/a.ts", 'import "../../document/src/b";'],
     ["packages/unlisted/src/a.ts", 'import "immer";'],
+    ["packages/render/src/a.ts", 'import "node:fs";'],
   ])("rejects %s: %s", async (file, code) => {
     expect(await errors(file, code)).toHaveLength(1);
   });
@@ -25,6 +26,7 @@ describe("package boundaries", () => {
     ["packages/document/src/a.ts", 'import "immer"; import "@kinda-sketchy/geometry"; import "./b";'],
     ["packages/render/src/a.ts", 'import "canvaskit-wasm/bin/canvaskit.js";'],
     ["packages/geometry/src/a.test.ts", 'import "vitest";'],
+    ["packages/render/src/testing.ts", 'import "node:path";'],
     ["apps/studio/src/a.ts", 'import "react"; import "@tauri-apps/api/core"; import "@kinda-sketchy/ui";'],
   ])("allows %s: %s", async (file, code) => {
     expect(await errors(file, code)).toEqual([]);

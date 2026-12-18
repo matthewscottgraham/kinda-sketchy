@@ -4,21 +4,12 @@ import type { Workspace } from "../project/workspace";
 import { undoTyping } from "../shell/textEditing";
 import type { DialogId, View } from "../view";
 import type { Command } from "./commands";
+import { createGuards } from "./guards";
 
 export function projectCommands(workspace: Workspace, view: StoreApi<View>): Command[] {
-  const { store } = workspace;
   const openDialog = (dialog: DialogId) => view.setState({ dialog });
 
-  /** False while something on screen is waiting for an answer. The command list itself does not count. */
-  const free = () => {
-    const { dialog } = view.getState();
-    return !store.getState().busy && (dialog === null || dialog === "commands");
-  };
-  const project = () => (free() ? store.getState().project : null);
-  const editable = () => {
-    const open = project();
-    return open && open.readOnly === null ? open : null;
-  };
+  const { free, project, editable } = createGuards(workspace, view);
   /** The open canvas and where it is in the list. */
   const canvas = () => {
     const open = editable();

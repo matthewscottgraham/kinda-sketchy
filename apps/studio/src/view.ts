@@ -1,7 +1,8 @@
 // What is open on screen. None of this is part of a project.
 import { createStore } from "zustand/vanilla";
 
-export type DialogId = "commands" | "acknowledgements" | "new-canvas" | "rename-canvas" | "rename-project";
+export type DialogId =
+  "commands" | "acknowledgements" | "new-canvas" | "rename-canvas" | "rename-project" | "canvas-settings";
 
 export interface View {
   dialog: DialogId | null;

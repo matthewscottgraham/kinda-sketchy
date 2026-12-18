@@ -9,14 +9,19 @@ import { projectCommands } from "./commands/projectCommands";
 import { createMemoryStorage } from "./project/memoryStorage";
 import { createWorkspace, type Workspace } from "./project/workspace";
 import { createView } from "./view";
+import { createCanvasParts } from "./canvas/parts";
+import { canvasCommands } from "./commands/canvasCommands";
 
 const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
 let root: Root;
 let view: ReturnType<typeof createView>;
 let workspace: Workspace;
 
-const button = (name: string) =>
-  [...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent)!.startsWith(name))!;
+/** The button with this name, or else the first whose name starts with it. */
+const button = (name: string) => {
+  const all = [...document.querySelectorAll("button")].map((b) => [b, (b.ariaLabel ?? b.textContent)!] as const);
+  return (all.find(([, n]) => n === name) ?? all.find(([, n]) => n.startsWith(name)) ?? [])[0] as HTMLButtonElement;
+};
 const press = (name: string) => act(async () => button(name).click());
 
 beforeEach(async () => {
@@ -30,12 +35,15 @@ beforeEach(async () => {
   };
   view = createView();
   workspace = createWorkspace(createMemoryStorage());
+  // jsdom cannot run WebGL, so the canvas never finishes loading here. The renderer has its own tests.
+  const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
   const commands = createCommands([
     ...projectCommands(workspace, view),
+    ...canvasCommands(workspace, view, canvas.editing),
     ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
   ]);
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(<App commands={commands} view={view} workspace={workspace} />));
+  await act(async () => root.render(<App commands={commands} view={view} workspace={workspace} canvas={canvas} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -73,7 +81,8 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("New Canvas");
   await press("Sprite");
   await press("Create");
-  expect(document.querySelector(".canvas-summary p")!.textContent).toBe("512 x 512 px, 1 layer, 0 objects");
+  expect(document.querySelector(".sidebar [aria-current]")!.textContent).toBe("Canvas 2");
+  expect(document.querySelector(".layers [aria-current]")!.textContent).toBe("Layer 1");
   await press("Options for Canvas 2");
   await press("Delete");
   expect(button("Canvas 2")).toBeUndefined();

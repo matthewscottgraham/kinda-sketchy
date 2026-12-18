@@ -1,8 +1,7 @@
 // What is in the menus. The native menu bar and the in-app menu are both made from this.
 
 /** Items the system provides and runs itself. */
-export type SystemItem =
-  "About" | "Hide" | "HideOthers" | "Cut" | "Copy" | "Paste" | "SelectAll" | "Minimize" | "Fullscreen";
+export type SystemItem = "About" | "Hide" | "HideOthers" | "Cut" | "Copy" | "Paste" | "Minimize" | "Fullscreen";
 
 export type MenuEntry = { command: string } | { system: SystemItem } | { submenu: MenuGroup } | "separator";
 
@@ -56,7 +55,37 @@ export const MENUS: MenuGroup[] = [
       { system: "Cut" },
       { system: "Copy" },
       { system: "Paste" },
-      { system: "SelectAll" },
+      { command: "edit.delete" },
+      "separator",
+      { command: "edit.select-all" },
+      { command: "edit.deselect" },
+    ],
+  },
+  {
+    title: "Object",
+    entries: [
+      { command: "object.group" },
+      { command: "object.ungroup" },
+      "separator",
+      { command: "object.forward" },
+      { command: "object.backward" },
+      { command: "object.front" },
+      { command: "object.back" },
+    ],
+  },
+  {
+    title: "Tools",
+    entries: ["select", "rect", "ellipse", "polygon", "line", "hand"].map((t) => ({ command: `tool.${t}` })),
+  },
+  {
+    title: "View",
+    entries: [
+      { command: "view.zoom-in" },
+      { command: "view.zoom-out" },
+      { command: "view.fit-canvas" },
+      { command: "view.actual-size" },
+      "separator",
+      { command: "view.split" },
     ],
   },
   {
@@ -67,6 +96,8 @@ export const MENUS: MenuGroup[] = [
       "separator",
       { command: "canvas.up" },
       { command: "canvas.down" },
+      "separator",
+      { command: "canvas.settings" },
       "separator",
       { command: "canvas.delete" },
     ],

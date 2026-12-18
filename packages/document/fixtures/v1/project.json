@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "p3x14",
+  "id": "p3x1j",
   "name": "Project 3",
   "colorSpace": "srgb",
   "canvases": [
     {"id":"c3x0","name":"Canvas 1"},
-    {"id":"c3x9","name":"Canvas 2"},
-    {"id":"c3xn","name":"Canvas 3"}
+    {"id":"c3x7","name":"Canvas 2"},
+    {"id":"c3x15","name":"Canvas 3"}
   ]
 }

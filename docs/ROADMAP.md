@@ -109,6 +109,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 3. Canvas, shapes and layers (L)
 
+**Status:** built and checked on macOS: 5,000 shapes pan and zoom at 60 fps in the release app, and two canvases were edited side by side. Windows still to check. Per-layer caching is left for later (see the architecture notes).
+
 - **Objective:** draw and arrange shapes on a canvas.
 - **Includes:** renderer, zoom and pan, rectangle, ellipse, line, polygon, select, move, layers and groups with visibility, locking and order, solid colours, canvas background and checkerboard settings, split view, remembered panel sizes.
 - **Excludes:** brushes, effects, snapping.

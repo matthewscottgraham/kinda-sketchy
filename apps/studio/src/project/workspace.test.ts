@@ -142,7 +142,15 @@ it("shows a neighbour when the open canvas goes, and survives deleting the last 
 it("renames a canvas's folder and writes only the layer that changed", async () => {
   const { doc, canvas } = project();
   const save = vi.spyOn(storage, "save");
-  const group = { type: "group", id: "g1", transform: [1, 0, 0, 1, 0, 0], opacity: 1, children: [] } as const;
+  const group = {
+    type: "group",
+    id: "g1",
+    transform: [1, 0, 0, 1, 0, 0],
+    opacity: 1,
+    visible: true,
+    locked: false,
+    children: [],
+  } as const;
   doc.editCanvas(canvas!, addObject(project().state.canvases[canvas!]!.layers[0]!.id, group));
   await ws.saveNow();
   expect(save.mock.lastCall![0].map((c) => c.path.split("/").at(-2))).toEqual(["layers"]);

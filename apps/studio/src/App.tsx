@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { useStore, type StoreApi } from "zustand";
 import { Acknowledgements } from "./about/Acknowledgements";
+import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
+import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
 import { CommandsDialog } from "./commands/CommandsDialog";
 import { ProjectDialogs } from "./project/ProjectDialogs";
@@ -17,9 +19,10 @@ interface Props {
   commands: Commands;
   view: StoreApi<View>;
   workspace: Workspace;
+  canvas: CanvasParts;
 }
 
-export function App({ commands, view, workspace }: Props) {
+export function App({ commands, view, workspace, canvas }: Props) {
   const { dialog, nativeMenu } = useStore(view);
   const { project, recent, question, error } = useStore(workspace.store);
   const closeDialog = () => view.setState({ dialog: null });
@@ -45,13 +48,21 @@ export function App({ commands, view, workspace }: Props) {
           </Suspense>
         </main>
       ) : project ? (
-        <ProjectScreen project={project} {...parts} />
+        <ProjectScreen project={project} parts={canvas} {...parts} />
       ) : (
         <main className="stage">
           <StartScreen recent={recent} {...parts} />
         </main>
       )}
       {project && <ProjectDialogs dialog={dialog} project={project} workspace={workspace} onClose={closeDialog} />}
+      {project && dialog === "canvas-settings" && project.canvas && project.state.canvases[project.canvas] && (
+        <CanvasSettingsDialog
+          project={project}
+          canvas={project.state.canvases[project.canvas]!}
+          preferences={canvas.preferences}
+          onClose={closeDialog}
+        />
+      )}
       {dialog === "commands" && <CommandsDialog commands={commands} onClose={closeDialog} />}
       {dialog === "acknowledgements" && <Acknowledgements onClose={closeDialog} />}
       {question && <QuestionDialog key={question.title} question={question} onAnswer={workspace.answer} />}

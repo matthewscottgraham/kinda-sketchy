@@ -1,0 +1,298 @@
+// The layers of the canvas in the focused pane, top first, with the objects in each.
+import {
+  addLayer,
+  changeLayer,
+  changeObject,
+  createLayer,
+  deleteLayer,
+  moveLayer,
+  SHAPE_NAMES,
+  type Canvas,
+  type Id,
+  type Layer,
+  type SceneObject,
+} from "@kinda-sketchy/document";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  PlusIcon,
+  TrashIcon,
+  UnlockIcon,
+} from "@kinda-sketchy/ui";
+import { useState } from "react";
+import { useStore } from "zustand";
+import type { OpenProject } from "../project/workspace";
+import type { Editing } from "./editing";
+
+/** Rows past this in one list are summed up, so a huge layer does not slow the panel. */
+const MOST_ROWS = 300;
+
+const nameOf = (o: SceneObject) =>
+  o.type === "unknown"
+    ? `Unknown (${o.originalType})`
+    : (o.name ?? (o.type === "group" ? "Group" : o.type === "stroke" ? "Stroke" : SHAPE_NAMES[o.type]));
+
+interface Toggles {
+  visible: boolean;
+  locked: boolean;
+  name: string;
+  disabled: boolean;
+  onVisible: () => void;
+  onLocked: () => void;
+}
+
+function RowToggles({ visible, locked, name, disabled, onVisible, onLocked }: Toggles) {
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-only ghost small"
+        aria-label={visible ? `Hide ${name}` : `Show ${name}`}
+        aria-pressed={!visible}
+        title={visible ? "Hide" : "Show"}
+        disabled={disabled}
+        onClick={onVisible}
+      >
+        {visible ? <EyeIcon /> : <EyeOffIcon />}
+      </button>
+      <button
+        type="button"
+        className={`icon-only ghost small${locked ? "" : " faint"}`}
+        aria-label={locked ? `Unlock ${name}` : `Lock ${name}`}
+        aria-pressed={locked}
+        title={locked ? "Unlock" : "Lock"}
+        disabled={disabled}
+        onClick={onLocked}
+      >
+        {locked ? <LockIcon /> : <UnlockIcon />}
+      </button>
+    </>
+  );
+}
+
+export function LayersPanel({ project, editing }: { project: OpenProject; editing: Editing }) {
+  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const focused = useStore(editing.store, (s) => s.focused);
+  useStore(editing.store, (s) => s.layers);
+  const [open, setOpen] = useState<ReadonlySet<Id>>(new Set());
+  const [renaming, setRenaming] = useState<Id | null>(null);
+  const canvas: Canvas | undefined = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
+  if (!canvas) return <aside className="layers" aria-label="Layers" />;
+
+  const readOnly = project.readOnly !== null;
+  const active = editing.layerOf(canvas);
+  const edit = (e: Parameters<typeof project.doc.editCanvas>[1]) => project.doc.editCanvas(canvas.id, e);
+  const toggleOpen = (id: Id) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const selection = new Set(pane!.selection);
+
+  const objectRows = (list: readonly SceneObject[], depth: number, layer: Layer): React.ReactNode[] => {
+    const shown = [...list].reverse();
+    const rows = shown.slice(0, MOST_ROWS).flatMap((o) => {
+      const name = nameOf(o);
+      const known = o.type !== "unknown";
+      const row = (
+        <li key={o.id} className={`object-row${selection.has(o.id) ? " on" : ""}`} style={{ paddingLeft: depth * 12 }}>
+          {o.type === "group" ? (
+            <button
+              type="button"
+              className="icon-only ghost small disclosure"
+              aria-label={open.has(o.id) ? `Collapse ${name}` : `Expand ${name}`}
+              aria-expanded={open.has(o.id)}
+              onClick={() => toggleOpen(o.id)}
+            >
+              {open.has(o.id) ? "▾" : "▸"}
+            </button>
+          ) : (
+            <span className="disclosure" />
+          )}
+          <button
+            type="button"
+            className="row"
+            disabled={!known || depth > 1 || !o.visible || o.locked || !layer.visible || layer.locked}
+            title={depth > 1 ? "Objects inside a group are selected with their group" : undefined}
+            onClick={(e) =>
+              editing.select(
+                focused,
+                e.shiftKey
+                  ? selection.has(o.id)
+                    ? pane!.selection.filter((id) => id !== o.id)
+                    : [...pane!.selection, o.id]
+                  : [o.id],
+              )
+            }
+          >
+            {name}
+          </button>
+          {known && (
+            <RowToggles
+              name={name}
+              visible={o.visible}
+              locked={o.locked}
+              disabled={readOnly}
+              onVisible={() =>
+                edit(changeObject(o.visible ? "Hide" : "Show", o.id, (d) => void (d.visible = !d.visible)))
+              }
+              onLocked={() =>
+                edit(changeObject(o.locked ? "Unlock" : "Lock", o.id, (d) => void (d.locked = !d.locked)))
+              }
+            />
+          )}
+        </li>
+      );
+      return o.type === "group" && open.has(o.id) ? [row, ...objectRows(o.children, depth + 1, layer)] : [row];
+    });
+    if (shown.length > MOST_ROWS)
+      rows.push(
+        <li key="more" className="more-rows" style={{ paddingLeft: depth * 12 + 22 }}>
+          and {(shown.length - MOST_ROWS).toLocaleString()} more
+        </li>,
+      );
+    return rows;
+  };
+
+  const layers = [...canvas.layers].reverse();
+  const at = canvas.layers.findIndex((l) => l.id === active);
+
+  return (
+    <aside className="layers" aria-labelledby="layers-title">
+      <header>
+        <h2 id="layers-title">Layers</h2>
+        <button
+          type="button"
+          className="icon-only ghost"
+          aria-label="New Layer"
+          title="New Layer"
+          disabled={readOnly}
+          onClick={() => {
+            const layer = createLayer(`Layer ${canvas.layers.length + 1}`);
+            // New layers go above the one chosen, which is where people expect them.
+            edit(addLayer(layer, at + 1));
+            editing.setLayer(canvas.id, layer.id);
+          }}
+        >
+          <PlusIcon />
+        </button>
+      </header>
+      <ul className="plain-list layer-list">
+        {layers.map((layer) => (
+          <li key={layer.id}>
+            <div className={`layer-row${layer.id === active ? " on" : ""}`}>
+              <button
+                type="button"
+                className="icon-only ghost small disclosure"
+                aria-label={open.has(layer.id) ? `Collapse ${layer.name}` : `Expand ${layer.name}`}
+                aria-expanded={open.has(layer.id)}
+                onClick={() => toggleOpen(layer.id)}
+              >
+                {open.has(layer.id) ? "▾" : "▸"}
+              </button>
+              {renaming === layer.id ? (
+                <input
+                  type="text"
+                  className="row-input"
+                  aria-label="Layer name"
+                  defaultValue={layer.name}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim();
+                    if (name && name !== layer.name)
+                      edit(changeLayer("Rename Layer", layer.id, (l) => void (l.name = name)));
+                    setRenaming(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setRenaming(null);
+                    }
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="row"
+                  aria-current={layer.id === active || undefined}
+                  title="Double-click to rename"
+                  onClick={() => editing.setLayer(canvas.id, layer.id)}
+                  onDoubleClick={() => !readOnly && setRenaming(layer.id)}
+                >
+                  {layer.name}
+                </button>
+              )}
+              <RowToggles
+                name={layer.name}
+                visible={layer.visible}
+                locked={layer.locked}
+                disabled={readOnly}
+                onVisible={() =>
+                  edit(
+                    changeLayer(
+                      layer.visible ? "Hide Layer" : "Show Layer",
+                      layer.id,
+                      (l) => void (l.visible = !l.visible),
+                    ),
+                  )
+                }
+                onLocked={() =>
+                  edit(
+                    changeLayer(
+                      layer.locked ? "Unlock Layer" : "Lock Layer",
+                      layer.id,
+                      (l) => void (l.locked = !l.locked),
+                    ),
+                  )
+                }
+              />
+            </div>
+            {open.has(layer.id) && (
+              <ul className="plain-list">
+                {layer.objects.length ? objectRows(layer.objects, 1, layer) : <li className="more-rows">Empty</li>}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      <footer className="layer-actions">
+        <button
+          type="button"
+          className="icon-only ghost"
+          aria-label="Move Layer Up"
+          title="Move Layer Up"
+          disabled={readOnly || at < 0 || at === canvas.layers.length - 1}
+          onClick={() => edit(moveLayer(active!, at + 1))}
+        >
+          <ArrowUpIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-only ghost"
+          aria-label="Move Layer Down"
+          title="Move Layer Down"
+          disabled={readOnly || at <= 0}
+          onClick={() => edit(moveLayer(active!, at - 1))}
+        >
+          <ArrowDownIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-only ghost danger-hover"
+          aria-label="Delete Layer"
+          title="Delete Layer"
+          disabled={readOnly || at < 0 || canvas.layers.length === 1}
+          onClick={() => edit(deleteLayer(active!))}
+        >
+          <TrashIcon />
+        </button>
+      </footer>
+    </aside>
+  );
+}

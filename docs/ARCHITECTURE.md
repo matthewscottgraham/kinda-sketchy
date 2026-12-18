@@ -1,6 +1,6 @@
 # Kinda Sketchy: architecture plan
 
-Status: approved, 18 December 2026. Milestones 1 and 2 are built.
+Status: approved, 18 December 2026. Milestones 1 to 3 are built.
 
 Labels used here: **Brief** means you asked for it. **Found** means I checked it in code or measured it. **Proposed** means it is my recommendation and open to change.
 
@@ -123,6 +123,8 @@ document -> scene builder -> scene -> backend -> screen
 - Guides, selection handles, references and region outlines are drawn in a separate overlay pass. The export scene builder has no access to them, so they cannot leak into exports.
 - Large exports render in tiles.
 
+**Built in milestone 3 (Found):** the renderer keeps one picture of the whole view. Panning and zooming stretch that picture while a full redraw would take over 10 ms, then draw sharp once movement stops. Objects off screen are skipped, and outlines are kept per object and freed when the object goes. Any edit still redraws the whole view: per-layer caching, so that dragging one object leaves the other layers alone, is not done yet. Moving objects in a 5,000 object canvas has not been timed.
+
 ## 6. Document model
 
 ```
@@ -145,6 +147,7 @@ Rules:
 - Objects carry plain data only. Behaviour is looked up by type, so new types do not change existing code.
 - Unknown fields are kept when saving, so an older app does not erase newer data.
 - References are a separate object type that the exporter refuses.
+- **Built (Found):** shapes are `rect` (with corner radius), `ellipse`, `polygon` (regular, with a number of sides) and `line`. Each object also has `visible` and `locked`, left out of files when they are the usual value. A canvas has a `background` colour, or null for see-through. The checkerboard behind see-through areas is an app setting, not part of a project. Each object type's file fields live in one entry in `files/kinds.ts`.
 
 ### Strokes
 

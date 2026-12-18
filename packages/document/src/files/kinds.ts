@@ -1,0 +1,168 @@
+// How each type of object becomes JSON and back. A new type of object is a new entry here, and nothing else changes.
+import { isId } from "../ids";
+import type { BrushSettings, Extra, Group, KnownObject, Paint, SceneObject, StrokeNode } from "../types";
+import { IDENTITY } from "../types";
+import { exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
+
+type Base = Pick<KnownObject, "id" | "name" | "transform" | "opacity" | "visible" | "locked" | "extra">;
+
+interface Kind<T extends KnownObject> {
+  /** Fields of its own, in the order they are written. */
+  fields: readonly string[];
+  write(o: T): Json;
+  read(json: Json, base: Base): T;
+}
+
+const BASE = ["id", "type", "in", "name", "transform", "opacity", "visible", "locked"];
+
+const PAINT = ["fill", "stroke", "strokeWidth"];
+const paintTo = (p: Paint): Json => ({
+  fill: p.fill ?? undefined,
+  stroke: p.stroke ?? undefined,
+  strokeWidth: p.strokeWidth === 1 ? undefined : fine(p.strokeWidth),
+});
+/** A missing fill or stroke means none. */
+const paintFrom = (json: Json): Paint => ({
+  fill: json.fill === undefined ? null : field(json, "fill", is.color),
+  stroke: json.stroke === undefined ? null : field(json, "stroke", is.color),
+  strokeWidth: field(json, "strokeWidth", is.size, 1),
+});
+const box = (json: Json) => ({ width: field(json, "width", is.size), height: field(json, "height", is.size) });
+
+/** Nodes are the bulk of a stroke, so each is a plain row of numbers in this order. */
+const NODE = ["x", "y", "inX", "inY", "outX", "outY", "pressure", "width"] as const;
+const nodeTo = (n: StrokeNode) => NODE.map((k, i) => (i < 6 ? px(n[k]) : fine(n[k])));
+function nodeFrom(row: unknown): StrokeNode {
+  if (!is.list(row) || row.length !== NODE.length || !row.every(is.number))
+    throw new ShapeError('"nodes" is not valid');
+  const [x, y, inX, inY, outX, outY, pressure, width] = row as number[];
+  return { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY!, pressure: pressure!, width: width! };
+}
+const brushFrom = (json: Json): BrushSettings => ({
+  id: field(json, "id", is.text),
+  size: field(json, "size", is.size),
+  ...extraOf(json, ["id", "size"]),
+});
+
+type Kinds = { [K in KnownObject["type"]]: Kind<Extract<KnownObject, { type: K }>> };
+
+const KINDS: Kinds = {
+  group: {
+    fields: [],
+    write: () => ({}),
+    read: (_, base): Group => ({ type: "group", ...base, children: [] }),
+  },
+  stroke: {
+    fields: ["color", "brush", "seed", "nodes"],
+    write: (o) => ({
+      color: o.color,
+      brush: { id: o.brush.id, size: fine(o.brush.size), ...o.brush.extra },
+      seed: o.seed,
+      nodes: o.nodes.map(nodeTo),
+    }),
+    read: (json, base) => ({
+      type: "stroke",
+      ...base,
+      color: field(json, "color", is.color),
+      brush: brushFrom(field(json, "brush", is.record)),
+      seed: field(json, "seed", is.number),
+      nodes: field(json, "nodes", is.list).map(nodeFrom),
+    }),
+  },
+  rect: {
+    fields: ["width", "height", "radius", ...PAINT],
+    write: (o) => ({
+      width: px(o.width),
+      height: px(o.height),
+      radius: o.radius ? px(o.radius) : undefined,
+      ...paintTo(o),
+    }),
+    read: (json, base) => ({
+      type: "rect",
+      ...base,
+      ...box(json),
+      radius: field(json, "radius", is.positive, 0),
+      ...paintFrom(json),
+    }),
+  },
+  ellipse: {
+    fields: ["width", "height", ...PAINT],
+    write: (o) => ({ width: px(o.width), height: px(o.height), ...paintTo(o) }),
+    read: (json, base) => ({ type: "ellipse", ...base, ...box(json), ...paintFrom(json) }),
+  },
+  polygon: {
+    fields: ["width", "height", "sides", ...PAINT],
+    write: (o) => ({ width: px(o.width), height: px(o.height), sides: o.sides, ...paintTo(o) }),
+    read: (json, base) => ({
+      type: "polygon",
+      ...base,
+      ...box(json),
+      sides: field(
+        json,
+        "sides",
+        (v): v is number => Number.isInteger(v) && (v as number) >= 3 && (v as number) <= 100,
+      ),
+      ...paintFrom(json),
+    }),
+  },
+  line: {
+    fields: ["x1", "y1", "x2", "y2", "stroke", "strokeWidth"],
+    write: (o) => ({
+      x1: px(o.x1),
+      y1: px(o.y1),
+      x2: px(o.x2),
+      y2: px(o.y2),
+      stroke: o.stroke,
+      strokeWidth: fine(o.strokeWidth),
+    }),
+    read: (json, base) => ({
+      type: "line",
+      ...base,
+      x1: field(json, "x1", is.number),
+      y1: field(json, "y1", is.number),
+      x2: field(json, "x2", is.number),
+      y2: field(json, "y2", is.number),
+      stroke: field(json, "stroke", is.color),
+      strokeWidth: field(json, "strokeWidth", is.size),
+    }),
+  },
+};
+
+const kindOf = (type: string): Kind<KnownObject> | undefined =>
+  Object.hasOwn(KINDS, type) ? (KINDS[type as KnownObject["type"]] as Kind<KnownObject>) : undefined;
+
+/** One object, without its children. `in` says which group it belongs to. */
+export function objectTo(o: SceneObject, parent?: string): Json {
+  if (o.type === "unknown") return { id: o.id, type: o.originalType, in: parent, ...o.extra };
+  return {
+    id: o.id,
+    type: o.type,
+    in: parent,
+    name: o.name,
+    transform: o.transform.every((v, i) => v === IDENTITY[i]) ? undefined : o.transform.map(exact),
+    opacity: o.opacity === 1 ? undefined : fine(o.opacity),
+    visible: o.visible ? undefined : false,
+    locked: o.locked || undefined,
+    ...kindOf(o.type)!.write(o),
+    ...o.extra,
+  };
+}
+
+export function objectFrom(json: Json): SceneObject {
+  const type = field(json, "type", is.text);
+  const kind = kindOf(type);
+  if (!kind) {
+    const extra: Extra = extraOf(json, ["id", "type", "in"]).extra ?? {};
+    return { type: "unknown", id: field(json, "id", isId), originalType: type, extra };
+  }
+  const base: Base = {
+    id: field(json, "id", isId),
+    ...(json.name === undefined ? {} : { name: field(json, "name", is.text) }),
+    transform: field(json, "transform", is.matrix, IDENTITY),
+    opacity: field(json, "opacity", is.share, 1),
+    visible: field(json, "visible", is.flag, true),
+    locked: field(json, "locked", is.flag, false),
+    ...extraOf(json, [...BASE, ...kind.fields]),
+  };
+  return kind.read(json, base);
+}
