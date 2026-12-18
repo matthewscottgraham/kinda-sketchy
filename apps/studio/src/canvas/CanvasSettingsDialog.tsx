@@ -4,7 +4,7 @@ import { Dialog, Segmented } from "@kinda-sketchy/ui";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject } from "../project/workspace";
-import { CHECKER_SIZES, type CanvasPreferences } from "./preferences";
+import { CHECKER_SIZES, GRID_MAX, GRID_MIN, type CanvasPreferences } from "./preferences";
 
 interface Props {
   project: OpenProject;
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function CanvasSettingsDialog({ project, canvas, preferences, onClose }: Props) {
-  const { checker } = useStore(preferences);
+  const { checker, grid } = useStore(preferences);
   const readOnly = project.readOnly !== null;
   const background = canvas.background;
   const set = (value: string | null) =>
@@ -71,6 +71,33 @@ export function CanvasSettingsDialog({ project, canvas, preferences, onClose }: 
             </label>
           </div>
           <p className="hint">Shown behind see-through areas in every project.</p>
+        </fieldset>
+        <fieldset className="plain-fieldset">
+          <legend>Grid</legend>
+          <label className="swatch-field">
+            <input
+              type="checkbox"
+              checked={grid.show}
+              onChange={(e) => preferences.setState({ grid: { ...grid, show: e.target.checked } })}
+            />
+            Show grid
+          </label>
+          <label className="number-field">
+            Spacing
+            <input
+              type="number"
+              min={GRID_MIN}
+              max={GRID_MAX}
+              step={1}
+              value={grid.size}
+              onChange={(e) => {
+                const v = e.target.valueAsNumber;
+                if (v >= GRID_MIN && v <= GRID_MAX) preferences.setState({ grid: { ...grid, size: v } });
+              }}
+            />
+            px
+          </label>
+          <p className="hint">Things snap to the grid while it is shown. The same in every project.</p>
         </fieldset>
       </div>
     </Dialog>

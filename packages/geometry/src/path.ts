@@ -106,13 +106,7 @@ export function flatten(path: Path, tolerance = 0.25): { points: Point[]; closed
     else if (s.kind === "cubic") {
       const n = cubicSteps(last, s.c1, s.c2, s.to, tolerance);
       for (let i = 1; i <= n; i++) {
-        const t = i / n;
-        const u = 1 - t;
-        const [w0, w1, w2, w3] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-        current.points.push({
-          x: w0 * last.x + w1 * s.c1.x + w2 * s.c2.x + w3 * s.to.x,
-          y: w0 * last.y + w1 * s.c1.y + w2 * s.c2.y + w3 * s.to.y,
-        });
+        current.points.push(cubicAt(last, s.c1, s.c2, s.to, i / n));
       }
     } else {
       current.closed = true;
@@ -153,4 +147,29 @@ export function distanceToPath(path: Path, p: Point): number {
   for (const { points } of flatten(path))
     for (let i = 1; i < points.length; i++) best = Math.min(best, distanceToSegment(p, points[i - 1]!, points[i]!));
   return best;
+}
+
+/** The point a fraction `t` of the way along a cubic curve. */
+export function cubicAt(a: Point, c1: Point, c2: Point, b: Point, t: number): Point {
+  const u = 1 - t;
+  const [w0, w1, w2, w3] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return { x: w0 * a.x + w1 * c1.x + w2 * c2.x + w3 * b.x, y: w0 * a.y + w1 * c1.y + w2 * c2.y + w3 * b.y };
+}
+
+/** Cuts a cubic curve in two at `t`, giving the handles either side of the new point and the new ends' handles. */
+export function splitCubic(a: Point, c1: Point, c2: Point, b: Point, t: number) {
+  const mix = (p: Point, q: Point) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  const [ab, bc, cd] = [mix(a, c1), mix(c1, c2), mix(c2, b)];
+  const [abc, bcd] = [mix(ab, bc), mix(bc, cd)];
+  return { first: { c1: ab, c2: abc }, at: mix(abc, bcd), second: { c1: bcd, c2: cd } };
+}
+
+/** Whether a point is inside a shape drawn as a list of points, such as a lasso. */
+export function insidePolygon(points: readonly Point[], p: Point): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [a, b] = [points[i]!, points[j]!];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
 }

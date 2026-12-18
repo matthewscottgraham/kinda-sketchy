@@ -1,6 +1,6 @@
 # Kinda Sketchy: architecture plan
 
-Status: approved, 18 December 2026. Milestones 1 to 3 are built.
+Status: approved, 18 December 2026. Milestones 1 to 4 are built.
 
 Labels used here: **Brief** means you asked for it. **Found** means I checked it in code or measured it. **Proposed** means it is my recommendation and open to change.
 
@@ -148,6 +148,7 @@ Rules:
 - Unknown fields are kept when saving, so an older app does not erase newer data.
 - References are a separate object type that the exporter refuses.
 - **Built (Found):** shapes are `rect` (with corner radius), `ellipse`, `polygon` (regular, with a number of sides) and `line`. Each object also has `visible` and `locked`, left out of files when they are the usual value. A canvas has a `background` colour, or null for see-through. The checkerboard behind see-through areas is an app setting, not part of a project. Each object type's file fields live in one entry in `files/kinds.ts`.
+- **Built in milestone 4 (Found):** editing a shape's points turns it into a `path`: a list of points with handles, open or closed, drawn with the same fill and outline. It looks exactly as the shape did. A canvas keeps its `guides`, each across or down at a distance, left out of the file when there are none. Transforms on the selection are worked out on the canvas, then carried into each object's own space through the groups it is in, so an object deep in turned and stretched groups follows the pointer exactly. Snapping collects its targets once when a drag starts: the canvas edges and centre, guides, each object's box edges and centre, its corners, and the grid when shown. Guides, edges and corners win over the grid. Copy and Paste answer the web view's own clipboard events, so the system Edit menu works for text fields and the canvas alike. The clipboard holds objects in the same form as layer files, so pasted objects are checked like opened ones.
 
 ### Strokes
 

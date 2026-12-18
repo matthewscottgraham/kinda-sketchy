@@ -1,9 +1,15 @@
 // What happens when the pointer goes down, moves and comes up on a canvas. Each tool is one object,
 // so a new tool never changes the others.
 import {
+  addAbove,
   addObject,
+  boundsOf,
+  deleteGuides,
+  moveGuide,
   moveObjects,
   newId,
+  withNewIds,
+  findObject,
   type Canvas,
   type Edit,
   type Id,
@@ -12,8 +18,41 @@ import {
   type Paint,
   type Shape,
 } from "@kinda-sketchy/document";
-import { between, translation, type Matrix, type Point, type Rect } from "@kinda-sketchy/geometry";
-import { hitTest, objectsIn, parentsOf } from "./hit";
+import {
+  between,
+  contains,
+  EMPTY,
+  invert,
+  apply,
+  translation,
+  union,
+  type Matrix,
+  type Point,
+  type Rect,
+} from "@kinda-sketchy/geometry";
+import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
+import { pointTool } from "./points";
+import {
+  SNAP_REACH,
+  snapBox,
+  snapPoint,
+  snapTargets,
+  type SnapLine,
+  type SnapSettings,
+  type SnapTargets,
+} from "./snap";
+import {
+  frameHit,
+  handleDirection,
+  placedOf,
+  rotateChange,
+  scaleChange,
+  selectionFrame,
+  transformEdit,
+  type Frame,
+  type HandleId,
+  type Placed,
+} from "./transform";
 import { panBy, toCanvas, type View } from "./view";
 
 export interface Pointer {
@@ -21,6 +60,10 @@ export interface Pointer {
   readonly screen: Point;
   readonly shift: boolean;
   readonly alt: boolean;
+  /** Cmd on macOS, Ctrl elsewhere. Held, it stops snapping. */
+  readonly mod: boolean;
+  /** 2 for the second click of a double click. */
+  readonly clicks: number;
 }
 
 /** The style new shapes are drawn with. */
@@ -33,22 +76,49 @@ export interface ToolContext {
   canvas(): Canvas;
   view(): View;
   setView(view: View): void;
+  /** The pane's size in screen pixels. */
+  paneSize(): { width: number; height: number };
   selection(): readonly Id[];
   select(ids: readonly Id[]): void;
+  /** Points picked on the object whose points are being edited, by their place in its list. */
+  points(): readonly number[];
+  selectPoints(indexes: readonly number[]): void;
   /** Edits with the same gesture become one undo step. */
   edit(edit: Edit<Canvas>, gesture?: string): void;
   /** The layer new objects go into, or a reason they cannot. */
   targetLayer(): { id: Id } | { problem: string };
   style(): Style;
+  snapping(): SnapSettings;
   /** Shown to the user, such as why nothing was drawn. */
   tell(message: string): void;
 }
 
-/** Drawn over the canvas while a tool is busy. Paths are in canvas pixels. */
+/** Drawn over the canvas while a tool is busy. Everything is in canvas pixels. */
 export interface ToolOverlay {
   preview?: { object: KnownObject; matrix: Matrix } | null;
   box?: Rect | null;
+  /** A box in screen pixels, for tools that pick by what is seen. */
+  screenBox?: Rect | null;
+  lasso?: readonly Point[] | null;
+  snaps?: readonly SnapLine[];
+  /** Show the selection's scale and turn handles. */
+  handles?: boolean;
+  /** Show the points of the selected object. */
+  points?: boolean;
 }
+
+/** What the pointer would do if pressed here, shown by its shape. */
+export type Cursor =
+  | "move"
+  | "rotate"
+  | "resize-0"
+  | "resize-45"
+  | "resize-90"
+  | "resize-135"
+  | "guide-x"
+  | "guide-y"
+  | "point"
+  | "add-point";
 
 export interface Tool {
   readonly id: ToolId;
@@ -58,30 +128,122 @@ export interface Tool {
   /** Escape, or the pointer was taken away. Leaves things as they were before the drag. */
   cancel(ctx: ToolContext): void;
   overlay(): ToolOverlay;
+  /** The cursor while the pointer moves without a button held. Null for the tool's usual one. */
+  hover?(ctx: ToolContext, p: Pointer): Cursor | null;
 }
 
-export type ToolId = "select" | "hand" | Shape["type"];
+export type ToolId = "select" | "lasso" | "point" | "hand" | Shape["type"];
 
 /** Clicks within this many screen pixels of a thin line still hit it. */
-const REACH = 4;
+export const REACH = 4;
 /** A drag shorter than this, in screen pixels, is a click. */
-const CLICK = 3;
+export const CLICK = 3;
 
-const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) > CLICK;
+export const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) > CLICK;
+
+/** Snapping is on unless turned off or held off. */
+export const snapsNow = (ctx: ToolContext, p: Pointer) => ctx.snapping().enabled && !p.mod;
+
+/** The selection's box on the canvas. */
+function selectionBox(canvas: Canvas, ids: readonly Id[]): Rect {
+  let box = EMPTY;
+  for (const [id, parent] of parentsOf(canvas, ids)) {
+    const found = findObject(canvas, id);
+    if (found) box = union(box, boundsOf(found.object, parent));
+  }
+  return box;
+}
+
+/** Whether a screen point is off the pane, which removes a guide dragged there. */
+const offPane = (ctx: ToolContext, p: Point) => {
+  const { width, height } = ctx.paneSize();
+  return p.x < 0 || p.y < 0 || p.x > width || p.y > height;
+};
 
 export function selectTool(): Tool {
   type Drag =
-    | { kind: "move"; start: Point; last: Point; gesture: string; moved: boolean }
-    | { kind: "box"; start: Point; now: Point; additive: boolean; before: readonly Id[] };
+    | {
+        kind: "move";
+        start: Point;
+        origin: Point;
+        applied: Point;
+        gesture: string;
+        moved: boolean;
+        copy: boolean;
+        box: Rect;
+        targets: SnapTargets | null;
+        snaps: SnapLine[];
+      }
+    | { kind: "box"; start: Point; now: Point; before: readonly Id[] }
+    | {
+        kind: "scale";
+        handle: HandleId;
+        frame: Frame;
+        placed: Placed[];
+        gesture: string;
+        targets: SnapTargets;
+        snaps: SnapLine[];
+      }
+    | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string }
+    | { kind: "guide"; id: Id; axis: "x" | "y"; gesture: string; targets: SnapTargets; snaps: SnapLine[] };
   let drag: Drag | null = null;
+
+  const frameOf = (ctx: ToolContext) => (ctx.selection().length ? selectionFrame(ctx.canvas(), ctx.selection()) : null);
+
+  function startMove(ctx: ToolContext, p: Pointer, at: Point, copy: boolean) {
+    drag = {
+      kind: "move",
+      start: p.screen,
+      origin: at,
+      applied: { x: 0, y: 0 },
+      gesture: `move-${newId()}`,
+      moved: false,
+      copy,
+      box: selectionBox(ctx.canvas(), ctx.selection()),
+      targets: null,
+      snaps: [],
+    };
+  }
 
   return {
     id: "select",
     down(ctx, p) {
       const view = ctx.view();
       const at = toCanvas(view, p.screen);
-      const hit = hitTest(ctx.canvas(), at, REACH / view.zoom);
+      const canvas = ctx.canvas();
       const selected = ctx.selection();
+      const frame = frameOf(ctx);
+      const part = frame && frameHit(frame, view, p.screen);
+      if (frame && part) {
+        const placed = placedOf(canvas, selected);
+        const gesture = `${part.kind}-${newId()}`;
+        drag =
+          part.kind === "scale"
+            ? {
+                kind: "scale",
+                handle: part.handle,
+                frame,
+                placed,
+                gesture,
+                targets: snapTargets(canvas, new Set(selected), ctx.snapping().grid),
+                snaps: [],
+              }
+            : { kind: "rotate", frame, placed, start: at, gesture };
+        return;
+      }
+      const hit = hitTest(canvas, at, REACH / view.zoom);
+      const guide = !hit && guideAt(canvas, at, REACH / view.zoom);
+      if (guide) {
+        drag = {
+          kind: "guide",
+          id: guide.id,
+          axis: guide.axis,
+          gesture: `guide-${newId()}`,
+          targets: snapTargets(canvas, new Set(), ctx.snapping().grid),
+          snaps: [],
+        };
+        return;
+      }
       if (hit) {
         if (p.shift) {
           ctx.select(selected.includes(hit) ? selected.filter((id) => id !== hit) : [...selected, hit]);
@@ -89,37 +251,145 @@ export function selectTool(): Tool {
           return;
         }
         if (!selected.includes(hit)) ctx.select([hit]);
-        drag = { kind: "move", start: p.screen, last: at, gesture: `move-${newId()}`, moved: false };
-      } else {
-        if (!p.shift) ctx.select([]);
-        drag = { kind: "box", start: at, now: at, additive: p.shift, before: p.shift ? selected : [] };
+        return startMove(ctx, p, at, p.alt);
       }
+      // A press inside the box around several objects moves them all, even between them.
+      if (!p.shift && selected.length > 1 && contains(selectionBox(canvas, selected), at))
+        return startMove(ctx, p, at, p.alt);
+      if (!p.shift) ctx.select([]);
+      drag = { kind: "box", start: at, now: at, before: p.shift ? selected : [] };
     },
     move(ctx, p) {
       if (!drag) return;
-      const at = toCanvas(ctx.view(), p.screen);
-      if (drag.kind === "move") {
-        if (!drag.moved && !far(drag.start, p.screen)) return;
-        drag.moved = true;
-        const parents = parentsOf(ctx.canvas(), ctx.selection());
-        const moves = [...parents].map(([id, parent]) => ({ id, parent }));
-        if (moves.length) ctx.edit(moveObjects(moves, at.x - drag.last.x, at.y - drag.last.y), drag.gesture);
-        drag.last = at;
-      } else {
-        drag.now = at;
-        const { before } = drag;
-        const inside = objectsIn(ctx.canvas(), between(drag.start, at));
-        ctx.select([...before, ...inside.filter((id) => !before.includes(id))]);
+      const view = ctx.view();
+      const at = toCanvas(view, p.screen);
+      const reach = SNAP_REACH / view.zoom;
+      const snap = snapsNow(ctx, p);
+      switch (drag.kind) {
+        case "move": {
+          if (!drag.moved && !far(drag.start, p.screen)) return;
+          if (!drag.moved) {
+            drag.moved = true;
+            if (drag.copy) {
+              // Alt and drag leaves the originals where they were and moves copies, all in one undo step.
+              const canvas = ctx.canvas();
+              const copies = ctx.selection().flatMap((id) => {
+                const found = findObject(canvas, id);
+                return found ? [{ above: id, object: withNewIds(found.object) }] : [];
+              });
+              ctx.edit(addAbove("Duplicate", copies), drag.gesture);
+              ctx.select(copies.map((c) => c.object.id));
+            }
+            drag.targets = snapTargets(ctx.canvas(), new Set(ctx.selection()), ctx.snapping().grid);
+          }
+          let [dx, dy] = [at.x - drag.origin.x, at.y - drag.origin.y];
+          // Shift keeps the move straight across or straight down.
+          if (p.shift) [dx, dy] = Math.abs(dx) > Math.abs(dy) ? [dx, 0] : [0, dy];
+          drag.snaps = [];
+          if (snap && drag.targets) {
+            const moved = { ...drag.box, x: drag.box.x + dx, y: drag.box.y + dy };
+            const s = snapBox(moved, drag.targets, reach);
+            dx += p.shift && !dx ? 0 : s.dx;
+            dy += p.shift && !dy ? 0 : s.dy;
+            drag.snaps = s.lines;
+          }
+          const parents = parentsOf(ctx.canvas(), ctx.selection());
+          const moves = [...parents].map(([id, parent]) => ({ id, parent }));
+          if (moves.length) ctx.edit(moveObjects(moves, dx - drag.applied.x, dy - drag.applied.y), drag.gesture);
+          drag.applied = { x: dx, y: dy };
+          return;
+        }
+        case "box": {
+          drag.now = at;
+          const { before } = drag;
+          const inside = objectsIn(ctx.canvas(), between(drag.start, at));
+          ctx.select([...before, ...inside.filter((id) => !before.includes(id))]);
+          return;
+        }
+        case "scale": {
+          const s = snap ? snapPoint(at, drag.targets, reach) : { point: at, lines: [] };
+          drag.snaps = s.lines;
+          const change = scaleChange(drag.frame, drag.handle, s.point, p.shift, p.alt);
+          ctx.edit(transformEdit("Scale", drag.placed, change), drag.gesture);
+          return;
+        }
+        case "rotate":
+          ctx.edit(
+            transformEdit("Rotate", drag.placed, rotateChange(drag.frame, drag.start, at, p.shift)),
+            drag.gesture,
+          );
+          return;
+        case "guide": {
+          if (offPane(ctx, p.screen)) return;
+          let value = drag.axis === "x" ? at.x : at.y;
+          drag.snaps = [];
+          if (snap) {
+            const s = snapPoint({ x: at.x, y: at.y }, { ...drag.targets, points: [] }, reach);
+            value = drag.axis === "x" ? s.point.x : s.point.y;
+          }
+          ctx.edit(moveGuide(drag.id, value), drag.gesture);
+          return;
+        }
       }
     },
-    up() {
+    up(ctx, p) {
+      if (drag?.kind === "guide" && offPane(ctx, p.screen)) ctx.edit(deleteGuides([drag.id]), drag.gesture);
       drag = null;
     },
     cancel(ctx) {
       if (drag?.kind === "box") ctx.select(drag.before);
       drag = null;
     },
-    overlay: () => ({ box: drag?.kind === "box" ? between(drag.start, drag.now) : null }),
+    overlay: () => ({
+      box: drag?.kind === "box" ? between(drag.start, drag.now) : null,
+      snaps: drag && "snaps" in drag ? drag.snaps : [],
+      handles: drag?.kind !== "box",
+    }),
+    hover(ctx, p) {
+      const view = ctx.view();
+      const frame = frameOf(ctx);
+      const part = frame && frameHit(frame, view, p.screen);
+      if (frame && part)
+        return part.kind === "rotate" ? "rotate" : `resize-${handleDirection(frame, view, part.handle)}`;
+      const at = toCanvas(view, p.screen);
+      const canvas = ctx.canvas();
+      if (hitTest(canvas, at, REACH / view.zoom)) return null;
+      const guide = guideAt(canvas, at, REACH / view.zoom);
+      return guide ? (guide.axis === "x" ? "guide-x" : "guide-y") : null;
+    },
+  };
+}
+
+/** Selects everything a drawn loop touches. Shift adds to the selection. */
+export function lassoTool(): Tool {
+  let drag: { points: Point[]; before: readonly Id[] } | null = null;
+  return {
+    id: "lasso",
+    down(ctx, p) {
+      const at = toCanvas(ctx.view(), p.screen);
+      drag = { points: [at], before: p.shift ? ctx.selection() : [] };
+      if (!p.shift) ctx.select([]);
+    },
+    move(ctx, p) {
+      if (!drag) return;
+      const at = toCanvas(ctx.view(), p.screen);
+      const last = drag.points.at(-1)!;
+      // Points closer together than two screen pixels add nothing.
+      if (Math.hypot(at.x - last.x, at.y - last.y) * ctx.view().zoom < 2) return;
+      drag.points.push(at);
+    },
+    up(ctx) {
+      if (!drag) return;
+      const { before } = drag;
+      const inside = objectsInLasso(ctx.canvas(), drag.points);
+      ctx.select([...before, ...inside.filter((id) => !before.includes(id))]);
+      drag = null;
+    },
+    cancel(ctx) {
+      if (drag) ctx.select(drag.before);
+      drag = null;
+    },
+    overlay: () => ({ lasso: drag?.points ?? null, handles: !drag }),
   };
 }
 
@@ -174,14 +444,30 @@ export function snapAngle(start: Point, now: Point): Point {
   return { x: start.x + Math.cos(angle) * length, y: start.y + Math.sin(angle) * length };
 }
 
-/** Draws one type of shape by dragging out its box, or its two ends for a line. */
+/** Draws one type of shape by dragging out its box, or its two ends for a line. Both ends snap. */
 export function shapeTool(type: Shape["type"]): Tool {
   let start: Point | null = null;
   let made: Shape | null = null;
+  let targets: SnapTargets | null = null;
+  let snaps: SnapLine[] = [];
+
+  /** The pointer on the canvas, pulled onto something nearby. */
+  function place(ctx: ToolContext, p: Pointer): Point {
+    const view = ctx.view();
+    const at = toCanvas(view, p.screen);
+    if (!snapsNow(ctx, p)) {
+      snaps = [];
+      return at;
+    }
+    targets ??= snapTargets(ctx.canvas(), new Set(), ctx.snapping().grid);
+    const s = snapPoint(at, targets, SNAP_REACH / view.zoom);
+    snaps = s.lines;
+    return s.point;
+  }
 
   function build(ctx: ToolContext, p: Pointer): Shape | null {
     if (!start) return null;
-    const at = toCanvas(ctx.view(), p.screen);
+    const at = place(ctx, p);
     const style = ctx.style();
     const base = { id: made?.id ?? newId(), opacity: 1, visible: true, locked: false };
     if (type === "line") {
@@ -208,6 +494,13 @@ export function shapeTool(type: Shape["type"]): Tool {
     return { type, ...common, sides: style.sides };
   }
 
+  const reset = () => {
+    start = null;
+    made = null;
+    targets = null;
+    snaps = [];
+  };
+
   return {
     id: type,
     down(ctx, p) {
@@ -216,7 +509,8 @@ export function shapeTool(type: Shape["type"]): Tool {
         ctx.tell(target.problem);
         return;
       }
-      start = toCanvas(ctx.view(), p.screen);
+      targets = null;
+      start = place(ctx, p);
       made = null;
     },
     move(ctx, p) {
@@ -236,19 +530,23 @@ export function shapeTool(type: Shape["type"]): Tool {
         ctx.edit(addObject(target.id, shape));
         ctx.select([shape.id]);
       }
-      start = null;
-      made = null;
+      reset();
     },
-    cancel() {
-      start = null;
-      made = null;
-    },
-    overlay: () => ({ preview: made ? { object: made, matrix: made.transform } : null }),
+    cancel: reset,
+    overlay: () => ({ preview: made ? { object: made, matrix: made.transform } : null, snaps }),
   };
 }
 
 export function createTool(id: ToolId): Tool {
   if (id === "select") return selectTool();
+  if (id === "lasso") return lassoTool();
+  if (id === "point") return pointTool();
   if (id === "hand") return handTool();
   return shapeTool(id);
+}
+
+/** From a canvas distance to the same distance inside an object. */
+export function intoObject(matrix: Matrix, dx: number, dy: number): Point {
+  const back = invert([matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]);
+  return back ? apply(back, { x: dx, y: dy }) : { x: 0, y: 0 };
 }

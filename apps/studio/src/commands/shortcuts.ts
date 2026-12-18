@@ -33,8 +33,9 @@ export function matches(e: KeyPress, text: string, mac: boolean): boolean {
 /** Shortcuts without Command or Ctrl are left out of the menu bar, which would take the key from text fields. */
 export const hasModifier = (text: string) => parseShortcut(text).mod;
 
-const MAC_KEYS: Record<string, string> = { escape: "⎋", backspace: "⌫", delete: "⌦" };
-const OTHER_KEYS: Record<string, string> = { escape: "Esc", backspace: "Backspace", delete: "Del" };
+const ARROWS = { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓" };
+const MAC_KEYS: Record<string, string> = { escape: "⎋", backspace: "⌫", delete: "⌦", ...ARROWS };
+const OTHER_KEYS: Record<string, string> = { escape: "Esc", backspace: "Backspace", delete: "Del", ...ARROWS };
 
 /** As the system's own menus show it. */
 export function shortcutLabel(text: string, mac: boolean): string {

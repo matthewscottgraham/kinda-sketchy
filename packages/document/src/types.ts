@@ -62,6 +62,24 @@ export interface Line extends ObjectBase {
 
 export type Shape = Rectangle | Ellipse | Polygon | Line;
 
+/** A point on an outline. Handles are offsets from the point, and a zero handle makes a sharp corner on that side. */
+export interface PathNode {
+  readonly x: number;
+  readonly y: number;
+  readonly inX: number;
+  readonly inY: number;
+  readonly outX: number;
+  readonly outY: number;
+}
+
+/** An outline of points and curves. A shape becomes one when its points are edited. */
+export interface PathShape extends ObjectBase, Paint {
+  readonly type: "path";
+  readonly nodes: readonly PathNode[];
+  /** Joins the last point back to the first. */
+  readonly closed: boolean;
+}
+
 export interface Group extends ObjectBase {
   readonly type: "group";
   readonly children: readonly SceneObject[];
@@ -106,7 +124,7 @@ export interface UnknownObject {
 }
 
 /** Later objects in a list are drawn on top. */
-export type SceneObject = Group | Stroke | Shape | UnknownObject;
+export type SceneObject = Group | Stroke | Shape | PathShape | UnknownObject;
 
 /** Objects that can be selected, moved and drawn. */
 export type KnownObject = Exclude<SceneObject, UnknownObject>;
@@ -121,6 +139,13 @@ export interface Layer {
   readonly extra?: Extra;
 }
 
+/** A vertical guide ("x") sits at a distance across, a horizontal one ("y") at a distance down. */
+export interface Guide {
+  readonly id: Id;
+  readonly axis: "x" | "y";
+  readonly at: number;
+}
+
 export interface Canvas {
   readonly id: Id;
   readonly width: number;
@@ -128,6 +153,8 @@ export interface Canvas {
   /** Null leaves the canvas see-through. */
   readonly background: string | null;
   readonly layers: readonly Layer[];
+  /** Straight lines to line things up against. Not drawn in exports. */
+  readonly guides: readonly Guide[];
   readonly extra?: Extra;
 }
 

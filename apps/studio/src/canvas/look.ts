@@ -10,6 +10,15 @@ export function lookOf(preferences: CanvasPreferences): { look: Look; overlay: O
   const accent = token("--accent", "#c77b58");
   return {
     look: { pasteboard: token("--bg", "#202020"), edge: token("--line", "#000000"), checker: preferences.checker },
-    overlay: { selection: accent, box: accent, boxFill: `${accent.slice(0, 7)}22` },
+    overlay: {
+      selection: accent,
+      box: accent,
+      boxFill: `${accent.slice(0, 7)}22`,
+      handleFill: "#ffffff",
+      // Guides and snap lines need to stand out from both the artwork and the selection.
+      guide: "#2bb5c9",
+      snap: "#e0457b",
+      grid: "#8080803a",
+    },
   };
 }

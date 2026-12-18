@@ -15,6 +15,7 @@ export const createCanvas = (width: number, height: number): Canvas => ({
   width,
   height,
   background: "#ffffff",
+  guides: [],
   layers: [createLayer("Layer 1")],
 });
 
@@ -24,3 +25,6 @@ export const createProject = (name: string): DocumentState => ({
 });
 
 export const SHAPE_NAMES = { rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", line: "Line" } as const;
+
+/** What each type of object is called in lists and menus. */
+export const OBJECT_NAMES = { ...SHAPE_NAMES, path: "Path", group: "Group", stroke: "Stroke" } as const;

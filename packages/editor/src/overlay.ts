@@ -1,8 +1,21 @@
 // The marks drawn over the artwork while editing, in screen pixels. Never exported.
-import { findObject, localBounds, type Canvas, type Id } from "@kinda-sketchy/document";
-import { isEmpty, multiply, rectPath, transformPath, type Path, type Rect } from "@kinda-sketchy/geometry";
+import { findObject, localBounds, pathOfNodes, type Canvas, type Id } from "@kinda-sketchy/document";
+import {
+  apply,
+  ellipsePath,
+  isEmpty,
+  multiply,
+  rectPath,
+  transformPath,
+  type Path,
+  type Point,
+  type Rect,
+  type Segment,
+} from "@kinda-sketchy/geometry";
+import { pointTarget } from "./points";
 import type { ToolOverlay } from "./tools";
-import { viewMatrix, type View } from "./view";
+import { HANDLE_SIZE, handlePoint, selectionFrame, visibleHandles } from "./transform";
+import { toCanvas, viewMatrix, type View } from "./view";
 
 /** Plain data the renderer draws as it is. */
 export interface OverlayMark {
@@ -17,38 +30,162 @@ export interface OverlayColours {
   selection: string;
   box: string;
   boxFill: string;
+  /** Inside handles and points that are not picked. */
+  handleFill: string;
+  guide: string;
+  snap: string;
+  grid: string;
+}
+
+export interface OverlayInput {
+  canvas: Canvas;
+  view: View;
+  /** The pane's size in screen pixels. */
+  size: { width: number; height: number };
+  selection: readonly Id[];
+  points: readonly number[];
+  tool: ToolOverlay;
+  colours: OverlayColours;
+  /** Grid spacing in canvas pixels, or null when hidden. */
+  grid: number | null;
 }
 
 const boxPath = (r: Rect): Path => transformPath([1, 0, 0, 1, r.x, r.y], rectPath(r.width, r.height));
+const square = (p: Point, size: number): Path =>
+  boxPath({ x: Math.round(p.x) - size / 2 + 0.5, y: Math.round(p.y) - size / 2 + 0.5, width: size, height: size });
+const dot = (p: Point, r: number): Path => transformPath([1, 0, 0, 1, p.x - r, p.y - r], ellipsePath(r * 2, r * 2));
 
-export function overlayMarks(
-  canvas: Canvas,
-  view: View,
-  selection: readonly Id[],
-  tool: ToolOverlay,
-  colours: OverlayColours,
-): OverlayMark[] {
-  const screen = viewMatrix(view);
+/** Lines right across the pane, at the given screen positions. */
+function lines(axis: "x" | "y", at: readonly number[], size: { width: number; height: number }): Path {
+  return at.flatMap((v): Segment[] => {
+    const c = Math.round(v) + 0.5;
+    return axis === "x"
+      ? [
+          { kind: "move", to: { x: c, y: 0 } },
+          { kind: "line", to: { x: c, y: size.height } },
+        ]
+      : [
+          { kind: "move", to: { x: 0, y: c } },
+          { kind: "line", to: { x: size.width, y: c } },
+        ];
+  });
+}
+
+/** Grid lines are never closer than this on screen. Wider steps are used when zoomed out. */
+const GRID_GAP = 8;
+
+function gridMarks({ view, size, grid, colours }: OverlayInput): OverlayMark[] {
+  if (!grid) return [];
+  let step = grid;
+  while (step * view.zoom < GRID_GAP) step *= 2;
+  const from = toCanvas(view, { x: 0, y: 0 });
+  const to = toCanvas(view, { x: size.width, y: size.height });
+  const across: number[] = [];
+  const down: number[] = [];
+  for (let x = Math.ceil(from.x / step) * step; x <= to.x; x += step) across.push((x - view.x) * view.zoom);
+  for (let y = Math.ceil(from.y / step) * step; y <= to.y; y += step) down.push((y - view.y) * view.zoom);
+  return [{ path: [...lines("x", across, size), ...lines("y", down, size)], stroke: colours.grid, width: 1 }];
+}
+
+function pointMarks(input: OverlayInput): OverlayMark[] {
+  const { canvas, view, selection, points, colours } = input;
+  const target = pointTarget(canvas, selection);
+  if (!target) return [];
+  const screen = multiply(viewMatrix(view), target.matrix);
+  const { nodes, closed } = target.path;
   const marks: OverlayMark[] = [];
-  for (const id of selection) {
-    const found = findObject(canvas, id);
-    if (!found) continue;
-    const local = localBounds(found.object);
-    if (isEmpty(local)) continue;
-    // The object's own box, turned and stretched with it, so a rotated shape gets a rotated outline.
+  marks.push({ path: transformPath(screen, pathOfNodes(nodes, closed)), stroke: colours.selection, width: 1 });
+  const picked = new Set(points);
+  for (const index of picked) {
+    const n = nodes[index];
+    if (!n) continue;
+    const at = apply(screen, n);
+    for (const [hx, hy] of [
+      [n.inX, n.inY],
+      [n.outX, n.outY],
+    ] as const) {
+      if (!hx && !hy) continue;
+      const h = apply(screen, { x: n.x + hx, y: n.y + hy });
+      marks.push({
+        path: [
+          { kind: "move", to: at },
+          { kind: "line", to: h },
+        ],
+        stroke: colours.selection,
+        width: 1,
+      });
+      marks.push({ path: dot(h, 3.5), fill: colours.handleFill, stroke: colours.selection, width: 1 });
+    }
+  }
+  nodes.forEach((n, i) =>
     marks.push({
-      path: transformPath(multiply(screen, found.matrix), boxPath(local)),
+      path: square(apply(screen, n), 7),
+      fill: picked.has(i) ? colours.selection : colours.handleFill,
       stroke: colours.selection,
       width: 1,
-    });
+    }),
+  );
+  return marks;
+}
+
+export function overlayMarks(input: OverlayInput): OverlayMark[] {
+  const { canvas, view, size, selection, tool, colours } = input;
+  const screen = viewMatrix(view);
+  const marks: OverlayMark[] = gridMarks(input);
+  for (const axis of ["x", "y"] as const) {
+    const at = canvas.guides
+      .filter((g) => g.axis === axis)
+      .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
+    if (at.length) marks.push({ path: lines(axis, at, size), stroke: colours.guide, width: 1 });
   }
-  if (tool.box)
+  if (tool.points) marks.push(...pointMarks(input));
+  else {
+    for (const id of selection) {
+      const found = findObject(canvas, id);
+      if (!found) continue;
+      const local = localBounds(found.object);
+      if (isEmpty(local)) continue;
+      // The object's own box, turned and stretched with it, so a rotated shape gets a rotated outline.
+      marks.push({
+        path: transformPath(multiply(screen, found.matrix), boxPath(local)),
+        stroke: colours.selection,
+        width: 1,
+      });
+    }
+    const frame = tool.handles && selection.length ? selectionFrame(canvas, selection) : null;
+    if (frame) {
+      const toScreen = multiply(screen, frame.matrix);
+      if (selection.length > 1)
+        marks.push({ path: transformPath(toScreen, boxPath(frame.box)), stroke: colours.selection, width: 1 });
+      for (const h of visibleHandles(frame, view))
+        marks.push({
+          path: square(apply(toScreen, handlePoint(frame, h)), HANDLE_SIZE),
+          fill: colours.handleFill,
+          stroke: colours.selection,
+          width: 1,
+        });
+    }
+  }
+  for (const s of tool.snaps ?? [])
     marks.push({
-      path: transformPath(screen, boxPath(tool.box)),
-      fill: colours.boxFill,
-      stroke: colours.box,
+      path: lines(s.axis, [(s.at - (s.axis === "x" ? view.x : view.y)) * view.zoom], size),
+      stroke: colours.snap,
       width: 1,
-      dash: [4, 3],
     });
+  const dashed = (path: Path): OverlayMark => ({
+    path,
+    fill: colours.boxFill,
+    stroke: colours.box,
+    width: 1,
+    dash: [4, 3],
+  });
+  if (tool.box) marks.push(dashed(transformPath(screen, boxPath(tool.box))));
+  if (tool.screenBox) marks.push(dashed(boxPath(tool.screenBox)));
+  if (tool.lasso && tool.lasso.length > 1) {
+    const [first, ...rest] = tool.lasso.map((p) => apply(screen, p));
+    marks.push(
+      dashed([{ kind: "move", to: first! }, ...rest.map((to): Segment => ({ kind: "line", to })), { kind: "close" }]),
+    );
+  }
   return marks;
 }

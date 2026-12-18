@@ -23,6 +23,8 @@ import { loadCanvasKit } from "./canvas/canvasKit";
 import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
 import { devCommands } from "./commands/devCommands";
+import { objectCommands } from "./commands/objectCommands";
+import { installClipboard } from "./canvas/clipboard";
 
 const root = document.documentElement;
 const appearance = createAppearance(root, appearanceStorage, matchMedia("(prefers-color-scheme: dark)"));
@@ -38,6 +40,7 @@ const quit = async () => {
 const commands = createCommands([
   ...projectCommands(workspace, view),
   ...canvasCommands(workspace, view, canvas.editing),
+  ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
   // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === "1" ? devCommands(workspace, canvas.editing) : []),
   ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit() }),
@@ -46,6 +49,8 @@ const commands = createCommands([
 // Other programs change files while the user is elsewhere, so save on the way out and look on the way back.
 window.addEventListener("blur", () => void workspace.saveNow());
 window.addEventListener("focus", () => void workspace.checkOutside());
+
+installClipboard(workspace, view, canvas.editing);
 
 const inMenus = new Set(menuCommands(MENUS));
 installShortcuts(commands, (id) => {
@@ -75,6 +80,7 @@ if (isTauri()) {
         appearance.subscribe(updateMenu);
         workspace.store.subscribe(updateMenu);
         canvas.editing.store.subscribe(updateMenu);
+        canvas.preferences.subscribe(updateMenu);
         view.subscribe(updateMenu);
         // Undo means something else while typing.
         for (const event of ["focusin", "focusout"]) window.addEventListener(event, () => setTimeout(updateMenu));

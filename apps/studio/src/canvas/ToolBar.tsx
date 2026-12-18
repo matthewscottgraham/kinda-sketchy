@@ -1,7 +1,17 @@
 // The tools, and the style new shapes are drawn with. Changing the style also changes the selected shapes.
 import { changeObject, newId, type Canvas, type Edit, type KnownObject } from "@kinda-sketchy/document";
 import type { Style } from "@kinda-sketchy/editor";
-import { EllipseIcon, HandIcon, LineIcon, PolygonIcon, RectangleIcon, SelectIcon, SplitIcon } from "@kinda-sketchy/ui";
+import {
+  EllipseIcon,
+  HandIcon,
+  LassoIcon,
+  LineIcon,
+  PointIcon,
+  PolygonIcon,
+  RectangleIcon,
+  SelectIcon,
+  SplitIcon,
+} from "@kinda-sketchy/ui";
 import { useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { TOOL_LIST } from "../commands/canvasCommands";
@@ -9,10 +19,13 @@ import { fullTitle, type Commands } from "../commands/commands";
 import { shortcutLabel } from "../commands/shortcuts";
 import type { OpenProject } from "../project/workspace";
 import { IS_MAC } from "../shell/platform";
+import { ArrangeFields } from "./ArrangeFields";
 import type { Editing } from "./editing";
 
 const ICONS: Record<string, ReactNode> = {
   select: <SelectIcon />,
+  point: <PointIcon />,
+  lasso: <LassoIcon />,
   rect: <RectangleIcon />,
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
@@ -26,7 +39,7 @@ type Field = keyof Style;
 function takes(o: KnownObject, field: Field, value: Style[Field]): boolean {
   if (field === "sides") return o.type === "polygon";
   if (o.type === "line") return field === "strokeWidth" || (field === "stroke" && value !== null);
-  return o.type === "rect" || o.type === "ellipse" || o.type === "polygon";
+  return o.type === "rect" || o.type === "ellipse" || o.type === "polygon" || o.type === "path";
 }
 
 const LABELS: Record<Field, string> = {
@@ -156,6 +169,7 @@ export function ToolBar({
           />
         </label>
       </div>
+      <ArrangeFields project={project} editing={editing} />
       <button
         type="button"
         className={`icon-only ghost${split ? " on" : ""}`}

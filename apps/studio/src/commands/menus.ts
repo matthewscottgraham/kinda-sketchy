@@ -12,6 +12,22 @@ export interface MenuGroup {
   role?: "app" | "window" | "help";
 }
 
+const align: MenuGroup = {
+  title: "Align",
+  entries: [
+    { command: "object.align-left" },
+    { command: "object.align-centre" },
+    { command: "object.align-right" },
+    "separator",
+    { command: "object.align-top" },
+    { command: "object.align-middle" },
+    { command: "object.align-bottom" },
+    "separator",
+    { command: "object.distribute-across" },
+    { command: "object.distribute-down" },
+  ],
+};
+
 const appearance: MenuGroup = {
   title: "Appearance",
   entries: ["system", "light", "dark"].map((v) => ({ command: `appearance.${v}` })),
@@ -55,6 +71,7 @@ export const MENUS: MenuGroup[] = [
       { system: "Cut" },
       { system: "Copy" },
       { system: "Paste" },
+      { command: "edit.duplicate" },
       { command: "edit.delete" },
       "separator",
       { command: "edit.select-all" },
@@ -67,6 +84,13 @@ export const MENUS: MenuGroup[] = [
       { command: "object.group" },
       { command: "object.ungroup" },
       "separator",
+      { command: "object.flip-across" },
+      { command: "object.flip-down" },
+      { command: "object.rotate-clockwise" },
+      { command: "object.rotate-anticlockwise" },
+      "separator",
+      { submenu: align },
+      "separator",
       { command: "object.forward" },
       { command: "object.backward" },
       { command: "object.front" },
@@ -75,7 +99,9 @@ export const MENUS: MenuGroup[] = [
   },
   {
     title: "Tools",
-    entries: ["select", "rect", "ellipse", "polygon", "line", "hand"].map((t) => ({ command: `tool.${t}` })),
+    entries: ["select", "point", "lasso", "rect", "ellipse", "polygon", "line", "hand"].map((t) => ({
+      command: `tool.${t}`,
+    })),
   },
   {
     title: "View",
@@ -84,6 +110,12 @@ export const MENUS: MenuGroup[] = [
       { command: "view.zoom-out" },
       { command: "view.fit-canvas" },
       { command: "view.actual-size" },
+      "separator",
+      { command: "view.grid" },
+      { command: "view.snap" },
+      { command: "view.guide-vertical" },
+      { command: "view.guide-horizontal" },
+      { command: "view.clear-guides" },
       "separator",
       { command: "view.split" },
     ],

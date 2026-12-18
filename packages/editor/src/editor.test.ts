@@ -1,7 +1,5 @@
 import {
   createCanvas,
-  createDocument,
-  createProject,
   type Canvas,
   type Ellipse,
   type KnownObject,
@@ -21,10 +19,9 @@ import {
   toCanvas,
   toScreen,
   zoomAt,
-  type Pointer,
-  type ToolContext,
   type View,
 } from "./index";
+import { at, setup } from "./testing";
 
 const base = { opacity: 1, visible: true, locked: false } as const;
 const rect = (id: string, x: number, y: number, extra: Partial<Rectangle> = {}): Rectangle => ({
@@ -142,36 +139,6 @@ describe("drawing shapes", () => {
   });
 });
 
-/** A document with one canvas, and a tool context over it like the app's. */
-function setup() {
-  const doc = createDocument(createProject("Test"));
-  const canvas = createCanvas(400, 300);
-  doc.addCanvas(canvas, "One");
-  let selection: readonly string[] = [];
-  let view: View = { x: 0, y: 0, zoom: 2 };
-  const told: string[] = [];
-  const ctx: ToolContext = {
-    canvas: () => doc.state.canvases[canvas.id]!,
-    view: () => view,
-    setView: (v) => (view = v),
-    selection: () => selection,
-    select: (ids) => (selection = ids),
-    edit: (edit, gesture) => doc.editCanvas(canvas.id, edit, gesture),
-    targetLayer: () => ({ id: doc.state.canvases[canvas.id]!.layers[0]!.id }),
-    style: () => ({ fill: "#336699", stroke: null, strokeWidth: 2, sides: 6 }),
-    tell: (m) => told.push(m),
-  };
-  const objects = () => ctx.canvas().layers[0]!.objects as KnownObject[];
-  return { doc, ctx, objects, told, id: canvas.id, view: () => view };
-}
-
-const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer => ({
-  screen: { x, y },
-  shift: false,
-  alt: false,
-  ...keys,
-});
-
 describe("tools", () => {
   it("draw a shape in one undo step and select it", () => {
     const { doc, ctx, objects, id } = setup();
@@ -232,13 +199,24 @@ describe("tools", () => {
 
   it("outline the selection on screen", () => {
     const c = canvasOf(rect("a", 10, 10));
-    const marks = overlayMarks(
-      c,
-      { x: 0, y: 0, zoom: 2 },
-      ["a"],
-      { box: null },
-      { selection: "#00f", box: "#00f", boxFill: "#00f" },
-    );
+    const marks = overlayMarks({
+      canvas: c,
+      view: { x: 0, y: 0, zoom: 2 },
+      size: { width: 400, height: 400 },
+      selection: ["a"],
+      points: [],
+      tool: { box: null },
+      colours: {
+        selection: "#00f",
+        box: "#00f",
+        boxFill: "#00f",
+        handleFill: "#fff",
+        guide: "#0ff",
+        snap: "#f0f",
+        grid: "#eee",
+      },
+      grid: null,
+    });
     expect(marks).toHaveLength(1);
     expect(marks[0]!.path[0]).toEqual({ kind: "move", to: { x: 20, y: 20 } });
   });

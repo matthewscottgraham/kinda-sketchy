@@ -4,7 +4,9 @@ import { createWorkspace } from "../project/workspace";
 import { createView } from "../view";
 import { appCommands } from "./appCommands";
 import { projectCommands } from "./projectCommands";
+import { createCanvasPreferences } from "../canvas/preferences";
 import { canvasCommands } from "./canvasCommands";
+import { objectCommands } from "./objectCommands";
 import { createEditing } from "../canvas/editing";
 import { createCommands } from "./commands";
 import { MENUS, menuCommands } from "./menus";
@@ -48,17 +50,20 @@ describe("the app's commands", () => {
   const commands = createCommands([
     ...projectCommands(workspace, view),
     ...canvasCommands(workspace, view, createEditing(workspace)),
+    ...objectCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
     ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
   ]);
 
   it("are all valid and all in the menus, and the menus hold nothing else", () => {
     commands.all.forEach((c) => c.shortcut && parseShortcut(c.shortcut));
-    expect(menuCommands(MENUS).sort()).toEqual(commands.all.map((c) => c.id).sort());
+    // Nudging is for the arrow keys only. A menu item for each direction would add eight to the Object menu.
+    const listed = commands.all.map((c) => c.id).filter((id) => !id.startsWith("object.nudge-"));
+    expect(menuCommands(MENUS).sort()).toEqual(listed.sort());
   });
 
   it("tick the appearance in use", () => {
     const ticked = commands.all.filter((c) => c.isChecked?.()).map((c) => c.id);
-    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select"]);
+    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select", "view.snap"]);
   });
 });
 

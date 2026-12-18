@@ -15,6 +15,7 @@ import {
   type Path,
   type Rect,
 } from "@kinda-sketchy/geometry";
+import { pathOfNodes } from "./paths";
 import type { Canvas, Id, KnownObject, Layer, SceneObject, Stroke } from "./types";
 
 /** The line through the middle of a stroke. Its width comes with brushes. */
@@ -48,6 +49,8 @@ export function outlineOf(o: SceneObject): Path | null {
       return polygonPath(o.width, o.height, o.sides);
     case "line":
       return linePath({ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 });
+    case "path":
+      return pathOfNodes(o.nodes, o.closed);
     case "stroke":
       return strokePath(o);
     default:
@@ -65,6 +68,7 @@ export function lineWidthOf(o: SceneObject): number {
     case "rect":
     case "ellipse":
     case "polygon":
+    case "path":
       return o.stroke === null ? 0 : o.strokeWidth;
     default:
       return 0;

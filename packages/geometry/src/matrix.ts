@@ -34,3 +34,31 @@ export const scaling = (s: number): Matrix => [s, 0, 0, s, 0, 0];
 
 /** How much a transform stretches lengths, on average. Used to keep line widths and tolerances right. */
 export const scaleOf = ([a, b, c, d]: Matrix) => Math.sqrt(Math.abs(a * d - b * c));
+
+/** Turns by `angle` radians, clockwise on screen, around a point. */
+export function rotationAround(angle: number, at: Point): Matrix {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [cos, sin, -sin, cos, at.x - cos * at.x + sin * at.y, at.y - sin * at.x - cos * at.y];
+}
+
+/** Stretches by different amounts across and down, keeping a point where it is. A negative amount flips. */
+export const scalingAround = (sx: number, sy: number, at: Point): Matrix => [
+  sx,
+  0,
+  0,
+  sy,
+  at.x - sx * at.x,
+  at.y - sy * at.y,
+];
+
+/** How far a transform turns, in radians. */
+export const angleOf = ([a, b]: Matrix) => Math.atan2(b, a);
+
+/**
+ * The change `change`, made in another space, as seen in this one: `space` goes from this one to that one.
+ * Used to turn an edit made on the canvas into the same edit inside a group.
+ */
+export function within(space: Matrix, change: Matrix): Matrix | null {
+  const back = invert(space);
+  return back && multiply(back, multiply(change, space));
+}

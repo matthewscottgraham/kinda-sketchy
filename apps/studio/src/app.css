@@ -192,6 +192,26 @@
 .number-field input {
   width: 64px;
 }
+.arrange-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.number-field.compact {
+  gap: 4px;
+}
+.number-field.compact span {
+  min-width: 1ch;
+  text-align: right;
+}
+.number-field.compact input {
+  width: 56px;
+  font-variant-numeric: tabular-nums;
+}
 
 .panes {
   display: grid;

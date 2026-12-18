@@ -7,10 +7,17 @@ import {
   reorderObject,
   ungroup,
   type Canvas,
-  type Edit,
   type Id,
 } from "@kinda-sketchy/document";
-import { actualSize, fitView, stepZoom, zoomAt, type ToolId, type View as PaneView } from "@kinda-sketchy/editor";
+import {
+  actualSize,
+  deletePoints,
+  fitView,
+  stepZoom,
+  zoomAt,
+  type ToolId,
+  type View as PaneView,
+} from "@kinda-sketchy/editor";
 import { IDENTITY } from "@kinda-sketchy/geometry";
 import type { StoreApi } from "zustand/vanilla";
 import type { Editing } from "../canvas/editing";
@@ -19,10 +26,12 @@ import { IS_MAC } from "../shell/platform";
 import { isTyping } from "../shell/textEditing";
 import type { View } from "../view";
 import type { Command } from "./commands";
-import { createGuards } from "./guards";
+import { createCanvasFocus } from "./canvasFocus";
 
 const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
   { id: "select", title: "Select", shortcut: "V" },
+  { id: "point", title: "Edit Points", shortcut: "A" },
+  { id: "lasso", title: "Lasso", shortcut: "Q" },
   { id: "rect", title: "Rectangle", shortcut: "R" },
   { id: "ellipse", title: "Ellipse", shortcut: "E" },
   { id: "polygon", title: "Polygon", shortcut: "P" },
@@ -31,42 +40,14 @@ const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
 ];
 export const TOOL_LIST = TOOLS;
 
-/** Several edits as one undo step. */
 type Size = { width: number; height: number };
 
-const together = (label: string, edits: Edit<Canvas>[]): Edit<Canvas> => ({
-  label,
-  change: (c) => edits.forEach((e) => e.change(c)),
-});
-
 export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editing: Editing): Command[] {
-  const { free, project, editable } = createGuards(workspace, view);
-
-  /** The canvas in the focused pane, and what is selected there. */
-  const focused = () => {
-    const open = project();
-    const pane = editing.current();
-    const canvas = open && pane.canvas ? open.state.canvases[pane.canvas] : undefined;
-    return open && canvas ? { open, canvas, selection: pane.selection, index: editing.store.getState().focused } : null;
-  };
-  const editableFocus = () => (editable() ? focused() : null);
-  const selected = () => {
-    const f = editableFocus();
-    return f && f.selection.length ? f : null;
-  };
-  const edit = (e: Edit<Canvas>) => {
-    const f = editableFocus()!;
-    f.open.doc.editCanvas(f.canvas.id, e);
-  };
-
-  /** Where the selected objects sit, if they all sit in the same list. */
-  const siblings = () => {
-    const f = selected();
-    if (!f) return null;
-    const found = f.selection.map((id) => findObject(f.canvas, id)).filter((x) => x !== null);
-    const home = (x: (typeof found)[number]) => `${x.layer.id}/${x.groups.at(-1)?.id ?? ""}`;
-    return found.length && found.every((x) => home(x) === home(found[0]!)) ? { f, found } : null;
-  };
+  const { free, project, focused, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
+    workspace,
+    view,
+    editing,
+  );
 
   const zoom = (title: string, shortcut: string, next: (v: PaneView, size: Size, c: Canvas) => PaneView): Command => ({
     id: `view.${title.toLowerCase().replaceAll(" ", "-")}`,
@@ -151,6 +132,13 @@ export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editi
       shortcut: IS_MAC ? "Backspace" : "Delete",
       isEnabled: () => !!selected(),
       run: () => {
+        // With the point tool and points picked, Delete removes those points.
+        const p = pickedPoints();
+        const pointEdit = p && deletePoints(p.canvas, p.selection[0]!, p.points);
+        if (p && pointEdit) {
+          edit(pointEdit);
+          return editing.selectPoints(p.index, []);
+        }
         const f = selected()!;
         edit(deleteObjects(f.selection));
         editing.select(f.index, []);

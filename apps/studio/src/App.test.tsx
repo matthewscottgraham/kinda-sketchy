@@ -11,6 +11,7 @@ import { createWorkspace, type Workspace } from "./project/workspace";
 import { createView } from "./view";
 import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
+import { objectCommands } from "./commands/objectCommands";
 
 const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
 let root: Root;
@@ -40,6 +41,7 @@ beforeEach(async () => {
   const commands = createCommands([
     ...projectCommands(workspace, view),
     ...canvasCommands(workspace, view, canvas.editing),
+    ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
     ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
   ]);
   root = createRoot(document.body.appendChild(document.createElement("div")));

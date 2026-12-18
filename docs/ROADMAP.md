@@ -123,6 +123,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 4. Object editing (M)
 
+**Status:** built and checked on macOS in the browser preview and the release app. Scale, turn and flip work inside turned and stretched groups, every edit undoes in one step, and holding Cmd (Ctrl on Windows) holds snapping off. Guides are added from the View menu and moved by dragging, as there are no rulers yet.
+
 - **Objective:** precise editing of everything on the canvas.
 - **Includes:** multiple and lasso selection, scale, rotate, flip, duplicate, copy and paste, group, point and handle editing, align and distribute, grid, straight guides, snapping to points, edges, centres and guides, numeric position and size.
 - **Excludes:** perspective, symmetry, live measurements.
@@ -237,7 +239,12 @@ Parallax and simulated camera stay off the list until Crumbs can use them. Story
 - Mouse, trackpad and pen all matter, so brushes are tuned for each.
 - The Sketch brush uses the soft pencil by default. A toothy preset follows it.
 
-**Still to confirm from S4:** which pen device is used, and whether its pressure reaches the app on macOS.
+**Decided 18 December 2026, later:**
+
+- The pen is a Wacom tablet.
+- There is no Windows machine to test on. Until there is one, Windows is checked only by building it. The choices are a Windows virtual machine on this Mac (UTM runs Windows 11 for Arm), or turning on the Windows job in GitHub Actions, which builds and runs the tests there. Either has to happen before the first release, which promises Windows.
+
+**Still to confirm before milestone 5:** whether the Wacom tablet's pressure reaches the app on macOS. The S4 prototype measures this.
 
 Decisions I have made unless you object:
 

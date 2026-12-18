@@ -49,6 +49,21 @@ export const SelectIcon = (p: Props) => (
     <path d="M4 2.5v10l3-2.8 2 4.3 1.8-.8-2-4.2h4.2z" />
   </Icon>
 );
+/** A curve through two points, one picked, with a handle. */
+export const PointIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3 13C4 7 8 4 13 3" />
+    <rect x="1.5" y="11.5" width="3" height="3" />
+    <path d="M9 2.5l4.5 4.5" />
+    <rect x="10" y="1.5" width="3" height="3" fill="currentColor" />
+  </Icon>
+);
+export const LassoIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 11.5C2.5 10.5 1.5 8.5 2 6.5 2.8 3.5 6 2 9.5 2.5S14.5 5.5 14 8s-3.5 4-7 3.5" strokeDasharray="2 1.6" />
+    <path d="M5.5 11.5c-.5 1-.3 2.2.8 2.5" />
+  </Icon>
+);
 export const RectangleIcon = (p: Props) => (
   <Icon {...p}>
     <rect x="2.5" y="3.5" width="11" height="9" rx="0.5" />

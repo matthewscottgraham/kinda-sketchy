@@ -3,7 +3,7 @@ import type { Draft } from "immer";
 import type { Edit } from "./history";
 import { multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
-import type { Canvas, CanvasEntry, Group, Id, KnownObject, Layer, Project, SceneObject } from "./types";
+import type { Canvas, CanvasEntry, Group, Guide, Id, KnownObject, Layer, Project, SceneObject } from "./types";
 
 const find = <T extends { id: Id }>(list: T[], id: Id): T => {
   const item = list.find((x) => x.id === id);
@@ -101,6 +101,40 @@ export const moveObjects = (moves: readonly { id: Id; parent: Matrix }[], dx: nu
   },
 });
 
+/** Gives objects new transforms, such as after scaling or turning them. */
+export const setTransforms = (label: string, changes: readonly { id: Id; transform: Matrix }[]): Edit<Canvas> => ({
+  label,
+  change: (c) => {
+    for (const { id, transform } of changes) known(objectAt(c, id)).transform = transform as Draft<Matrix>;
+  },
+});
+
+/** Puts a different object in an object's place, such as a shape turned into points. */
+export const replaceObject = (label: string, object: KnownObject): Edit<Canvas> => ({
+  label,
+  change: (c) => {
+    const { list, index } = home(c, object.id);
+    list[index] = object as Draft<SceneObject>;
+  },
+});
+
+/** Puts each copy just above the object it was copied from. */
+export const addAbove = (label: string, copies: readonly { above: Id; object: SceneObject }[]): Edit<Canvas> => ({
+  label,
+  change: (c) => {
+    for (const { above, object } of copies) {
+      const { list, index } = home(c, above);
+      list.splice(index + 1, 0, object as Draft<SceneObject>);
+    }
+  },
+});
+
+/** Adds objects on top of a layer. */
+export const addObjects = (label: string, layerId: Id, objects: readonly SceneObject[]): Edit<Canvas> => ({
+  label,
+  change: (c) => void find(c.layers, layerId).objects.push(...(objects as Draft<SceneObject>[])),
+});
+
 export const deleteObjects = (ids: readonly Id[]): Edit<Canvas> => ({
   label: "Delete",
   change: (c) => {
@@ -175,4 +209,21 @@ export const moveLayer = (id: Id, to: number): Edit<Canvas> => ({
 export const setBackground = (background: string | null): Edit<Canvas> => ({
   label: "Change Background",
   change: (c) => void (c.background = background),
+});
+
+export const addGuide = (guide: Guide): Edit<Canvas> => ({
+  label: "Add Guide",
+  change: (c) => void c.guides.push(guide),
+});
+
+export const moveGuide = (id: Id, at: number): Edit<Canvas> => ({
+  label: "Move Guide",
+  change: (c) => void (find(c.guides, id).at = at),
+});
+
+export const deleteGuides = (ids: readonly Id[]): Edit<Canvas> => ({
+  label: ids.length === 1 ? "Delete Guide" : "Delete Guides",
+  change: (c) => {
+    c.guides = c.guides.filter((g) => !ids.includes(g.id));
+  },
 });

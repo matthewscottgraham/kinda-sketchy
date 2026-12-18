@@ -4,6 +4,7 @@ import {
   type Canvas,
   type DocumentState,
   type Layer,
+  type PathShape,
   type SceneObject,
   type Shape,
   type Stroke,
@@ -57,6 +58,29 @@ export function shape(seed: number, id: string): Shape {
   }
 }
 
+/** An outline of points, open or closed, with some curved and some sharp. */
+export function pathShape(seed: number, id: string): PathShape {
+  const r = random(seed);
+  const span = (by: number) => round((r() - 0.5) * by);
+  return {
+    type: "path",
+    id,
+    transform: [1, 0, 0, 1, round(r() * 1800), round(r() * 1000)],
+    opacity: 1,
+    visible: true,
+    locked: false,
+    fill: r() < 0.6 ? hex(r) : null,
+    stroke: r() < 0.6 ? hex(r) : null,
+    strokeWidth: round(1 + r() * 6),
+    closed: r() < 0.6,
+    nodes: Array.from({ length: 2 + Math.floor(r() * 5) }, () => {
+      const curve = r() < 0.5;
+      const [outX, outY] = curve ? [span(40), span(40)] : [0, 0];
+      return { x: span(300), y: span(300), inX: -outX || 0, inY: -outY || 0, outX, outY };
+    }),
+  };
+}
+
 export function stroke(seed: number, nodeCount = 20): Stroke {
   const r = random(seed);
   const span = (by: number) => round((r() - 0.5) * by);
@@ -106,9 +130,11 @@ export function randomState(seed: number): DocumentState {
             locked: r() < 0.2,
             children: r() < 0.2 ? [] : objects(depth + 1),
           }
-        : r() < 0.5
+        : r() < 0.4
           ? { ...stroke(seed * 1000 + count, 3), id: id("s") }
-          : shape(seed * 1000 + count, id("h")),
+          : r() < 0.2
+            ? pathShape(seed * 1000 + count, id("p"))
+            : shape(seed * 1000 + count, id("h")),
     );
   const layer = (i: number): Layer => ({
     id: id("l"),
@@ -124,6 +150,7 @@ export function randomState(seed: number): DocumentState {
     height: 1080,
     background: r() < 0.7 ? "#ffffff" : r() < 0.5 ? null : hex(r),
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
+    guides: r() < 0.5 ? [] : [{ id: id("u"), axis: r() < 0.5 ? "x" : "y", at: round(r() * 1000) }],
   }));
   return {
     project: {

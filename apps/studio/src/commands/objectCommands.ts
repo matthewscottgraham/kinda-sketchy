@@ -1,0 +1,206 @@
+// Commands that arrange the selection, and the grid, guides and snapping that help with it.
+import { addAbove, addGuide, deleteGuides, findObject, moveObjects, newId, withNewIds } from "@kinda-sketchy/document";
+import {
+  alignEdit,
+  distributeEdit,
+  flipChange,
+  frameCentre,
+  nudgeEdit,
+  nudgePoints,
+  parentsOf,
+  placedOf,
+  quarterTurnEdit,
+  selectionFrame,
+  toCanvas,
+  transformEdit,
+  type Alignment,
+} from "@kinda-sketchy/editor";
+import type { StoreApi } from "zustand/vanilla";
+import type { CanvasPreferences } from "../canvas/preferences";
+import type { Editing } from "../canvas/editing";
+import type { Workspace } from "../project/workspace";
+import type { View } from "../view";
+import { createCanvasFocus } from "./canvasFocus";
+import type { Command } from "./commands";
+
+/** How far a copy lands from its original, in canvas pixels, so it can be seen. */
+const DUPLICATE_OFFSET = 10;
+/** Arrow presses closer together than this are one undo step, so holding an arrow key is undone at once. */
+const NUDGE_JOIN_MS = 1000;
+
+export function objectCommands(
+  workspace: Workspace,
+  view: StoreApi<View>,
+  editing: Editing,
+  preferences: StoreApi<CanvasPreferences>,
+): Command[] {
+  const { editableFocus, selected, edit, together, pickedPoints } = createCanvasFocus(workspace, view, editing);
+
+  const flip = (axis: "x" | "y", title: string, shortcut: string): Command => ({
+    id: `object.flip-${axis === "x" ? "across" : "down"}`,
+    title,
+    group: "Object",
+    shortcut,
+    isEnabled: () => !!selected(),
+    run: () => {
+      const f = selected()!;
+      const frame = selectionFrame(f.canvas, f.selection);
+      if (frame) edit(transformEdit(title, placedOf(f.canvas, f.selection), flipChange(frame, axis)));
+    },
+  });
+
+  const turn = (clockwise: boolean): Command => ({
+    id: `object.rotate-${clockwise ? "clockwise" : "anticlockwise"}`,
+    title: clockwise ? "Rotate 90° Clockwise" : "Rotate 90° Anticlockwise",
+    group: "Object",
+    isEnabled: () => !!selected(),
+    run: () => {
+      const f = selected()!;
+      const e = quarterTurnEdit(f.canvas, f.selection, clockwise);
+      if (e) edit(e);
+    },
+  });
+
+  const align = (how: Alignment, title: string): Command => ({
+    id: `object.align-${how}`,
+    title,
+    group: "Align",
+    isEnabled: () => !!selected(),
+    run: () => {
+      const f = selected()!;
+      const e = alignEdit(f.canvas, f.selection, how);
+      if (e) edit(e);
+    },
+  });
+
+  const distribute = (axis: "x" | "y", title: string): Command => ({
+    id: `object.distribute-${axis === "x" ? "across" : "down"}`,
+    title,
+    group: "Align",
+    isEnabled: () => (selected()?.selection.length ?? 0) >= 3,
+    run: () => {
+      const f = selected()!;
+      const e = distributeEdit(f.canvas, f.selection, axis);
+      if (e) edit(e);
+    },
+  });
+
+  const lastNudge = { time: 0, gesture: "" };
+  const nudge = (name: string, key: string, dx: number, dy: number, by: number): Command => ({
+    id: `object.nudge-${name}${by > 1 ? "-far" : ""}`,
+    title: `Nudge ${name[0]!.toUpperCase()}${name.slice(1)}${by > 1 ? ` ${by} Pixels` : ""}`,
+    group: "Object",
+    shortcut: `${by > 1 ? "Shift+" : ""}${key}`,
+    repeats: true,
+    isEnabled: () => !!selected(),
+    run: () => {
+      const now = performance.now();
+      if (now - lastNudge.time > NUDGE_JOIN_MS) lastNudge.gesture = `nudge-${newId()}`;
+      lastNudge.time = now;
+      const p = pickedPoints();
+      const f = selected()!;
+      const e = p
+        ? nudgePoints(p.canvas, p.selection[0]!, p.points, dx * by, dy * by)
+        : nudgeEdit(f.canvas, f.selection, dx * by, dy * by);
+      if (e) edit(e, lastNudge.gesture);
+    },
+  });
+
+  const addGuideAt = (axis: "x" | "y"): Command => ({
+    id: `view.guide-${axis === "x" ? "vertical" : "horizontal"}`,
+    title: axis === "x" ? "Add Vertical Guide" : "Add Horizontal Guide",
+    group: "View",
+    isEnabled: () => !!editableFocus(),
+    run: () => {
+      const f = editableFocus()!;
+      const size = editing.sizes.get(f.index);
+      const paneView = editing.current().views[f.canvas.id];
+      // Through the middle of the selection, or else the middle of the view.
+      const frame = f.selection.length ? selectionFrame(f.canvas, f.selection) : null;
+      const middle = frame
+        ? frameCentre(frame)
+        : paneView && size
+          ? toCanvas(paneView, { x: size.width / 2, y: size.height / 2 })
+          : { x: f.canvas.width / 2, y: f.canvas.height / 2 };
+      edit(addGuide({ id: newId(), axis, at: Math.round(axis === "x" ? middle.x : middle.y) }));
+    },
+  });
+
+  const toggle = (id: string, title: string, shortcut: string, on: () => boolean, change: () => void): Command => ({
+    id,
+    title,
+    group: "View",
+    shortcut,
+    isChecked: on,
+    run: change,
+  });
+
+  return [
+    {
+      id: "edit.duplicate",
+      title: "Duplicate",
+      shortcut: "Mod+D",
+      isEnabled: () => !!selected(),
+      run: () => {
+        const f = selected()!;
+        const parents = parentsOf(f.canvas, f.selection);
+        const copies = f.selection.flatMap((id) => {
+          const found = findObject(f.canvas, id);
+          return found ? [{ above: id, object: withNewIds(found.object) }] : [];
+        });
+        // Each copy sits in its original's group, so it moves through the same space.
+        const offset = moveObjects(
+          copies.map((c) => ({ id: c.object.id, parent: parents.get(c.above)! })),
+          DUPLICATE_OFFSET,
+          DUPLICATE_OFFSET,
+        );
+        edit(together("Duplicate", [addAbove("Duplicate", copies), offset]));
+        editing.select(
+          f.index,
+          copies.map((c) => c.object.id),
+        );
+      },
+    },
+    flip("x", "Flip Horizontal", "Shift+H"),
+    flip("y", "Flip Vertical", "Shift+V"),
+    turn(true),
+    turn(false),
+    align("left", "Align Left Edges"),
+    align("centre", "Align Horizontal Centres"),
+    align("right", "Align Right Edges"),
+    align("top", "Align Top Edges"),
+    align("middle", "Align Vertical Centres"),
+    align("bottom", "Align Bottom Edges"),
+    distribute("x", "Distribute Horizontally"),
+    distribute("y", "Distribute Vertically"),
+    ...[1, 10].flatMap((by) => [
+      nudge("left", "ArrowLeft", -1, 0, by),
+      nudge("right", "ArrowRight", 1, 0, by),
+      nudge("up", "ArrowUp", 0, -1, by),
+      nudge("down", "ArrowDown", 0, 1, by),
+    ]),
+    toggle(
+      "view.grid",
+      "Show Grid",
+      "Mod+'",
+      () => preferences.getState().grid.show,
+      () => preferences.setState((s) => ({ grid: { ...s.grid, show: !s.grid.show } })),
+    ),
+    toggle(
+      "view.snap",
+      "Snapping",
+      "Mod+;",
+      () => preferences.getState().snap,
+      () => preferences.setState((s) => ({ snap: !s.snap })),
+    ),
+    addGuideAt("x"),
+    addGuideAt("y"),
+    {
+      id: "view.clear-guides",
+      title: "Clear Guides",
+      group: "View",
+      isEnabled: () => !!editableFocus()?.canvas.guides.length,
+      run: () => edit(deleteGuides(editableFocus()!.canvas.guides.map((g) => g.id))),
+    },
+  ];
+}

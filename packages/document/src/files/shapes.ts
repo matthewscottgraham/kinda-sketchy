@@ -1,7 +1,7 @@
 // How a project, its canvases and layers become JSON and back. Objects are in kinds.ts.
 // Fields are always written in the order listed here, and anything left at its usual value is left out.
 import { isId } from "../ids";
-import type { Canvas, CanvasEntry, Layer, Project } from "../types";
+import type { Canvas, CanvasEntry, Guide, Layer, Project } from "../types";
 import { extraOf, field, fine, is, isRecord, px, ShapeError, type Json } from "./values";
 
 export { objectFrom, objectTo } from "./kinds";
@@ -29,12 +29,22 @@ const layerFrom = (json: unknown): Layer => {
   };
 };
 
+const guideFrom = (json: unknown): Guide => {
+  if (!isRecord(json)) throw new ShapeError('"guides" is not valid');
+  return {
+    id: field(json, "id", isId),
+    axis: field(json, "axis", (v): v is "x" | "y" => v === "x" || v === "y"),
+    at: field(json, "at", is.number),
+  };
+};
+
 export const canvasTo = (c: Canvas): Json => ({
   id: c.id,
   width: px(c.width),
   height: px(c.height),
   background: c.background,
   layers: c.layers.map(layerTo),
+  guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
   ...c.extra,
 });
 /** A canvas whose layers are still empty. Their objects are in files of their own. */
@@ -44,7 +54,8 @@ export const canvasFrom = (json: Json): Canvas => ({
   height: field(json, "height", is.size),
   background: json.background === null ? null : field(json, "background", is.color, "#ffffff"),
   layers: field(json, "layers", is.list).map(layerFrom),
-  ...extraOf(json, ["id", "width", "height", "background", "layers"]),
+  guides: field(json, "guides", is.list, []).map(guideFrom),
+  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides"]),
 });
 
 export const projectTo = (p: Project, version: number): Json => ({

@@ -6,7 +6,7 @@ import {
   createLayer,
   deleteLayer,
   moveLayer,
-  SHAPE_NAMES,
+  OBJECT_NAMES,
   type Canvas,
   type Id,
   type Layer,
@@ -31,9 +31,7 @@ import type { Editing } from "./editing";
 const MOST_ROWS = 300;
 
 const nameOf = (o: SceneObject) =>
-  o.type === "unknown"
-    ? `Unknown (${o.originalType})`
-    : (o.name ?? (o.type === "group" ? "Group" : o.type === "stroke" ? "Stroke" : SHAPE_NAMES[o.type]));
+  o.type === "unknown" ? `Unknown (${o.originalType})` : (o.name ?? OBJECT_NAMES[o.type]);
 
 interface Toggles {
   visible: boolean;

@@ -11,11 +11,14 @@ import {
 import {
   apply,
   distanceToPath,
+  flatten,
   insidePath,
+  insidePolygon,
   intersects,
   invert,
   multiply,
   scaleOf,
+  transformPath,
   IDENTITY,
   type Matrix,
   type Point,
@@ -27,7 +30,7 @@ function touches(o: KnownObject, p: Point, slack: number): boolean {
   if (o.type === "group") return o.children.some((c) => c.type !== "unknown" && c.visible && touchesIn(c, p, slack));
   const path = outlineOf(o);
   if (!path) return false;
-  const filled = (o.type === "rect" || o.type === "ellipse" || o.type === "polygon") && o.fill !== null;
+  const filled = "fill" in o && o.fill !== null;
   if (filled && insidePath(path, p)) return true;
   return distanceToPath(path, p) <= lineWidthOf(o) / 2 + slack;
 }
@@ -72,4 +75,56 @@ export function parentsOf(canvas: Canvas, ids: readonly Id[]): Map<Id, Matrix> {
   };
   canvas.layers.forEach((l) => walk(l.objects, IDENTITY));
   return found;
+}
+
+/** The topmost single object under a point, looking inside groups. Used to edit one object's points. */
+export function hitLeaf(canvas: Canvas, p: Point, slack: number): Id | null {
+  const search = (list: readonly SceneObject[], q: Point, reach: number): Id | null => {
+    for (const o of [...list].reverse()) {
+      if (!selectable(o)) continue;
+      const back = invert(o.transform);
+      if (!back) continue;
+      const local = apply(back, q);
+      const r = reach / scaleOf(o.transform);
+      if (o.type === "group") {
+        const found = search(o.children, local, r);
+        if (found) return found;
+      } else if (touches(o, local, r)) return o.id;
+    }
+    return null;
+  };
+  for (const layer of [...canvas.layers].reverse()) {
+    if (!layer.visible || layer.locked) continue;
+    const found = search(layer.objects, p, slack);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Whether any part of an object's outline is inside a lasso on the canvas. */
+function inLasso(o: SceneObject, parent: Matrix, lasso: readonly Point[]): boolean {
+  if (!selectable(o)) return false;
+  const matrix = multiply(parent, o.transform);
+  if (o.type === "group") return o.children.some((c) => inLasso(c, matrix, lasso));
+  const path = outlineOf(o);
+  if (!path) return false;
+  return flatten(transformPath(matrix, path), 2).some((part) => part.points.some((q) => insidePolygon(lasso, q)));
+}
+
+/** Objects with any part inside a lasso, bottom to top. */
+export function objectsInLasso(canvas: Canvas, lasso: readonly Point[]): Id[] {
+  if (lasso.length < 3) return [];
+  return canvas.layers
+    .filter((l) => l.visible && !l.locked)
+    .flatMap((l) => l.objects.filter((o) => inLasso(o, IDENTITY, lasso)).map((o) => o.id));
+}
+
+/** A guide within `slack` canvas pixels of a point. */
+export function guideAt(canvas: Canvas, p: Point, slack: number): Canvas["guides"][number] | null {
+  let best: { guide: Canvas["guides"][number]; d: number } | null = null;
+  for (const guide of canvas.guides) {
+    const d = Math.abs((guide.axis === "x" ? p.x : p.y) - guide.at);
+    if (d <= slack && (!best || d < best.d)) best = { guide, d };
+  }
+  return best?.guide ?? null;
 }

@@ -8,6 +8,8 @@ import type { Workspace } from "../project/workspace";
 export interface Pane {
   canvas: Id | null;
   selection: readonly Id[];
+  /** Points picked with the point tool, on the one selected object. */
+  points: readonly number[];
   /** Where it was looking at each canvas it has shown, so going back keeps the place. */
   views: Readonly<Record<Id, View>>;
 }
@@ -29,6 +31,7 @@ export interface Editing {
   focus(pane: number): void;
   toggleSplit(): void;
   select(pane: number, ids: readonly Id[]): void;
+  selectPoints(pane: number, indexes: readonly number[]): void;
   setView(pane: number, canvas: Id, view: View): void;
   setLayer(canvas: Id, layer: Id): void;
   /** The layer new shapes go into: the one chosen, or the top one. */
@@ -40,7 +43,7 @@ export interface Editing {
 }
 
 const STYLE: Style = { fill: "#c77b58", stroke: null, strokeWidth: 2, sides: 6 };
-const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], views: {} });
+const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], points: [], views: {} });
 
 export function createEditing(workspace: Workspace): Editing {
   const store = createStore<EditingState>(() => ({
@@ -75,7 +78,7 @@ export function createEditing(workspace: Workspace): Editing {
         // Objects that were deleted or undone are no longer selected.
         const selection = canvas === p.canvas && shown ? p.selection.filter((id) => findObject(shown, id)) : [];
         const same = canvas === p.canvas && selection.length === p.selection.length;
-        return same ? p : { ...p, canvas, selection };
+        return same ? p : { ...p, canvas, selection, points: [] };
       }),
     }));
   });
@@ -110,7 +113,12 @@ export function createEditing(workspace: Workspace): Editing {
       const next = list[at + 1] ?? list[at - 1] ?? list[at];
       store.setState({ panes: [s.panes[0]!, blank(next?.id ?? null)], focused: 0 });
     },
-    select: (pane, ids) => updatePane(pane, (p) => ({ ...p, selection: ids })),
+    select: (pane, ids) =>
+      updatePane(pane, (p) => {
+        const same = ids.length === p.selection.length && ids.every((id, i) => id === p.selection[i]);
+        return same ? p : { ...p, selection: ids, points: [] };
+      }),
+    selectPoints: (pane, indexes) => updatePane(pane, (p) => ({ ...p, points: indexes })),
     setView: (pane, canvas, view) => updatePane(pane, (p) => ({ ...p, views: { ...p.views, [canvas]: view } })),
     setLayer: (canvas, layer) => change((s) => ({ layers: { ...s.layers, [canvas]: layer } })),
     layerOf(canvas) {

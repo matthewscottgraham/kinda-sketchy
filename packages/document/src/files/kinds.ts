@@ -1,6 +1,6 @@
 // How each type of object becomes JSON and back. A new type of object is a new entry here, and nothing else changes.
 import { isId } from "../ids";
-import type { BrushSettings, Extra, Group, KnownObject, Paint, SceneObject, StrokeNode } from "../types";
+import type { BrushSettings, Extra, Group, KnownObject, Paint, PathNode, SceneObject, StrokeNode } from "../types";
 import { IDENTITY } from "../types";
 import { exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
 
@@ -38,6 +38,16 @@ function nodeFrom(row: unknown): StrokeNode {
   const [x, y, inX, inY, outX, outY, pressure, width] = row as number[];
   return { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY!, pressure: pressure!, width: width! };
 }
+/** Outline points are written the same way, without pressure and width. */
+const POINT = ["x", "y", "inX", "inY", "outX", "outY"] as const;
+const pointTo = (n: PathNode) => POINT.map((k) => px(n[k]));
+function pointFrom(row: unknown): PathNode {
+  if (!is.list(row) || row.length !== POINT.length || !row.every(is.number))
+    throw new ShapeError('"nodes" is not valid');
+  const [x, y, inX, inY, outX, outY] = row as number[];
+  return { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY! };
+}
+
 const brushFrom = (json: Json): BrushSettings => ({
   id: field(json, "id", is.text),
   size: field(json, "size", is.size),
@@ -102,6 +112,17 @@ const KINDS: Kinds = {
         "sides",
         (v): v is number => Number.isInteger(v) && (v as number) >= 3 && (v as number) <= 100,
       ),
+      ...paintFrom(json),
+    }),
+  },
+  path: {
+    fields: ["closed", "nodes", ...PAINT],
+    write: (o) => ({ closed: o.closed || undefined, nodes: o.nodes.map(pointTo), ...paintTo(o) }),
+    read: (json, base) => ({
+      type: "path",
+      ...base,
+      closed: field(json, "closed", is.flag, false),
+      nodes: field(json, "nodes", is.list).map(pointFrom),
       ...paintFrom(json),
     }),
   },

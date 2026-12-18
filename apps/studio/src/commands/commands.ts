@@ -8,6 +8,8 @@ export interface Command {
   /** Says what the title is about, for places that do not show the menu it is in. */
   group?: string;
   shortcut?: string;
+  /** Runs again while its key is held, such as nudging with an arrow key. */
+  repeats?: boolean;
   isEnabled?: () => boolean;
   /** For one-of-several choices, whether this one is chosen. */
   isChecked?: () => boolean;

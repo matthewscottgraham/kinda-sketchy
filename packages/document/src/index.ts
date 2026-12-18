@@ -8,3 +8,5 @@ export * from "./types";
 export { changedFiles, type FileChange, type ProjectFiles } from "./files/changes";
 export { readProject, replaceFrom, type Problem, type ReadProject } from "./files/read";
 export { writeProject, type Layout, type WrittenProject } from "./files/write";
+export { objectsFromClipboard, objectsToClipboard } from "./files/clipboard";
+export * from "./paths";

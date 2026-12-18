@@ -1,5 +1,4 @@
 // One view onto a canvas. Draws with CanvasKit and passes the pointer to the current tool.
-import type { Id } from "@kinda-sketchy/document";
 import {
   createTool,
   fitView,
@@ -7,6 +6,7 @@ import {
   panBy,
   viewMatrix,
   zoomAt,
+  type Cursor,
   type Pointer,
   type Tool,
   type ToolContext,
@@ -16,13 +16,15 @@ import {
 import { multiply, scaling, transformPath } from "@kinda-sketchy/geometry";
 import { createRenderer, type Renderer } from "@kinda-sketchy/render";
 import type { CanvasKit, GrDirectContext, Surface } from "canvaskit-wasm";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject, Workspace } from "../project/workspace";
 import type { Editing } from "./editing";
+import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
 import type { CanvasPreferences } from "./preferences";
+import { IS_MAC } from "../shell/platform";
 import { spaceHeld } from "./spaceHeld";
 
 interface Props {
@@ -43,6 +45,8 @@ const SETTLE_MS = 140;
 
 const CURSORS: Record<ToolId, string> = {
   select: "default",
+  lasso: "crosshair",
+  point: "default",
   hand: "grab",
   rect: "crosshair",
   ellipse: "crosshair",
@@ -50,17 +54,32 @@ const CURSORS: Record<ToolId, string> = {
   line: "crosshair",
 };
 
-/** Why a new shape cannot go where it would go. */
-function layerProblem(project: OpenProject, editing: Editing, canvas: Id): { id: Id } | { problem: string } {
-  if (project.readOnly !== null) return { problem: "This project is read-only." };
-  const c = project.state.canvases[canvas];
-  const id = c && editing.layerOf(c);
-  const layer = c?.layers.find((l) => l.id === id);
-  if (!layer) return { problem: "Add a layer to draw on." };
-  if (!layer.visible) return { problem: `${layer.name} is hidden. Show it to draw on it.` };
-  if (layer.locked) return { problem: `${layer.name} is locked. Unlock it to draw on it.` };
-  return { id: layer.id };
-}
+/** A curved arrow for turning, drawn here as CSS has none. Its middle is the hot spot. */
+const ROTATE = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">' +
+    '<path d="M6 15a7 7 0 1 0 2-9.5" stroke="white" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M6 15a7 7 0 1 0 2-9.5" stroke="black" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M3 3.5l6 1-2.5 5.5z" fill="black" stroke="white" stroke-width="1"/></svg>',
+)}") 12 12, crosshair`;
+
+const HOVER_CURSORS: Record<Cursor, string> = {
+  move: "move",
+  rotate: ROTATE,
+  "resize-0": "ew-resize",
+  "resize-45": "nwse-resize",
+  "resize-90": "ns-resize",
+  "resize-135": "nesw-resize",
+  "guide-x": "col-resize",
+  "guide-y": "row-resize",
+  point: "pointer",
+  "add-point": "copy",
+};
+
+/** Two presses closer together than this are a double click. */
+const DOUBLE_CLICK_MS = 400;
+
+/** Cmd on macOS and Ctrl elsewhere holds snapping off. */
+const snapKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey);
 
 export function CanvasPane({ index, kit, project, workspace, editing, preferences, theme }: Props) {
   const element = useRef<HTMLCanvasElement>(null);
@@ -82,6 +101,9 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
   const tool = useRef<Tool>(createTool(toolId));
   const hand = useRef<Tool>(createTool("hand"));
   const dragging = useRef<Tool | null>(null);
+  const [hover, setHover] = useState<Cursor | null>(null);
+  /** The last press, for telling a double click. */
+  const lastPress = useRef({ time: 0, x: 0, y: 0, clicks: 0 });
 
   useEffect(() => {
     tool.current.cancel(context());
@@ -110,8 +132,15 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
       canvas: () => open.state.canvases[id]!,
       view: () => viewNow() ?? { x: 0, y: 0, zoom: 1 },
       setView: (v) => editing.setView(index, id, v),
+      paneSize: () => size.current,
       selection: () => editing.store.getState().panes[index]?.selection ?? [],
       select: (ids) => editing.select(index, ids),
+      points: () => editing.store.getState().panes[index]?.points ?? [],
+      selectPoints: (indexes) => editing.selectPoints(index, indexes),
+      snapping: () => {
+        const { snap, grid } = live.current.prefs;
+        return { enabled: snap, grid: grid.show ? grid.size : null };
+      },
       edit: (edit, gesture) => {
         if (open.readOnly === null) open.doc.editCanvas(id, edit, gesture);
       },
@@ -150,7 +179,16 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
       const ratio = scaling(g.ratio);
       const { look, overlay } = lookOf(pr);
       const active = dragging.current ?? tool.current;
-      const marks = overlayMarks(c, view, p.selection, active.overlay(), overlay).map((m) => ({
+      const marks = overlayMarks({
+        canvas: c,
+        view,
+        size: size.current,
+        selection: p.selection,
+        points: p.points,
+        tool: active.overlay(),
+        colours: overlay,
+        grid: pr.grid.show ? pr.grid.size : null,
+      }).map((m) => ({
         ...m,
         path: transformPath(ratio, m.path),
         width: (m.width ?? 1) * g.ratio,
@@ -243,7 +281,13 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
 
   const pointer = (e: React.PointerEvent): Pointer => {
     const rect = element.current!.getBoundingClientRect();
-    return { screen: { x: e.clientX - rect.left, y: e.clientY - rect.top }, shift: e.shiftKey, alt: e.altKey };
+    return {
+      screen: { x: e.clientX - rect.left, y: e.clientY - rect.top },
+      shift: e.shiftKey,
+      alt: e.altKey,
+      mod: snapKey(e),
+      clicks: lastPress.current.clicks,
+    };
   };
 
   return (
@@ -253,19 +297,27 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
         className="canvas-surface"
         tabIndex={0}
         aria-label={canvas ? "Canvas" : "No canvas"}
-        style={{ cursor: space ? "grab" : CURSORS[toolId] }}
+        style={{ cursor: space ? "grab" : hover ? HOVER_CURSORS[hover] : CURSORS[toolId] }}
         onPointerDown={(e) => {
           editing.focus(index);
           e.currentTarget.focus();
           if (!canvas || dragging.current || (e.button !== 0 && e.button !== 1)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
+          const last = lastPress.current;
+          const again =
+            e.timeStamp - last.time < DOUBLE_CLICK_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
+          lastPress.current = { time: e.timeStamp, x: e.clientX, y: e.clientY, clicks: again ? last.clicks + 1 : 1 };
           // The middle button and a held Space always pan, whatever the tool.
           dragging.current = e.button === 1 || spaceHeld.now() ? hand.current : tool.current;
           dragging.current.down(context(), pointer(e));
           redraw.current();
         }}
         onPointerMove={(e) => {
-          if (!dragging.current) return;
+          if (!dragging.current) {
+            const next = canvas && !spaceHeld.now() ? (tool.current.hover?.(context(), pointer(e)) ?? null) : null;
+            if (next !== hover) setHover(next);
+            return;
+          }
           dragging.current.move(context(), pointer(e));
           redraw.current();
         }}
