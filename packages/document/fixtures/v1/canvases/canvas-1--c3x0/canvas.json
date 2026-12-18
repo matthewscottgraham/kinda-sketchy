@@ -11,5 +11,8 @@
     {"id":"n3x6","name":"Region 1","x":154,"y":220,"width":4,"height":192},
     {"id":"n3x7","name":"Walk / 2","x":584,"y":349,"width":213,"height":336,"pivot":[92.79,99.35],"include":false}
   ],
+  "sequences": [
+    {"id":"q3x16","name":"Walk","fps":24,"frames":[{"id":"f3x17","region":"n3x6","hold":2},{"id":"f3x18","region":"n3x7","hold":2},{"id":"f3x19","region":"n3x6"}]}
+  ],
   "export": {"scale":2,"pattern":"{canvas}-{region}","byLayer":true}
 }

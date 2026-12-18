@@ -1,5 +1,5 @@
 // Works out which images an export writes and what each one draws, before anything is drawn.
-import type { Canvas, Id, Region, RegionPoint } from "@kinda-sketchy/document";
+import { frameMs, holdOf, type Canvas, type Id, type Region, type RegionPoint } from "@kinda-sketchy/document";
 import { fillPattern, safeName, uniqueNames } from "./names";
 import { layerCanvas, scopeCanvas } from "./scope";
 import type { Box } from "./trim";
@@ -30,10 +30,19 @@ export interface PlannedImage {
   readonly skipEmpty: boolean;
 }
 
+/** A sequence as the export lists it, for an app to play the images back with the same timing. */
+export interface PlannedSequence {
+  readonly name: string;
+  readonly fps: number;
+  readonly loop: boolean;
+  readonly frames: readonly { readonly regionId: Id; readonly hold: number; readonly durationMs: number }[];
+}
+
 export interface ExportPlan {
   readonly canvas: string;
   readonly scale: number;
   readonly images: readonly PlannedImage[];
+  readonly sequences: readonly PlannedSequence[];
   /** Things the user should know before exporting, such as a region whose layers were deleted. */
   readonly notes: readonly string[];
 }
@@ -113,5 +122,20 @@ export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
     void name;
     return { ...rest, file: files[i]! };
   });
-  return { canvas: canvasName, scale, images, notes };
+  const exported = new Set(images.map((i) => i.regionId));
+  const sequences = canvas.sequences.map((s): PlannedSequence => {
+    if (s.frames.some((f) => !exported.has(f.region)))
+      notes.push(`"${s.name}" has frames whose regions are not exported. They are listed without images.`);
+    return {
+      name: s.name,
+      fps: s.fps,
+      loop: s.loop,
+      frames: s.frames.map((f) => ({
+        regionId: f.region,
+        hold: holdOf(f),
+        durationMs: Math.round(frameMs(s, f) * 1000) / 1000,
+      })),
+    };
+  });
+  return { canvas: canvasName, scale, images, sequences, notes };
 }

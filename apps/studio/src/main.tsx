@@ -25,6 +25,7 @@ import { canvasCommands } from "./commands/canvasCommands";
 import { devCommands } from "./commands/devCommands";
 import { strokeCommands } from "./commands/strokeCommands";
 import { referenceCommands } from "./commands/referenceCommands";
+import { frameCommands } from "./commands/frameCommands";
 import { regionCommands } from "./commands/regionCommands";
 import { listenForPen } from "./canvas/penPressure";
 import { objectCommands } from "./commands/objectCommands";
@@ -48,6 +49,7 @@ const commands = createCommands([
   ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
   ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
   ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
+  ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
   // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === "1" ? devCommands(workspace, canvas.editing) : []),
   ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit() }),

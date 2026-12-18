@@ -79,6 +79,17 @@ export function manifestText(plan: ExportPlan, images: readonly ExportedImage[])
     `"scale": ${plan.scale}`,
     `"images": ${rows ? `[\n${rows}\n  ]` : "[]"}`,
   ];
+  // Each frame names its region's images, so frames that show the same region share them.
+  const files = (regionId: Id) => images.filter((i) => i.regionId === regionId).map((i) => i.file);
+  const sequences = plan.sequences.map((s) =>
+    JSON.stringify({
+      name: s.name,
+      fps: s.fps,
+      loop: s.loop,
+      frames: s.frames.map((f) => ({ images: files(f.regionId), hold: f.hold, durationMs: f.durationMs })),
+    }),
+  );
+  if (sequences.length) lines.push(`"sequences": [\n${sequences.map((s) => `    ${s}`).join(",\n")}\n  ]`);
   return `{\n${lines.map((l) => `  ${l}`).join(",\n")}\n}\n`;
 }
 

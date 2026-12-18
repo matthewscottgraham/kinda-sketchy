@@ -187,3 +187,39 @@ export const ArrowDownIcon = (p: Props) => (
     <path d="M8 3v10M4 9l4 4 4-4" />
   </Icon>
 );
+export const PlayIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 3.5v9l7-4.5z" />
+  </Icon>
+);
+export const PauseIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5.5 3.5v9M10.5 3.5v9" />
+  </Icon>
+);
+export const StepBackIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4.5 3.5v9M12 3.5v9L6.5 8z" />
+  </Icon>
+);
+export const StepForwardIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M11.5 3.5v9M4 3.5v9L9.5 8z" />
+  </Icon>
+);
+export const DuplicateIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1" />
+    <path d="M3.5 10.5h-1v-8h8v1" />
+  </Icon>
+);
+export const ChevronDownIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 6l4 4 4-4" />
+  </Icon>
+);
+export const ChevronUpIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 10l4-4 4 4" />
+  </Icon>
+);

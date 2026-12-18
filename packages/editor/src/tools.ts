@@ -13,6 +13,7 @@ import {
   type Canvas,
   type Edit,
   type Id,
+  type Placement,
   type KnownObject,
   type Line,
   type Paint,
@@ -107,7 +108,8 @@ export interface ToolContext {
   /** Edits with the same gesture become one undo step. */
   edit(edit: Edit<Canvas>, gesture?: string): void;
   /** The layer new objects go into, or a reason they cannot. */
-  targetLayer(): { id: Id } | { problem: string };
+  /** Where new artwork goes: a layer, or the shown frame's group in it. */
+  targetLayer(): Placement | { problem: string };
   style(): Style;
   brush(): BrushChoice;
   eraser(): EraserChoice;
@@ -589,7 +591,7 @@ export function shapeTool(type: Shape["type"]): Tool {
           ? Math.hypot(shape.x2, shape.y2)
           : Math.max(shape.width, shape.height);
       if (shape && "id" in target && size * ctx.view().zoom > CLICK) {
-        ctx.edit(addObject(target.id, shape));
+        ctx.edit(addObject(target, shape));
         ctx.select([shape.id]);
       }
       reset();

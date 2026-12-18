@@ -2,6 +2,7 @@
 import {
   BLEND_MODES,
   DEFAULT_EXPORT,
+  DEFAULT_FPS,
   IDENTITY,
   type Canvas,
   type DocumentState,
@@ -10,6 +11,7 @@ import {
   type Palette,
   type PathShape,
   type Region,
+  type Sequence,
   type Reference,
   type SceneObject,
   type Shape,
@@ -212,6 +214,23 @@ export function randomState(seed: number): DocumentState {
     opacity: 1,
     objects: objects(0),
   });
+  // Sequences point at the canvas's own regions, sometimes at one region twice.
+  const sequences = (regions: readonly Region[]): Sequence[] =>
+    regions.length && r() < 0.9
+      ? [
+          {
+            id: id("q"),
+            name: "Walk",
+            fps: r() < 0.5 ? DEFAULT_FPS : 24,
+            loop: r() < 0.7,
+            frames: [...regions, regions[0]!].map((n) => ({
+              id: id("f"),
+              region: n.id,
+              ...(r() < 0.3 ? { hold: 2 } : {}),
+            })),
+          },
+        ]
+      : [];
   const canvases = Array.from({ length: 1 + Math.floor(r() * 3) }, (): Canvas => ({
     id: id("c"),
     width: 1920,
@@ -236,6 +255,7 @@ export function randomState(seed: number): DocumentState {
         include: r() < 0.8,
       };
     }),
+    sequences: [],
     export: r() < 0.5 ? DEFAULT_EXPORT : { scale: 2, pattern: "{canvas}-{region}", byLayer: r() < 0.5 },
   }));
   // Some swatches are see-through, and some have names.
@@ -257,6 +277,7 @@ export function randomState(seed: number): DocumentState {
       swatches: Array.from({ length: Math.floor(r() * 6) }, swatch),
     })),
   }));
+  for (const [i, c] of canvases.entries()) canvases[i] = { ...c, sequences: sequences(c.regions) };
   return {
     project: {
       id: id("p"),

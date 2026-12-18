@@ -316,5 +316,48 @@ describe("running", () => {
     expect(json.images).toHaveLength(1);
     expect(result.manifest.split("\n").filter((l) => l.includes('"file"'))).toHaveLength(1);
     expect(result.manifest.endsWith("}\n")).toBe(true);
+    expect(json.sequences).toBeUndefined();
+  });
+
+  it("lists sequences with each frame's images and timing, one sequence to a line", async () => {
+    const [a, b, off] = ["Walk 1", "Walk 2", "Walk 3"].map((n, i) =>
+      createRegion(n, { x: i * 10, y: 0, width: 10, height: 10 }),
+    );
+    const c: Canvas = {
+      ...sample(),
+      regions: [a!, b!, { ...off!, include: false }],
+      sequences: [
+        {
+          id: "s",
+          name: "Walk",
+          fps: 12,
+          loop: true,
+          frames: [
+            { id: "1", region: a!.id },
+            { id: "2", region: b!.id, hold: 2 },
+            { id: "3", region: a!.id },
+            { id: "4", region: off!.id },
+          ],
+        },
+      ],
+    };
+    const plan = planExport("Hero", c);
+    expect(plan.notes.some((n) => n.includes('"Walk" has frames whose regions are not exported'))).toBe(true);
+    const result = (await runExport(plan, fakeJob()))!;
+    const json = JSON.parse(result.manifest);
+    expect(json.sequences).toEqual([
+      {
+        name: "Walk",
+        fps: 12,
+        loop: true,
+        frames: [
+          { images: ["Walk 1.png"], hold: 1, durationMs: 83.333 },
+          { images: ["Walk 2.png"], hold: 2, durationMs: 166.667 },
+          { images: ["Walk 1.png"], hold: 1, durationMs: 83.333 },
+          { images: [], hold: 1, durationMs: 83.333 },
+        ],
+      },
+    ]);
+    expect(result.manifest.split("\n").filter((l) => l.includes('"fps"'))).toHaveLength(1);
   });
 });

@@ -4,17 +4,22 @@ import type { StoreApi } from "zustand/vanilla";
 import type { Editing } from "../canvas/editing";
 import type { Workspace } from "../project/workspace";
 import type { View } from "../view";
+import { shownCanvas } from "../canvas/frames";
 import { createGuards } from "./guards";
 
 export function createCanvasFocus(workspace: Workspace, view: StoreApi<View>, editing: Editing) {
   const guards = createGuards(workspace, view);
   const { project, editable } = guards;
 
-  /** The canvas in the focused pane, and what is selected there. */
+  /**
+   * The canvas in the focused pane as it is shown, and what is selected there. Other frames of the sequence open in
+   * the timeline are hidden, so commands act on what the user can see.
+   */
   const focused = () => {
     const open = project();
     const pane = editing.current();
-    const canvas = open && pane.canvas ? open.state.canvases[pane.canvas] : undefined;
+    const whole = open && pane.canvas ? open.state.canvases[pane.canvas] : undefined;
+    const canvas = whole && shownCanvas(whole, pane.frame);
     return open && canvas
       ? { open, canvas, selection: pane.selection, points: pane.points, index: editing.store.getState().focused }
       : null;

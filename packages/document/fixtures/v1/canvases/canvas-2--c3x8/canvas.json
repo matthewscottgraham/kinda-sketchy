@@ -15,5 +15,8 @@
     {"id":"n3xk","name":"Walk / 1","x":29,"y":402,"width":398,"height":210,"pivot":[1.03,31.59],"include":false},
     {"id":"n3xl","name":"Walk / 2","x":688,"y":484,"width":52,"height":244}
   ],
+  "sequences": [
+    {"id":"q3x1a","name":"Walk","fps":24,"frames":[{"id":"f3x1b","region":"n3xk","hold":2},{"id":"f3x1c","region":"n3xl"},{"id":"f3x1d","region":"n3xk"}]}
+  ],
   "export": {"scale":2,"pattern":"{canvas}-{region}","byLayer":true}
 }

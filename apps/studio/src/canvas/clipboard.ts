@@ -71,7 +71,7 @@ export function installClipboard(workspace: Workspace, view: StoreApi<View>, edi
     if ("problem" in target) return workspace.store.setState({ error: target.problem });
     // New IDs each time, so pasting twice gives two separate copies.
     const fresh = objects.map(withNewIds);
-    focus.edit(addObjects("Paste", target.id, fresh));
+    focus.edit(addObjects("Paste", target, fresh));
     editing.select(
       f.index,
       fresh.map((o) => o.id),

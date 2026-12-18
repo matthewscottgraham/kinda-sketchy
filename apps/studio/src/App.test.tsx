@@ -13,6 +13,7 @@ import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
 import { strokeCommands } from "./commands/strokeCommands";
 import { referenceCommands } from "./commands/referenceCommands";
+import { frameCommands } from "./commands/frameCommands";
 import { regionCommands } from "./commands/regionCommands";
 import { objectCommands } from "./commands/objectCommands";
 
@@ -48,6 +49,7 @@ beforeEach(async () => {
     ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
     ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
     ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
+    ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
     ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
   ]);
   root = createRoot(document.body.appendChild(document.createElement("div")));

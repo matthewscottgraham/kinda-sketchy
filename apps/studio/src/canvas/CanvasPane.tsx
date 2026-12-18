@@ -23,6 +23,7 @@ import type { OpenProject, Workspace } from "../project/workspace";
 import type { ReferencePictures } from "./references";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
+import { onionSkins, shownCanvas } from "./frames";
 import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
 import type { Brushes } from "./brushes";
@@ -116,13 +117,14 @@ export function CanvasPane({
   const toolId = useStore(editing.store, (s) => s.tool);
   const focused = useStore(editing.store, (s) => s.focused === index && s.panes.length > 1);
   const prefs = useStore(preferences);
+  const onion = useStore(editing.store, (s) => s.onion);
   const space = useSyncExternalStore(spaceHeld.subscribe, spaceHeld.now);
   const canvasId = pane?.canvas ?? null;
   const canvas = canvasId ? project.state.canvases[canvasId] : undefined;
 
   // Everything the drawing loop reads, kept current without restarting it.
-  const live = useRef({ project, pane, prefs, theme });
-  live.current = { project, pane, prefs, theme };
+  const live = useRef({ project, pane, prefs, theme, onion });
+  live.current = { project, pane, prefs, theme, onion };
 
   const gpu = useRef<{ gr: GrDirectContext; surface: Surface; renderer: Renderer; ratio: number } | null>(null);
   const redraw = useRef<() => void>(() => {});
@@ -160,8 +162,10 @@ export function CanvasPane({
   function context(): ToolContext {
     const open = live.current.project;
     const id = live.current.pane?.canvas ?? "";
+    // Tools see the canvas as it is shown, so hidden frames cannot be picked or filled against.
+    const shown = () => shownCanvas(open.state.canvases[id]!, editing.store.getState().panes[index]?.frame ?? null);
     return {
-      canvas: () => open.state.canvases[id]!,
+      canvas: shown,
       view: () => viewNow() ?? { x: 0, y: 0, zoom: 1 },
       setView: (v) => editing.setView(index, id, v),
       paneSize: () => size.current,
@@ -178,7 +182,13 @@ export function CanvasPane({
       edit: (edit, gesture) => {
         if (open.readOnly === null) open.doc.editCanvas(id, edit, gesture);
       },
-      targetLayer: () => layerProblem(workspace.store.getState().project ?? open, editing, id),
+      targetLayer: () =>
+        layerProblem(
+          workspace.store.getState().project ?? open,
+          editing,
+          id,
+          editing.store.getState().panes[index]?.frame ?? null,
+        ),
       style: () => editing.store.getState().style,
       brush: () => brushes.choice(),
       eraser: () => brushes.eraser(),
@@ -197,7 +207,7 @@ export function CanvasPane({
           redraw.current();
           return result;
         }),
-      colourAt: (at) => gpu.current?.renderer.colourAt(open.state.canvases[id]!, at) ?? null,
+      colourAt: (at) => gpu.current?.renderer.colourAt(shown(), at) ?? null,
       pickColour: (colour, use) => {
         if (use === "outline") editing.setStyle({ stroke: colour });
         else {
@@ -227,8 +237,9 @@ export function CanvasPane({
       frame = 0;
       const g = gpu.current;
       const view = viewNow();
-      const { pane: p, project: open, prefs: pr } = live.current;
-      const c = p?.canvas ? open.state.canvases[p.canvas] : undefined;
+      const { pane: p, project: open, prefs: pr, onion: skin } = live.current;
+      const whole = p?.canvas ? open.state.canvases[p.canvas] : undefined;
+      const c = whole && shownCanvas(whole, p!.frame);
       if (!g) return;
       if (!c || !view || !p) {
         g.surface.getCanvas().clear(kit.parseColorString(lookOf(pr).look.pasteboard));
@@ -262,6 +273,7 @@ export function CanvasPane({
           look,
           preview: active.overlay().preview,
           live: active.overlay().live,
+          onion: onionSkins(whole!, p.frame, skin),
           marks,
         },
         quick && lastCost > SLOW_MS ? "quick" : "full",
@@ -351,7 +363,7 @@ export function CanvasPane({
   }, [kit]);
 
   // Anything on screen changed.
-  useEffect(() => void redraw.current(), [project.state, pane, prefs, theme, canvas]);
+  useEffect(() => void redraw.current(), [project.state, pane, prefs, theme, canvas, onion]);
 
   const pointer = (e: React.PointerEvent, withEarlier = false): Pointer => {
     const rect = element.current!.getBoundingClientRect();

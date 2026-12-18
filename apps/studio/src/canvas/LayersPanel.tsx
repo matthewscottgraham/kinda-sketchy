@@ -5,6 +5,7 @@ import {
   changeObject,
   createLayer,
   deleteLayer,
+  hiddenByFrame,
   moveLayer,
   OBJECT_NAMES,
   type Canvas,
@@ -91,6 +92,9 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
       return next;
     });
   const selection = new Set(pane!.selection);
+  // Other frames of the sequence open in the timeline are hidden on the canvas, though not in the document.
+  const sequence = canvas.sequences.find((s) => s.id === pane!.frame?.sequence);
+  const byFrame = sequence ? hiddenByFrame(canvas, sequence, pane!.frame!.frame) : new Set<Id>();
 
   const objectRows = (list: readonly SceneObject[], depth: number, layer: Layer): React.ReactNode[] => {
     const shown = [...list].reverse();
@@ -98,7 +102,11 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
       const name = nameOf(o);
       const known = o.type !== "unknown";
       const row = (
-        <li key={o.id} className={`object-row${selection.has(o.id) ? " on" : ""}`} style={{ paddingLeft: depth * 12 }}>
+        <li
+          key={o.id}
+          className={`object-row${selection.has(o.id) ? " on" : ""}${byFrame.has(o.id) ? " frame-hidden" : ""}`}
+          style={{ paddingLeft: depth * 12 }}
+        >
           {o.type === "group" ? (
             <button
               type="button"
@@ -115,8 +123,16 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
           <button
             type="button"
             className="row"
-            disabled={!known || depth > 1 || !o.visible || o.locked || !layer.visible || layer.locked}
-            title={depth > 1 ? "Objects inside a group are selected with their group" : undefined}
+            disabled={
+              !known || depth > 1 || !o.visible || o.locked || !layer.visible || layer.locked || byFrame.has(o.id)
+            }
+            title={
+              byFrame.has(o.id)
+                ? "Another frame. The timeline hides it while this frame is shown."
+                : depth > 1
+                  ? "Objects inside a group are selected with their group"
+                  : undefined
+            }
             onClick={(e) =>
               editing.select(
                 focused,

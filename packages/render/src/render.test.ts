@@ -105,6 +105,29 @@ describe("drawing", () => {
     expect(draw({ canvas: canvasOf([rect("a", 0, 0)]) }).at(20, 20)).toEqual([255, 0, 0, 255]);
   });
 
+  it("shows onion skins tinted and faded under the artwork, moved and cut to their frame", () => {
+    // A red frame at (0, 0) shown where the current frame is, 60 pixels to the right, under a black square.
+    const frameArt = canvasOf([rect("a", 0, 0)]);
+    const current = canvasOf([rect("b", 60, 0, { width: 10, height: 10, fill: "#000000" })]);
+    const onion = [
+      {
+        canvas: frameArt,
+        clip: { x: 0, y: 0, width: 20, height: 30 },
+        offset: { x: 60, y: 0 },
+        tint: "#0000ff",
+        opacity: 0.5,
+      },
+    ];
+    const { at } = draw({ canvas: current, onion });
+    const [r, g, b] = at(10 + 75, 10 + 20);
+    // Mostly blue, a little red, faded over the white canvas.
+    expect([r, g, b].map((v) => Math.round(v! / 8))).toEqual([22, 16, 26]);
+    // The artwork stays on top, and nothing outside the frame's box shows.
+    expect(at(10 + 65, 10 + 5)).toEqual([0, 0, 0, 255]);
+    expect(at(10 + 85, 10 + 20)).toEqual([255, 255, 255, 255]);
+    expect(at(10 + 20, 10 + 20)).toEqual([255, 255, 255, 255]);
+  });
+
   it("blends a see-through group as one, so its overlaps do not show", () => {
     const children = [rect("a", 0, 0, { fill: "#000000" }), rect("b", 20, 0, { fill: "#000000" })];
     const group: KnownObject = {

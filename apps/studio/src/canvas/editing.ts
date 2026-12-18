@@ -14,6 +14,20 @@ export interface Pane {
   region: Id | null;
   /** Where it was looking at each canvas it has shown, so going back keeps the place. */
   views: Readonly<Record<Id, View>>;
+  /** The sequence open in the timeline and the frame shown. Other frames of it are hidden on the canvas. */
+  frame: ShownFrame | null;
+}
+
+export interface ShownFrame {
+  sequence: Id;
+  frame: Id;
+}
+
+/** Neighbouring frames shown faintly under the one being drawn. */
+export interface OnionSettings {
+  on: boolean;
+  before: number;
+  after: number;
 }
 
 export interface EditingState {
@@ -28,6 +42,9 @@ export interface EditingState {
   gradient: GradientChoice;
   /** The widest gap between line ends the fill tool closes, in canvas pixels. */
   fillGap: number;
+  onion: OnionSettings;
+  /** The timeline is playing the focused pane's sequence. */
+  playing: boolean;
 }
 
 export interface Editing {
@@ -41,6 +58,10 @@ export interface Editing {
   select(pane: number, ids: readonly Id[]): void;
   selectPoints(pane: number, indexes: readonly number[]): void;
   selectRegion(pane: number, id: Id | null): void;
+  /** Opens a sequence at a frame, or closes the timeline's sequence with null. */
+  showFrame(pane: number, frame: ShownFrame | null): void;
+  setOnion(change: Partial<OnionSettings>): void;
+  setPlaying(playing: boolean): void;
   setView(pane: number, canvas: Id, view: View): void;
   setLayer(canvas: Id, layer: Id): void;
   /** The layer new shapes go into: the one chosen, or the top one. */
@@ -61,7 +82,23 @@ const GRADIENT: GradientChoice = {
     { at: 1, colour: "#f2d3a2" },
   ],
 };
-const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], points: [], region: null, views: {} });
+const blank = (canvas: Id | null): Pane => ({
+  canvas,
+  selection: [],
+  points: [],
+  region: null,
+  views: {},
+  frame: null,
+});
+const ONION: OnionSettings = { on: true, before: 1, after: 1 };
+
+/** The frame still shown after an edit: the same one, or the sequence's first if it went, or none. */
+function keptFrame(canvas: Canvas | undefined, shown: ShownFrame | null): ShownFrame | null {
+  const s = shown && canvas?.sequences.find((q) => q.id === shown.sequence);
+  if (!s || !shown) return null;
+  if (s.frames.some((f) => f.id === shown.frame)) return shown;
+  return s.frames[0] ? { sequence: s.id, frame: s.frames[0].id } : null;
+}
 
 export function createEditing(workspace: Workspace): Editing {
   const store = createStore<EditingState>(() => ({
@@ -72,6 +109,8 @@ export function createEditing(workspace: Workspace): Editing {
     layers: {},
     gradient: GRADIENT,
     fillGap: FILL_GAP,
+    onion: ONION,
+    playing: false,
   }));
   const change = (fn: (s: EditingState) => Partial<EditingState>) => store.setState((s) => fn(s));
   const updatePane = (index: number, fn: (p: Pane) => Pane) =>
@@ -98,10 +137,12 @@ export function createEditing(workspace: Workspace): Editing {
         // Objects that were deleted or undone are no longer selected.
         const selection = canvas === p.canvas && shown ? p.selection.filter((id) => findObject(shown, id)) : [];
         const region = canvas === p.canvas && shown?.regions.some((r) => r.id === p.region) ? p.region : null;
-        const same = canvas === p.canvas && selection.length === p.selection.length && region === p.region;
+        const frame = canvas === p.canvas ? keptFrame(shown, p.frame) : null;
+        const same =
+          canvas === p.canvas && selection.length === p.selection.length && region === p.region && frame === p.frame;
         return same
           ? p
-          : { ...p, canvas, selection, region, points: selection.length === p.selection.length ? p.points : [] };
+          : { ...p, canvas, selection, region, frame, points: selection.length === p.selection.length ? p.points : [] };
       }),
     }));
   });
@@ -145,6 +186,14 @@ export function createEditing(workspace: Workspace): Editing {
       }),
     selectPoints: (pane, indexes) => updatePane(pane, (p) => ({ ...p, points: indexes })),
     selectRegion: (pane, region) => updatePane(pane, (p) => (p.region === region ? p : { ...p, region })),
+    showFrame: (pane, frame) =>
+      updatePane(pane, (p) => {
+        if (p.frame?.sequence === frame?.sequence && p.frame?.frame === frame?.frame) return p;
+        // What was selected may now be hidden, so the selection starts again.
+        return { ...p, frame, selection: [], points: [] };
+      }),
+    setOnion: (onion) => change((s) => ({ onion: { ...s.onion, ...onion } })),
+    setPlaying: (playing) => store.setState({ playing }),
     setView: (pane, canvas, view) => updatePane(pane, (p) => ({ ...p, views: { ...p.views, [canvas]: view } })),
     setLayer: (canvas, layer) => change((s) => ({ layers: { ...s.layers, [canvas]: layer } })),
     layerOf(canvas) {

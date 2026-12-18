@@ -57,7 +57,23 @@ export interface Frame {
    * instead of being part of it. `matrix` takes it to canvas pixels.
    */
   live?: { object: KnownObject; matrix: Matrix } | null;
+  /** Other frames, faded and tinted under the artwork. Compared by identity, so keep the same list while it holds. */
+  onion?: readonly OnionSkin[];
   marks: readonly Mark[];
+}
+
+/** A neighbouring frame shown faintly while drawing, so the next pose can be drawn over the last. */
+export interface OnionSkin {
+  /** What the frame draws. */
+  canvas: Canvas;
+  /** The frame's box on that canvas. Nothing outside it is shown. */
+  clip: Rect;
+  /** Moves the frame so its pivot lines up with the current frame's. */
+  offset: Point;
+  /** "#rrggbb", mixed into the frame's colours. */
+  tint: string;
+  /** 0 to 1. */
+  opacity: number;
 }
 
 /** `quick` may stretch the last picture instead of drawing it again, for smooth panning and zooming. */
@@ -111,7 +127,14 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   let exporting = false;
   let screen = surface;
   let content: CK.Surface | null = null;
-  let picture: { image: CK.Image; canvas: Canvas; view: Matrix; look: Look; preview: Frame["preview"] } | null = null;
+  let picture: {
+    image: CK.Image;
+    canvas: Canvas;
+    view: Matrix;
+    look: Look;
+    preview: Frame["preview"];
+    onion: Frame["onion"];
+  } | null = null;
   const paths = new Map<SceneObject, CK.Path>();
   const strokes = new Map<SceneObject, Drawing>();
   const gradients = new Map<SceneObject, CK.Paint>();
@@ -464,6 +487,31 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     return shader;
   }
 
+  /** Colours are pulled most of the way to the tint, keeping enough of their own to tell lines from fills. */
+  function drawOnion(c: CK.Canvas, skin: OnionSkin, visible: Rect) {
+    const [r, g, b] = ck.parseColorString(skin.tint);
+    const keep = 0.35;
+    // prettier-ignore
+    const tint = ck.ColorFilter.MakeMatrix([
+      keep, 0, 0, 0, (1 - keep) * r!,
+      0, keep, 0, 0, (1 - keep) * g!,
+      0, 0, keep, 0, (1 - keep) * b!,
+      0, 0, 0, skin.opacity, 0,
+    ]);
+    const layer = new ck.Paint();
+    layer.setColorFilter(tint);
+    c.save();
+    c.translate(skin.offset.x, skin.offset.y);
+    c.clipRect(ck.XYWHRect(skin.clip.x, skin.clip.y, skin.clip.width, skin.clip.height), ck.ClipOp.Intersect, true);
+    c.saveLayer(layer);
+    const area = { ...visible, x: visible.x - skin.offset.x, y: visible.y - skin.offset.y };
+    drawLayers(c, skin.canvas.layers, area);
+    c.restore();
+    c.restore();
+    layer.delete();
+    tint.delete();
+  }
+
   function drawContent(frame: Frame) {
     const target = contentSurface();
     const c = target.getCanvas();
@@ -491,6 +539,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     } else c.drawColor(ck.parseColorString(canvas.background));
     // On a see-through canvas the artwork is mixed on its own, so blend modes never mix with the squares behind.
     if (canvas.background === null) c.saveLayer();
+    for (const skin of frame.onion ?? []) drawOnion(c, skin, visible);
     drawLayers(c, canvas.layers, visible);
     if (canvas.background === null) c.restore();
     if (frame.preview) {
@@ -526,7 +575,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       }
     used.clear();
     picture?.image.delete();
-    picture = { image: target.makeImageSnapshot(), canvas, view, look, preview: frame.preview };
+    picture = { image: target.makeImageSnapshot(), canvas, view, look, preview: frame.preview, onion: frame.onion };
   }
 
   function drawLive(c: CK.Canvas, frame: Frame) {
@@ -565,7 +614,12 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     draw(frame, quality = "full") {
       const start = performance.now();
       const p = picture;
-      const same = p && p.canvas === frame.canvas && p.preview === frame.preview && sameLook(p.look, frame.look);
+      const same =
+        p &&
+        p.canvas === frame.canvas &&
+        p.preview === frame.preview &&
+        p.onion === frame.onion &&
+        sameLook(p.look, frame.look);
       const sameView = same && p.view.every((v, i) => v === frame.view[i]);
       let spent = 0;
       const c = screen.getCanvas();

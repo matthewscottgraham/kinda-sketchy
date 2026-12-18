@@ -9,6 +9,7 @@ import { canvasCommands } from "./canvasCommands";
 import { createBrushes } from "../canvas/brushes";
 import { strokeCommands } from "./strokeCommands";
 import { referenceCommands } from "./referenceCommands";
+import { frameCommands } from "./frameCommands";
 import { regionCommands } from "./regionCommands";
 import { createReferencePictures } from "../canvas/references";
 import { objectCommands } from "./objectCommands";
@@ -67,6 +68,7 @@ describe("the app's commands", () => {
       ),
     ),
     ...regionCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
+    ...frameCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
     ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
   ]);
 
@@ -79,7 +81,7 @@ describe("the app's commands", () => {
 
   it("tick the appearance in use", () => {
     const ticked = commands.all.filter((c) => c.isChecked?.()).map((c) => c.id);
-    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select", "view.snap"]);
+    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select", "view.onion", "view.snap", "view.timeline"]);
   });
 });
 

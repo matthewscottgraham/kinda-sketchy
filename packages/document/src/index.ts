@@ -1,6 +1,7 @@
 export * from "./create";
 export { createDocument, type SketchDocument } from "./document";
 export * from "./edits";
+export * from "./frames";
 export * from "./outline";
 export type { Edit } from "./history";
 export { newId } from "./ids";

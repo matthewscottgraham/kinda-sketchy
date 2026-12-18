@@ -10,6 +10,8 @@ export interface CanvasPreferences {
   snap: boolean;
   /** Region outlines are drawn with every tool, not only the region tool. */
   regions: boolean;
+  /** The timeline is open along the bottom of the canvas area, rather than folded away. */
+  timeline: boolean;
 }
 
 const USUAL: CanvasPreferences = {
@@ -17,6 +19,7 @@ const USUAL: CanvasPreferences = {
   grid: { show: false, size: 16 },
   snap: true,
   regions: false,
+  timeline: true,
 };
 const KEY = "canvas";
 
@@ -40,6 +43,7 @@ function load(): CanvasPreferences {
     grid: validGrid(saved.grid) ? saved.grid! : USUAL.grid,
     snap: typeof saved.snap === "boolean" ? saved.snap : USUAL.snap,
     regions: typeof saved.regions === "boolean" ? saved.regions : USUAL.regions,
+    timeline: typeof saved.timeline === "boolean" ? saved.timeline : USUAL.timeline,
   };
 }
 

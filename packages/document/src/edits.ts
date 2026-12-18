@@ -1,7 +1,7 @@
 // The changes that can be made to a project and to a canvas.
 import type { Draft } from "immer";
 import type { Edit } from "./history";
-import { multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
+import { IDENTITY, multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
 import type {
   Canvas,
@@ -59,9 +59,45 @@ const ADD_LABELS: Partial<Record<SceneObject["type"], string>> = {
   ...Object.fromEntries(Object.entries(SHAPE_NAMES).map(([type, name]) => [type, `Draw ${name}`])),
 };
 
-export const addObject = (layerId: Id, object: SceneObject): Edit<Canvas> => ({
+/** A frame's own group in a layer, which new artwork goes into while that frame is shown. */
+export interface FramePlace {
+  readonly region: Id;
+  /** The frame's group in the layer, or the ID for one made when the first object goes in. */
+  readonly group: Id;
+  readonly name: string;
+}
+/** Where new artwork goes: on top of a layer, or into the frame being drawn. */
+export interface Placement {
+  readonly id: Id;
+  readonly frame?: FramePlace;
+}
+
+/** The list new objects go into, making the frame's group, and adding it to the frame, if it is not there yet. */
+export function placeList(c: Draft<Canvas>, place: Id | Placement): DraftList {
+  const { id, frame } = typeof place === "string" ? { id: place, frame: undefined } : place;
+  const layer = find(c.layers, id);
+  if (!frame) return layer.objects as DraftList;
+  const found = layer.objects.find((o) => o.id === frame.group);
+  if (found?.type === "group") return found.children as DraftList;
+  const group: Group = {
+    type: "group",
+    id: frame.group,
+    name: frame.name,
+    transform: IDENTITY,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    children: [],
+  };
+  layer.objects.push(group as Draft<Group>);
+  const region = c.regions.find((r) => r.id === frame.region);
+  if (region) region.scope = [...(region.scope ?? []), group.id];
+  return (layer.objects.at(-1) as Draft<Group>).children as DraftList;
+}
+
+export const addObject = (place: Id | Placement, object: SceneObject): Edit<Canvas> => ({
   label: ADD_LABELS[object.type] ?? "Add Object",
-  change: (c) => void find(c.layers, layerId).objects.push(object as Draft<SceneObject>),
+  change: (c) => void placeList(c, place).push(object as Draft<SceneObject>),
 });
 
 type DraftList = Draft<SceneObject>[];
@@ -84,6 +120,8 @@ function home(c: Draft<Canvas>, id: Id): { list: DraftList; index: number } {
   }
   throw new Error(`Nothing here has the ID ${id}`);
 }
+/** The list an object is in, and where, inside an edit. */
+export const objectHome = home;
 const objectAt = (c: Draft<Canvas>, id: Id) => {
   const { list, index } = home(c, id);
   return list[index]!;
@@ -152,9 +190,9 @@ export const addAbove = (label: string, copies: readonly { above: Id; object: Sc
 });
 
 /** Adds objects on top of a layer. */
-export const addObjects = (label: string, layerId: Id, objects: readonly SceneObject[]): Edit<Canvas> => ({
+export const addObjects = (label: string, place: Id | Placement, objects: readonly SceneObject[]): Edit<Canvas> => ({
   label,
-  change: (c) => void find(c.layers, layerId).objects.push(...(objects as Draft<SceneObject>[])),
+  change: (c) => void placeList(c, place).push(...(objects as Draft<SceneObject>[])),
 });
 
 export const deleteObjects = (ids: readonly Id[]): Edit<Canvas> => ({
@@ -265,6 +303,8 @@ export const deleteRegions = (ids: readonly Id[]): Edit<Canvas> => ({
   label: ids.length === 1 ? "Delete Region" : "Delete Regions",
   change: (c) => {
     c.regions = c.regions.filter((r) => !ids.includes(r.id));
+    // A frame cannot show a region that is gone.
+    for (const s of c.sequences) s.frames = s.frames.filter((f) => !ids.includes(f.region));
   },
 });
 

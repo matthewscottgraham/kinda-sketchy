@@ -186,15 +186,16 @@ interface ExportRegion {
 }
 interface Sequence {
   id: string; name: string; loop: boolean; fps: number;
-  frames: { id: string; regionId: string; durationMs?: number }[];
+  frames: { id: string; region: string; hold?: number }[]; // hold in whole frames, 1 if missing
 }
 ```
 
-- Duration sits on the sequence entry, so one region can be held for different times in different sequences.
+- The hold sits on the sequence entry, so one region can be held for different times in different sequences. It counts frames at the sequence's rate rather than milliseconds, so changing the rate keeps the timing in step; export works out milliseconds. See [decision 0006](decisions/0006-frames.md).
 - Onion skins line up by pivot, or by the region's top left when there is no pivot.
 - "Export-enabled groups" means top-level layers and groups marked for export. Nested groups flatten into their parent.
 - Trimming records the offset, so a trimmed frame still lines up.
 - **Built in milestone 7 (Found):** a region is a box in whole canvas pixels, so exports never land between pixels and blur. The pivot is measured from the region's top left and stays put on the canvas when the region is resized. `scope` is a list of layer, group or object IDs; left out, the region draws everything visible, including the background. A scoped region draws the items it names even when they are hidden, so frames can be hidden while you work, and never draws the background. IDs that no longer exist are passed over, and the export says when a region is left with nothing. How a canvas exports (scale, file name pattern, one image per layer) is saved in `canvas.json` as `export`, so exporting again gives the same files. With no regions included, the whole canvas is one image. "One image per layer" means each visible top-level layer; nested groups flatten into their layer, and layer images that come out empty are left out, while an empty region still writes one see-through pixel so a blank frame keeps its place.
+- **Built in milestone 8 (Found):** sequences are saved in `canvas.json` under `sequences`, one to a line, with `loop` and `hold` left out at their usual values. A sequence is drawn in place when its frames' regions have a scope, and laid out as a sheet when they do not; nothing else marks the difference. While a sequence is open, the pane hides the other frames' items by drawing a copy of the canvas with them marked hidden. The document never changes, so stepping through frames makes no undo steps and no file changes, and tools, commands and the eyedropper all see that copy. New artwork goes into the current frame's group in the chosen layer through a placement that every tool and Paste uses; the first object in a layer makes the group and adds it to the frame in the same undo step. Onion skins are drawn by the renderer under the artwork, each clipped to its frame's box, moved to line up by pivot and tinted with a colour matrix. Timeline pictures go through the same export call, at one scale for the whole sequence so they line up, and are drawn again a quarter of a second after the artwork stops changing. `export.json` gains a `sequences` list when there are any: each frame names its region's images, its hold and its length in milliseconds.
 
 ### Keeping the future open
 

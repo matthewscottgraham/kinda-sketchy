@@ -7,6 +7,7 @@ import {
   lineWidthOf,
   newId,
   outlineOf,
+  placeList,
   type Canvas,
   type Edit,
   type Id,
@@ -162,10 +163,9 @@ export function fillTool(): Tool {
     const edit: Edit<Canvas> = {
       label: "Fill",
       change: (c) => {
-        const layer = c.layers.find((l) => l.id === target.id);
-        if (!layer) return;
-        const lowest = layer.objects.findIndex((o) => o.type === "stroke" || o.type === "line");
-        layer.objects.splice(lowest < 0 ? layer.objects.length : lowest, 0, ...(fills as typeof layer.objects));
+        const list = placeList(c, target);
+        const lowest = list.findIndex((o) => o.type === "stroke" || o.type === "line");
+        list.splice(lowest < 0 ? list.length : lowest, 0, ...(fills as typeof list));
       },
     };
     ctx.edit(edit);

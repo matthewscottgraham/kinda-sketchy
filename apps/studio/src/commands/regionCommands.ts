@@ -19,7 +19,7 @@ import { createCanvasFocus } from "./canvasFocus";
 import type { Command } from "./commands";
 
 /** The box around the selected objects on the canvas. */
-function selectionBounds(canvas: Canvas, ids: readonly Id[]): Rect {
+export function selectionBounds(canvas: Canvas, ids: readonly Id[]): Rect {
   let box = EMPTY;
   for (const [id, parent] of parentsOf(canvas, ids)) {
     const found = findObject(canvas, id);

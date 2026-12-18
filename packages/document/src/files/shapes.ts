@@ -3,6 +3,7 @@
 import { isId } from "../ids";
 import {
   DEFAULT_EXPORT,
+  DEFAULT_FPS,
   type Canvas,
   type CanvasEntry,
   type ExportSettings,
@@ -13,6 +14,8 @@ import {
   type PaletteGroup,
   type Project,
   type Region,
+  type Sequence,
+  type SequenceFrame,
   type Swatch,
 } from "../types";
 import {
@@ -102,6 +105,44 @@ const regionFrom = (json: unknown): Region => {
   };
 };
 
+const FRAME = ["id", "region", "hold"];
+const frameTo = (f: SequenceFrame): Json => ({
+  id: f.id,
+  region: f.region,
+  hold: f.hold === undefined || f.hold === 1 ? undefined : f.hold,
+  ...f.extra,
+});
+const frameFrom = (json: unknown): SequenceFrame => {
+  if (!isRecord(json)) throw new ShapeError('"frames" is not valid');
+  const hold = field(json, "hold", wholeSize, 1);
+  return {
+    id: field(json, "id", isId),
+    region: field(json, "region", isId),
+    ...(hold === 1 ? {} : { hold }),
+    ...extraOf(json, FRAME),
+  };
+};
+const SEQUENCE = ["id", "name", "fps", "loop", "frames"];
+const sequenceTo = (s: Sequence): Json => ({
+  id: s.id,
+  name: s.name,
+  fps: fine(s.fps),
+  loop: s.loop ? undefined : false,
+  frames: s.frames.map(frameTo),
+  ...s.extra,
+});
+const sequenceFrom = (json: unknown): Sequence => {
+  if (!isRecord(json)) throw new ShapeError('"sequences" is not valid');
+  return {
+    id: field(json, "id", isId),
+    name: field(json, "name", is.text),
+    fps: field(json, "fps", is.size, DEFAULT_FPS),
+    loop: field(json, "loop", is.flag, true),
+    frames: field(json, "frames", is.list, []).map(frameFrom),
+    ...extraOf(json, SEQUENCE),
+  };
+};
+
 const EXPORT = ["scale", "pattern", "byLayer"];
 const exportTo = (e: ExportSettings): Json | undefined => {
   const json = {
@@ -131,6 +172,7 @@ export const canvasTo = (c: Canvas): Json => ({
   layers: c.layers.map(layerTo),
   guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
   regions: c.regions.length ? c.regions.map(regionTo) : undefined,
+  sequences: c.sequences.length ? c.sequences.map(sequenceTo) : undefined,
   export: exportTo(c.export),
   ...c.extra,
 });
@@ -143,8 +185,9 @@ export const canvasFrom = (json: Json): Canvas => ({
   layers: field(json, "layers", is.list).map(layerFrom),
   guides: field(json, "guides", is.list, []).map(guideFrom),
   regions: field(json, "regions", is.list, []).map(regionFrom),
+  sequences: field(json, "sequences", is.list, []).map(sequenceFrom),
   export: exportFrom(json.export),
-  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides", "regions", "export"]),
+  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides", "regions", "sequences", "export"]),
 });
 
 export const projectTo = (p: Project, version: number): Json => ({

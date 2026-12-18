@@ -263,6 +263,31 @@ export interface ExportSettings {
   readonly extra?: Extra;
 }
 
+/** One step of a sequence. Several steps may show the same region. */
+export interface SequenceFrame {
+  readonly id: Id;
+  readonly region: Id;
+  /** How many frames it shows for, at the sequence's rate. Missing means 1. */
+  readonly hold?: number;
+  readonly extra?: Extra;
+}
+
+/**
+ * Frames played in order. A frame points at a region and owns no artwork. A region with a scope draws that frame's
+ * own groups, as when every frame is drawn in the same place; one without draws whatever is in its box, as on a sheet.
+ */
+export interface Sequence {
+  readonly id: Id;
+  readonly name: string;
+  /** Frames a second. */
+  readonly fps: number;
+  readonly loop: boolean;
+  readonly frames: readonly SequenceFrame[];
+  readonly extra?: Extra;
+}
+
+export const DEFAULT_FPS = 12;
+
 export const DEFAULT_EXPORT: ExportSettings = { scale: 1, pattern: "{region}", byLayer: false };
 
 export interface Canvas {
@@ -276,6 +301,7 @@ export interface Canvas {
   readonly guides: readonly Guide[];
   /** In the order they are listed and exported. */
   readonly regions: readonly Region[];
+  readonly sequences: readonly Sequence[];
   readonly export: ExportSettings;
   readonly extra?: Extra;
 }

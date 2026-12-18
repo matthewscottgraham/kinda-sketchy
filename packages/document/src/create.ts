@@ -17,6 +17,7 @@ export const createCanvas = (width: number, height: number): Canvas => ({
   background: "#ffffff",
   guides: [],
   regions: [],
+  sequences: [],
   export: DEFAULT_EXPORT,
   layers: [createLayer("Layer 1")],
 });

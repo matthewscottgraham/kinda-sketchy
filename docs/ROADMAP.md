@@ -192,7 +192,16 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Depends on:** 7.
 - **Accept when:** an eight-frame walk can be drawn and played at 12 fps, and duplicating a frame makes an independent copy in one undo step.
 - **Tests:** frame commands, shared regions in two sequences, playback timing.
-- **Risks:** unclear link between frames and layers. Try the interface on paper first.
+- **Risks:** unclear link between frames and layers. Try the interface on paper first. **Settled** in [decision 0006](decisions/0006-frames.md): a frame is a sequence entry pointing at a region, drawn-in-place frames keep their artwork in one group per layer, and the timeline runs along the bottom.
+
+**Status:** built and checked in the browser preview, in light and dark: a sequence started from a drawing, eight frames made with Duplicate Frame, a frame changed without changing its neighbours, frames stepped through, moved, deleted and undone, onion skins shown, and playback started and stopped. Playback at 12 fps was checked by the timing tests, not by eye, as the preview runs in the background where the browser slows animation down. Not yet checked in the release app. Frame menu: New Sequence, New Sequence from Regions, New Frame, Duplicate Frame, Delete Frame, Move Frame Earlier (Alt+Left) and Later (Alt+Right), Play (Enter), Previous Frame (comma) and Next Frame (full stop). View menu: Onion Skin (Shift+O) and Show Timeline. These are my choices, beyond decision 0006:
+
+- New sequences are called "Animation", then "Animation 2" and so on, so frames read "Animation 1", "Animation 2".
+- Commands such as Select All act on what the pane shows, so they leave other frames alone.
+- Moving a frame also moves its region in the regions list, so the list and the export follow the timeline.
+- Deleting a sequence keeps its regions and artwork.
+- Enter still presses a focused button; it plays only when no button or field has focus.
+- Not yet: the Regions tab lists every frame's region instead of folding them under the sequence, New Sequence from Regions takes every included region rather than offering a tag, and onion skins sit under everything, so an opaque layer outside the frames hides them.
 
 ### 9. Atlas and Crumbs (L, two repositories)
 

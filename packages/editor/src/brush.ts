@@ -166,7 +166,7 @@ export function brushTool(): Tool {
       feed(p);
       const stroke = build(true);
       const target = ctx.targetLayer();
-      if (stroke && "id" in target) ctx.edit(addObject(target.id, stroke));
+      if (stroke && "id" in target) ctx.edit(addObject(target, stroke));
       reset();
     },
     cancel: reset,
