@@ -1,4 +1,4 @@
-import { shape } from "@kinda-sketchy/document/testing";
+import { randomState, shape } from "@kinda-sketchy/document/testing";
 import { createCanvas, type Canvas, type KnownObject, type Layer, type Rectangle } from "@kinda-sketchy/document";
 import { rectPath, scaling, type Matrix } from "@kinda-sketchy/geometry";
 import type { CanvasKit } from "canvaskit-wasm";
@@ -491,10 +491,10 @@ describe("references", () => {
   it("never appear in an export, wherever they are", () => {
     const r = renderer();
     for (const [name, canvas] of arrangements()) {
-      const exported = r.exportPixels(canvas, 2)!;
+      const exported = r.exportPixels(canvas, { scale: 2 })!;
       const without = r.exportPixels(
         { ...canvas, layers: canvas.layers.map((l) => ({ ...l, objects: strip(l.objects) })) },
-        2,
+        { scale: 2 },
       )!;
       expect([name, exported.width, exported.height]).toEqual([name, 240, 160]);
       expect([name, difference(exported.pixels, without.pixels, 0)]).toEqual([name, 0]);
@@ -509,6 +509,71 @@ describe("references", () => {
   it("draw a box with a cross while the picture loads", () => {
     const r = createRenderer(ck, ck.MakeSurface(10, 10)!);
     expect(r.colourAt(canvasOf([ref("r") as KnownObject]), { x: 30, y: 30 })).not.toBe("#ff00ff");
+    r.dispose();
+  });
+});
+
+describe("exports", () => {
+  const renderer = () => createRenderer(ck, ck.MakeSurface(10, 10)!);
+  const cropOf = (whole: { width: number; pixels: Uint8Array }, x: number, y: number, w: number, h: number) => {
+    const out = new Uint8Array(w * h * 4);
+    for (let row = 0; row < h; row++)
+      out.set(
+        whole.pixels.subarray(((y + row) * whole.width + x) * 4, ((y + row) * whole.width + x + w) * 4),
+        row * w * 4,
+      );
+    return out;
+  };
+
+  it("draw a region the same as that part of a larger export", () => {
+    const r = renderer();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      for (const canvas of Object.values(randomState(seed).canvases)) {
+        for (const scale of [1, 2]) {
+          const around = r.exportPixels(canvas, { scale, box: { x: 200, y: 100, width: 700, height: 500 } })!;
+          const part = r.exportPixels(canvas, { scale, box: { x: 300, y: 200, width: 397, height: 251 } })!;
+          expect([part.width, part.height]).toEqual([397 * scale, 251 * scale]);
+          const expected = cropOf(around, 100 * scale, 100 * scale, 397 * scale, 251 * scale);
+          expect([seed, scale, difference(part.pixels, expected, 2)]).toEqual([seed, scale, 0]);
+        }
+      }
+    }
+    r.dispose();
+  });
+
+  // Skia may smooth an edge a little differently when a shape crosses the edge of the surface, so the seams between
+  // tiles can differ by a few levels in a few pixels. Only images larger than one tile are drawn in tiles.
+  it("draw in tiles with at most slight differences along the seams", () => {
+    const r = renderer();
+    for (const seed of [1, 5]) {
+      for (const canvas of Object.values(randomState(seed).canvases)) {
+        const box = { x: 300, y: 200, width: 397, height: 251 };
+        const whole = r.exportPixels(canvas, { box })!;
+        const tiled = r.exportPixels(canvas, { box, tile: 97 })!;
+        expect(difference(tiled.pixels, whole.pixels, 24)).toBeLessThan(0.001);
+      }
+    }
+    r.dispose();
+  });
+
+  it("give the same pixels every time", () => {
+    const r = renderer();
+    const canvas = Object.values(randomState(7).canvases)[0]!;
+    const a = r.exportPixels(canvas, { scale: 1.5, tile: 300 })!;
+    const b = r.exportPixels(canvas, { scale: 1.5, tile: 300 })!;
+    expect(a.pixels).toEqual(b.pixels);
+    r.dispose();
+  });
+
+  it("keep the colour of soft edges against see-through, without a dark fringe", () => {
+    const r = renderer();
+    const canvas = canvasOf([rect("a", 10, 10, { opacity: 0.5 })], { background: null });
+    const { pixels, width } = r.exportPixels(canvas)!;
+    const at = (x: number, y: number) => [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+    const [red, green, blue, alpha] = at(30, 25);
+    expect([red, green, blue]).toEqual([255, 0, 0]);
+    expect(Math.abs(alpha! - 128)).toBeLessThanOrEqual(1);
+    expect(at(5, 5)[3]).toBe(0);
     r.dispose();
   });
 });

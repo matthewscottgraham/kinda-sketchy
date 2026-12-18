@@ -194,6 +194,7 @@ interface Sequence {
 - Onion skins line up by pivot, or by the region's top left when there is no pivot.
 - "Export-enabled groups" means top-level layers and groups marked for export. Nested groups flatten into their parent.
 - Trimming records the offset, so a trimmed frame still lines up.
+- **Built in milestone 7 (Found):** a region is a box in whole canvas pixels, so exports never land between pixels and blur. The pivot is measured from the region's top left and stays put on the canvas when the region is resized. `scope` is a list of layer, group or object IDs; left out, the region draws everything visible, including the background. A scoped region draws the items it names even when they are hidden, so frames can be hidden while you work, and never draws the background. IDs that no longer exist are passed over, and the export says when a region is left with nothing. How a canvas exports (scale, file name pattern, one image per layer) is saved in `canvas.json` as `export`, so exporting again gives the same files. With no regions included, the whole canvas is one image. "One image per layer" means each visible top-level layer; nested groups flatten into their layer, and layer images that come out empty are left out, while an empty region still writes one see-through pixel so a blank frame keeps its place.
 
 ### Keeping the future open
 
@@ -228,7 +229,7 @@ MyGame/
 - Files use fixed key order, coordinates rounded to 0.01 px, one object per line, and a final newline. Saving an unchanged file produces identical bytes.
 - No timestamps, zoom, selection or thumbnails in the project. Thumbnails live in the system cache folder.
 - In a layer file, an object inside a group names it with `in`, and comes after it. Moving one object changes one line.
-- A new project gets a `.gitignore` for `.save/`, the folder a save works in. The app does not edit it after that. The documentation explains whether to commit `exports/`.
+- A new project gets a `.gitignore` for `.save/`, the folder a save works in. The app does not edit it after that. `exports/` can always be made again from the project, so commit it only if the files are wanted somewhere without Kinda Sketchy. Its hidden `.<canvas>.export` and `.<canvas>.old` folders exist only while an export runs.
 
 **Saving:**
 
@@ -259,6 +260,7 @@ Other decisions:
 - IDs stay the same between exports, so re-importing updates assets in place.
 - Atlas packing uses the MaxRects method with fixed sorting, so the same input gives the same atlas. Padding, edge extrusion and a size limit are options. Manual arrangement comes later.
 - Exports are written to a temporary folder and swapped in, so a failed export leaves the old one intact.
+- **Built in milestone 7 (Found):** each canvas exports into a folder named after it, inside the project's `exports/` folder or another folder chosen for the project. The chosen folder is remembered in the app's settings on this computer, never in the project, as it is a place on one machine. New images are written to a hidden folder beside the old one and flushed, then the two swap names, each rename flushed before the next. Opening the export dialog, or starting an export, finishes tidying after one that was cut off: the old folder comes back unless the new one had already taken its place. The power-cut tests from S5 run against this too. A folder is only ever replaced while everything in it is listed in its `export.json`, so files someone else put there are never deleted; the export stops and names them instead. `export.json` lists each image with its region, layer, tags, size, where it sits in the region's full box after trimming, and the pivot measured from the image itself. Milestone 9's asset package builds on it. PNGs are written by `packages/exchange` with the platform's own deflate and adaptive row filters, and are marked as sRGB with matching gAMA and cHRM chunks. The same canvas gives the same bytes on one system; another system's deflate may pack the same pixels differently. Images larger than one 4,096 pixel square are drawn in tiles. Skia can smooth an edge a little differently where a shape crosses a tile's edge, by a few levels in a few pixels, so only images too big for one tile are tiled. Soft edges are read back unpremultiplied, so they keep their colour against see-through instead of turning dark. Images over 16,384 pixels across, or 64 million pixels in all, are refused before anything is drawn.
 - **SVG export** writes shapes, fills, gradients, groups and clipping as editable SVG. Variable-width strokes become filled outlines. Textured strokes and effects without a reliable SVG form are embedded as images, and the export lists them.
 - **SVG import** keeps groups, order, IDs, transforms, gradients and clipping. Unsupported elements keep their source text and appear in a report.
 

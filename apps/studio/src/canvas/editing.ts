@@ -10,6 +10,8 @@ export interface Pane {
   selection: readonly Id[];
   /** Points picked with the point tool, on the one selected object. */
   points: readonly number[];
+  /** The region picked with the region tool or in the regions panel. */
+  region: Id | null;
   /** Where it was looking at each canvas it has shown, so going back keeps the place. */
   views: Readonly<Record<Id, View>>;
 }
@@ -38,6 +40,7 @@ export interface Editing {
   toggleSplit(): void;
   select(pane: number, ids: readonly Id[]): void;
   selectPoints(pane: number, indexes: readonly number[]): void;
+  selectRegion(pane: number, id: Id | null): void;
   setView(pane: number, canvas: Id, view: View): void;
   setLayer(canvas: Id, layer: Id): void;
   /** The layer new shapes go into: the one chosen, or the top one. */
@@ -58,7 +61,7 @@ const GRADIENT: GradientChoice = {
     { at: 1, colour: "#f2d3a2" },
   ],
 };
-const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], points: [], views: {} });
+const blank = (canvas: Id | null): Pane => ({ canvas, selection: [], points: [], region: null, views: {} });
 
 export function createEditing(workspace: Workspace): Editing {
   const store = createStore<EditingState>(() => ({
@@ -94,8 +97,11 @@ export function createEditing(workspace: Workspace): Editing {
         const shown = canvas ? canvases[canvas] : undefined;
         // Objects that were deleted or undone are no longer selected.
         const selection = canvas === p.canvas && shown ? p.selection.filter((id) => findObject(shown, id)) : [];
-        const same = canvas === p.canvas && selection.length === p.selection.length;
-        return same ? p : { ...p, canvas, selection, points: [] };
+        const region = canvas === p.canvas && shown?.regions.some((r) => r.id === p.region) ? p.region : null;
+        const same = canvas === p.canvas && selection.length === p.selection.length && region === p.region;
+        return same
+          ? p
+          : { ...p, canvas, selection, region, points: selection.length === p.selection.length ? p.points : [] };
       }),
     }));
   });
@@ -138,6 +144,7 @@ export function createEditing(workspace: Workspace): Editing {
         return same ? p : { ...p, selection: ids, points: [] };
       }),
     selectPoints: (pane, indexes) => updatePane(pane, (p) => ({ ...p, points: indexes })),
+    selectRegion: (pane, region) => updatePane(pane, (p) => (p.region === region ? p : { ...p, region })),
     setView: (pane, canvas, view) => updatePane(pane, (p) => ({ ...p, views: { ...p.views, [canvas]: view } })),
     setLayer: (canvas, layer) => change((s) => ({ layers: { ...s.layers, [canvas]: layer } })),
     layerOf(canvas) {

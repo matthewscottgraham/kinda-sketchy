@@ -58,6 +58,28 @@ describe("project files", () => {
     expect(again).toContain('{"id":"new1","type":"hologram","beam":[1,2]}');
   });
 
+  it("keep fields this version does not know in regions and export settings", () => {
+    const { files } = writeProject(randomState(3));
+    const odd = edit(files, "canvas.json", (t) =>
+      t
+        .replace(/"regions": \[\n    \{/, '"regions": [\n    {"glow":true,')
+        .replace(/"export": \{/, '"export": {"atlas":"big",'),
+    );
+    const read = readProject(odd);
+    expect(read.problems).toEqual([]);
+    const again = [...writeProject(read.state).files.values()].join("");
+    expect(again).toContain('"glow":true');
+    expect(again).toContain('"atlas":"big"');
+  });
+
+  it("refuse a region that is not in whole pixels", () => {
+    const { files } = writeProject(randomState(3));
+    const read = readProject(
+      edit(files, "canvas.json", (t) => t.replace(/("regions": \[\n    \{.*?"x":)\d+/, "$11.5")),
+    );
+    expect(read.problems.map((p) => p.message).join()).toContain('"x" is not valid');
+  });
+
   it("keep a folder name changed by hand until the canvas is renamed in the app", () => {
     const { files } = writeProject(randomState(3));
     const folder = /canvases\/([^/]+)/.exec([...files.keys()].find((p) => p.startsWith("canvases/"))!)![1]!;

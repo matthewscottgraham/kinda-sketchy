@@ -1,6 +1,7 @@
 // Commands for what is on the canvas: tools, zoom, the selection and split view.
 import {
   deleteObjects,
+  deleteRegions,
   findObject,
   groupObjects,
   newId,
@@ -38,6 +39,7 @@ const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
   { id: "fill", title: "Fill", shortcut: "K" },
   { id: "gradient", title: "Gradient", shortcut: "G" },
   { id: "eyedropper", title: "Eyedropper", shortcut: "I" },
+  { id: "region", title: "Region", shortcut: "C" },
   { id: "rect", title: "Rectangle", shortcut: "R" },
   { id: "ellipse", title: "Ellipse", shortcut: "O" },
   { id: "polygon", title: "Polygon", shortcut: "P" },
@@ -49,11 +51,20 @@ export const TOOL_LIST = TOOLS;
 type Size = { width: number; height: number };
 
 export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editing: Editing): Command[] {
-  const { free, project, focused, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
+  const { free, project, focused, editableFocus, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
     workspace,
     view,
     editing,
   );
+
+  /** The picked region, when the region tool is in use. */
+  const regionToDelete = () => {
+    const f = editableFocus();
+    const id = editing.current().region;
+    return f && id && editing.store.getState().tool === "region" && f.canvas.regions.some((r) => r.id === id)
+      ? { id, index: f.index }
+      : null;
+  };
 
   const zoom = (title: string, shortcut: string, next: (v: PaneView, size: Size, c: Canvas) => PaneView): Command => ({
     id: `view.${title.toLowerCase().replaceAll(" ", "-")}`,
@@ -136,8 +147,14 @@ export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editi
       id: "edit.delete",
       title: "Delete",
       shortcut: IS_MAC ? "Backspace" : "Delete",
-      isEnabled: () => !!selected(),
+      isEnabled: () => !!selected() || !!regionToDelete(),
       run: () => {
+        // With the region tool, Delete removes the picked region.
+        const r = regionToDelete();
+        if (r) {
+          edit(deleteRegions([r.id]));
+          return editing.selectRegion(r.index, null);
+        }
         // With the point tool and points picked, Delete removes those points.
         const p = pickedPoints();
         const pointEdit = p && deletePoints(p.canvas, p.selection[0]!, p.points);

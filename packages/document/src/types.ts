@@ -223,6 +223,48 @@ export interface Guide {
   readonly at: number;
 }
 
+/** A point measured from a region's top left, in canvas pixels. */
+export interface RegionPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * A named part of the canvas that exports as an image. Regions never own artwork: they say what to draw and where.
+ * The box is in whole canvas pixels.
+ */
+export interface Region {
+  readonly id: Id;
+  readonly name: string;
+  readonly tags: readonly string[];
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** The point the image is held by, such as the feet. Missing means none. */
+  readonly pivot?: RegionPoint;
+  /** The layers and groups to draw. Missing means everything, including the background. */
+  readonly scope?: readonly Id[];
+  /** Cut away see-through edges, keeping where the image sat. */
+  readonly trim: boolean;
+  /** Whether Export includes it. */
+  readonly include: boolean;
+  readonly extra?: Extra;
+}
+
+/** How a canvas exports. Kept with the canvas so that exporting again gives the same files. */
+export interface ExportSettings {
+  /** Image pixels for each canvas pixel. */
+  readonly scale: number;
+  /** File names, with {canvas}, {region}, {layer}, {tag} and {scale} filled in. */
+  readonly pattern: string;
+  /** One image for each visible layer instead of one flattened image. */
+  readonly byLayer: boolean;
+  readonly extra?: Extra;
+}
+
+export const DEFAULT_EXPORT: ExportSettings = { scale: 1, pattern: "{region}", byLayer: false };
+
 export interface Canvas {
   readonly id: Id;
   readonly width: number;
@@ -232,6 +274,9 @@ export interface Canvas {
   readonly layers: readonly Layer[];
   /** Straight lines to line things up against. Not drawn in exports. */
   readonly guides: readonly Guide[];
+  /** In the order they are listed and exported. */
+  readonly regions: readonly Region[];
+  readonly export: ExportSettings;
   readonly extra?: Extra;
 }
 

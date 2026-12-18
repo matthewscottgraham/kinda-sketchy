@@ -1,0 +1,19 @@
+{
+  "id": "c3x8",
+  "width": 1920,
+  "height": 1080,
+  "background": "#ffffff",
+  "layers": [
+    {"id":"l3x9","name":"Layer 1","visible":false},
+    {"id":"l3xd","name":"Layer 2"},
+    {"id":"l3xf","name":"Layer 3","visible":false}
+  ],
+  "guides": [
+    {"id":"u3xj","axis":"x","at":424.39}
+  ],
+  "regions": [
+    {"id":"n3xk","name":"Walk / 1","x":29,"y":402,"width":398,"height":210,"pivot":[1.03,31.59],"include":false},
+    {"id":"n3xl","name":"Walk / 2","x":688,"y":484,"width":52,"height":244}
+  ],
+  "export": {"scale":2,"pattern":"{canvas}-{region}","byLayer":true}
+}

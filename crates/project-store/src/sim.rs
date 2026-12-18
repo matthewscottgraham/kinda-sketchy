@@ -32,6 +32,7 @@ struct Node {
 enum Op {
     Link(String, usize),
     Move(String, String),
+    MoveDir(String, String),
     Unlink(String),
     MakeDir(String),
     RemoveDir(String),
@@ -49,6 +50,20 @@ impl Names {
             Op::Move(a, b) => {
                 if let Some(i) = self.files.remove(a) {
                     self.files.insert(b.clone(), i);
+                }
+            }
+            Op::MoveDir(a, b) => {
+                let moved = |p: &String| p == a || p.starts_with(&format!("{a}/"));
+                let renamed = |p: &String| format!("{b}{}", &p[a.len()..]);
+                let files: Vec<_> = self.files.keys().filter(|p| moved(p)).cloned().collect();
+                for p in files {
+                    let i = self.files.remove(&p).expect("listed");
+                    self.files.insert(renamed(&p), i);
+                }
+                let dirs: Vec<_> = self.dirs.iter().filter(|p| moved(p)).cloned().collect();
+                for p in dirs {
+                    self.dirs.remove(&p);
+                    self.dirs.insert(renamed(&p));
                 }
             }
             Op::Unlink(p) => drop(self.files.remove(p)),
@@ -112,6 +127,9 @@ impl Sim {
     pub fn files(&self) -> BTreeMap<String, String> {
         let text = |i: &usize| String::from_utf8_lossy(&self.nodes[*i].now).into_owned();
         self.now.files.iter().filter(|(p, _)| !p.starts_with(".save/")).map(|(p, i)| (p.clone(), text(i))).collect()
+    }
+    pub fn dirs(&self) -> Vec<String> {
+        self.now.dirs.iter().cloned().collect()
     }
     fn step(&mut self) -> Result<()> {
         let at = self.ops;
@@ -222,7 +240,7 @@ impl Fs for Sim {
         }
         let here = |op: &Op| match op {
             Op::Link(p, _) | Op::Unlink(p) | Op::MakeDir(p) | Op::RemoveDir(p) => parent(p) == path,
-            Op::Move(a, b) => parent(a) == path || parent(b) == path,
+            Op::Move(a, b) | Op::MoveDir(a, b) => parent(a) == path || parent(b) == path,
         };
         let (done, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending).into_iter().partition(here);
         done.iter().for_each(|op| self.flushed.run(op));
@@ -233,6 +251,15 @@ impl Fs for Sim {
         self.step()?;
         assert!(self.now.files.contains_key(from) && self.has_dir(parent(to)));
         self.change(Op::Move(from.into(), to.into()));
+        Ok(())
+    }
+    fn rename_dir(&mut self, from: &str, to: &str) -> Result<()> {
+        self.step()?;
+        assert!(self.now.dirs.contains(from) && self.has_dir(parent(to)));
+        if self.now.dirs.contains(to) {
+            return Err(Error::other("already there"));
+        }
+        self.change(Op::MoveDir(from.into(), to.into()));
         Ok(())
     }
     fn remove(&mut self, path: &str) -> Result<()> {

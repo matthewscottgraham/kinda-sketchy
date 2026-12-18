@@ -1,7 +1,20 @@
 // How a project, its canvases and layers become JSON and back. Objects are in kinds.ts.
 // Fields are always written in the order listed here, and anything left at its usual value is left out.
 import { isId } from "../ids";
-import type { Canvas, CanvasEntry, Guide, Id, Layer, Palette, PaletteGroup, Project, Swatch } from "../types";
+import {
+  DEFAULT_EXPORT,
+  type Canvas,
+  type CanvasEntry,
+  type ExportSettings,
+  type Guide,
+  type Id,
+  type Layer,
+  type Palette,
+  type PaletteGroup,
+  type Project,
+  type Region,
+  type Swatch,
+} from "../types";
 import {
   compositingFrom,
   compositingTo,
@@ -51,6 +64,65 @@ const guideFrom = (json: unknown): Guide => {
   };
 };
 
+const REGION = ["id", "name", "x", "y", "width", "height", "pivot", "tags", "scope", "trim", "include"];
+const regionTo = (r: Region): Json => ({
+  id: r.id,
+  name: r.name,
+  x: r.x,
+  y: r.y,
+  width: r.width,
+  height: r.height,
+  pivot: r.pivot ? [px(r.pivot.x), px(r.pivot.y)] : undefined,
+  tags: r.tags.length ? r.tags : undefined,
+  scope: r.scope,
+  trim: r.trim || undefined,
+  include: r.include ? undefined : false,
+  ...r.extra,
+});
+const whole = (v: unknown): v is number => Number.isInteger(v);
+const wholeSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+const pair = (v: unknown): v is [number, number] => is.list(v) && v.length === 2 && v.every(is.number);
+const texts = (v: unknown): v is string[] => is.list(v) && v.every(is.text);
+const regionFrom = (json: unknown): Region => {
+  if (!isRecord(json)) throw new ShapeError('"regions" is not valid');
+  const pivot = json.pivot === undefined ? undefined : field(json, "pivot", pair);
+  return {
+    id: field(json, "id", isId),
+    name: field(json, "name", is.text),
+    tags: field(json, "tags", texts, []),
+    x: field(json, "x", whole),
+    y: field(json, "y", whole),
+    width: field(json, "width", wholeSize),
+    height: field(json, "height", wholeSize),
+    ...(pivot ? { pivot: { x: pivot[0], y: pivot[1] } } : {}),
+    ...(json.scope === undefined ? {} : { scope: field(json, "scope", (v): v is Id[] => is.list(v) && v.every(isId)) }),
+    trim: field(json, "trim", is.flag, false),
+    include: field(json, "include", is.flag, true),
+    ...extraOf(json, REGION),
+  };
+};
+
+const EXPORT = ["scale", "pattern", "byLayer"];
+const exportTo = (e: ExportSettings): Json | undefined => {
+  const json = {
+    scale: e.scale === DEFAULT_EXPORT.scale ? undefined : fine(e.scale),
+    pattern: e.pattern === DEFAULT_EXPORT.pattern ? undefined : e.pattern,
+    byLayer: e.byLayer || undefined,
+    ...e.extra,
+  };
+  return Object.values(json).some((v) => v !== undefined) ? json : undefined;
+};
+const exportFrom = (json: unknown): ExportSettings => {
+  if (json === undefined) return DEFAULT_EXPORT;
+  if (!isRecord(json)) throw new ShapeError('"export" is not valid');
+  return {
+    scale: field(json, "scale", is.size, DEFAULT_EXPORT.scale),
+    pattern: field(json, "pattern", is.text, DEFAULT_EXPORT.pattern),
+    byLayer: field(json, "byLayer", is.flag, false),
+    ...extraOf(json, EXPORT),
+  };
+};
+
 export const canvasTo = (c: Canvas): Json => ({
   id: c.id,
   width: px(c.width),
@@ -58,6 +130,8 @@ export const canvasTo = (c: Canvas): Json => ({
   background: c.background,
   layers: c.layers.map(layerTo),
   guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
+  regions: c.regions.length ? c.regions.map(regionTo) : undefined,
+  export: exportTo(c.export),
   ...c.extra,
 });
 /** A canvas whose layers are still empty. Their objects are in files of their own. */
@@ -68,7 +142,9 @@ export const canvasFrom = (json: Json): Canvas => ({
   background: json.background === null ? null : field(json, "background", is.color, "#ffffff"),
   layers: field(json, "layers", is.list).map(layerFrom),
   guides: field(json, "guides", is.list, []).map(guideFrom),
-  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides"]),
+  regions: field(json, "regions", is.list, []).map(regionFrom),
+  export: exportFrom(json.export),
+  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides", "regions", "export"]),
 });
 
 export const projectTo = (p: Project, version: number): Json => ({

@@ -72,9 +72,9 @@ export interface Renderer {
   colourAt(canvas: Canvas, at: Point): string | null;
   /**
    * The canvas as it is exported: `scale` pixels for each canvas pixel, as unpremultiplied RGBA rows. References are
-   * always left out. Every export goes through here.
+   * always left out. Every export goes through here. Null if the image is too large to make.
    */
-  exportPixels(canvas: Canvas, scale?: number): { width: number; height: number; pixels: Uint8Array } | null;
+  exportPixels(canvas: Canvas, options?: ExportOptions): { width: number; height: number; pixels: Uint8Array } | null;
   /** Something the drawing depends on changed outside the canvas, such as a reference picture loading. */
   refresh(): void;
   /** How many outlines are held, for leak tests. */
@@ -89,6 +89,17 @@ interface Drawing {
 }
 
 const ck3x3 = ([a, b, c, d, e, f]: Matrix) => [a, c, e, b, d, f, 0, 0, 1];
+
+export interface ExportOptions {
+  /** Image pixels for each canvas pixel. 1 if missing. */
+  scale?: number;
+  /** The part of the canvas, in canvas pixels. The whole canvas if missing. */
+  box?: Rect;
+  /** Large images are drawn in squares of this many pixels, so no single drawing surface gets too big. */
+  tile?: number;
+}
+
+const TILE = 4096;
 
 export interface RendererOptions {
   /** The picture for a reference file, or null while it loads or if it is missing. */
@@ -606,30 +617,60 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       if (!px || px[3] === 0) return null;
       return formatColour({ r: px[0]!, g: px[1]!, b: px[2]!, a: 1 });
     },
-    exportPixels(canvas, scale = 1) {
-      const width = Math.max(1, Math.round(canvas.width * scale));
-      const height = Math.max(1, Math.round(canvas.height * scale));
-      const target = ck.MakeSurface(width, height);
-      if (!target) return null;
+    exportPixels(canvas, { scale = 1, box, tile = TILE } = {}) {
+      const area = box ?? { x: 0, y: 0, width: canvas.width, height: canvas.height };
+      const width = Math.max(1, Math.round(area.width * scale));
+      const height = Math.max(1, Math.round(area.height * scale));
+      const side = Math.min(tile, Math.max(width, height));
+      const target = ck.MakeSurface(Math.min(side, width), Math.min(side, height));
+      let pixels: Uint8Array | null;
+      try {
+        pixels = new Uint8Array(width * height * 4);
+      } catch {
+        pixels = null;
+      }
+      if (!target || !pixels) {
+        target?.delete();
+        return null;
+      }
       const c = target.getCanvas();
-      c.clear(ck.TRANSPARENT);
-      c.scale(scale, scale);
-      if (canvas.background !== null) c.drawColor(ck.parseColorString(canvas.background));
       exporting = true;
       try {
-        drawLayers(c, canvas.layers, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+        for (let ty = 0; ty < height; ty += side) {
+          for (let tx = 0; tx < width; tx += side) {
+            const tw = Math.min(side, width - tx);
+            const th = Math.min(side, height - ty);
+            c.save();
+            c.clear(ck.TRANSPARENT);
+            c.translate(-tx, -ty);
+            c.scale(scale, scale);
+            c.translate(-area.x, -area.y);
+            if (canvas.background !== null) c.drawColor(ck.parseColorString(canvas.background));
+            const visible = {
+              x: area.x + tx / scale - 1,
+              y: area.y + ty / scale - 1,
+              width: tw / scale + 2,
+              height: th / scale + 2,
+            };
+            drawLayers(c, canvas.layers, visible);
+            c.restore();
+            const part = c.readPixels(0, 0, {
+              width: tw,
+              height: th,
+              colorType: ck.ColorType.RGBA_8888,
+              alphaType: ck.AlphaType.Unpremul,
+              colorSpace: ck.ColorSpace.SRGB,
+            }) as Uint8Array | null;
+            if (!part) return null;
+            for (let y = 0; y < th; y++)
+              pixels.set(part.subarray(y * tw * 4, (y + 1) * tw * 4), ((ty + y) * width + tx) * 4);
+          }
+        }
       } finally {
         exporting = false;
+        target.delete();
       }
-      const pixels = c.readPixels(0, 0, {
-        width,
-        height,
-        colorType: ck.ColorType.RGBA_8888,
-        alphaType: ck.AlphaType.Unpremul,
-        colorSpace: ck.ColorSpace.SRGB,
-      }) as Uint8Array | null;
-      target.delete();
-      return pixels ? { width, height, pixels } : null;
+      return { width, height, pixels };
     },
     refresh() {
       picture?.image.delete();

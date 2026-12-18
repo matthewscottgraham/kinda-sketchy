@@ -22,4 +22,21 @@ export const tauriStorage: ProjectStorage = {
   showBackups: () => invoke("show_backups"),
   importReferences: () => invoke("import_references"),
   readReference: async (file) => new Uint8Array(await invoke<ArrayBuffer>("read_reference", { file })),
+  exportFolder: (name) => invoke("export_folder", { name }),
+  chooseExportFolder: () => invoke("choose_export_folder"),
+  beginExport: (name) => invoke("begin_export", { name }),
+  writeExportFile: (file, png) => invoke("write_export_file", withName(file, png)),
+  finishExport: (manifest) => invoke("finish_export", { manifest }),
+  cancelExport: () => invoke("cancel_export"),
+  showExport: (name) => invoke("show_export", { name }),
 };
+
+/** Raw bytes travel without being turned into text: the name's length as 4 bytes, the name, then the data. */
+function withName(name: string, data: Uint8Array): Uint8Array {
+  const text = new TextEncoder().encode(name);
+  const out = new Uint8Array(4 + text.length + data.length);
+  new DataView(out.buffer).setUint32(0, text.length);
+  out.set(text, 4);
+  out.set(data, 4 + text.length);
+  return out;
+}

@@ -95,6 +95,12 @@ impl Fs for Disk {
     fn rename(&mut self, from: &str, to: &str) -> Result<()> {
         patiently(|| fs::rename(self.root.join(from), self.root.join(to)))
     }
+    fn rename_dir(&mut self, from: &str, to: &str) -> Result<()> {
+        if self.root.join(to).exists() {
+            return Err(std::io::Error::new(ErrorKind::AlreadyExists, format!("{to} is already there")));
+        }
+        patiently(|| fs::rename(self.root.join(from), self.root.join(to)))
+    }
     fn remove(&mut self, path: &str) -> Result<()> {
         patiently(|| fs::remove_file(self.root.join(path)))
     }

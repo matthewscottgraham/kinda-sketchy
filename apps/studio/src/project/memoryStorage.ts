@@ -15,6 +15,10 @@ export interface MemoryStorage extends ProjectStorage {
   pictures: Map<string, Uint8Array>;
   /** Pictures the next import takes instead of asking. In a browser with none queued, it asks with a file picker. */
   queued: { name: string; data: Uint8Array }[];
+  /** Export folders by path, each a map of file names to their bytes. */
+  exported: Map<string, Map<string, Uint8Array>>;
+  /** Makes writing an exported image fail with this message until it is cleared. */
+  failExportWith: string | null;
 }
 
 /** Asks for pictures with the browser's own file picker. */
@@ -55,7 +59,8 @@ function referenceName(name: string, data: Uint8Array): ImportedReference | null
 const same = (a: Files, b: Files) => a.size === b.size && [...a].every(([path, text]) => b.get(path) === text);
 
 export function createMemoryStorage(): MemoryStorage {
-  let open: { files: Files; known: Files } | null = null;
+  let open: { files: Files; known: Files; path: string } | null = null;
+  let exporting: { folder: string; files: Map<string, Uint8Array> } | null = null;
   const current = () => {
     if (!open) throw "No project is open.";
     return open;
@@ -69,12 +74,14 @@ export function createMemoryStorage(): MemoryStorage {
     saves: 0,
     pictures: new Map(),
     queued: [],
+    exported: new Map(),
+    failExportWith: null,
     async create(name) {
       let path = `/${name}`;
       for (let n = 2; this.disk.has(path); n++) path = `/${name} ${n}`;
       const files: Files = new Map();
       this.disk.set(path, files);
-      open = { files, known: new Map() };
+      open = { files, known: new Map(), path };
       return locate(path);
     },
     async pick() {
@@ -84,7 +91,7 @@ export function createMemoryStorage(): MemoryStorage {
       const files = this.disk.get(path);
       if (!files) throw `The folder "${path}" is missing. It may have been moved or renamed.`;
       if (this.interrupted && answer === "ask") return { status: "interrupted", files: this.interrupted };
-      open = { files, known: new Map(files) };
+      open = { files, known: new Map(files), path };
       return { status: "opened", files: Object.fromEntries(files), readOnly: null, warning: null };
     },
     async close() {
@@ -132,6 +139,41 @@ export function createMemoryStorage(): MemoryStorage {
         return [made];
       });
     },
+    async exportFolder(name) {
+      return `${current().path}/exports/${name}`;
+    },
+    async chooseExportFolder() {
+      return null;
+    },
+    async beginExport(name) {
+      const folder = await this.exportFolder(name);
+      const old = this.exported.get(folder);
+      if (old) {
+        const listed = new Set<string>(
+          old.has("export.json")
+            ? JSON.parse(new TextDecoder().decode(old.get("export.json"))).images.map((i: { file: string }) => i.file)
+            : [],
+        );
+        const foreign = [...old.keys()].filter((f) => f !== "export.json" && !listed.has(f));
+        if (foreign.length) throw `${folder} holds files Kinda Sketchy did not make, such as "${foreign[0]}".`;
+      }
+      exporting = { folder, files: new Map() };
+    },
+    async writeExportFile(file, png) {
+      if (!exporting) throw "No export is under way.";
+      if (this.failExportWith) throw this.failExportWith;
+      exporting.files.set(file, png);
+    },
+    async finishExport(manifest) {
+      if (!exporting) throw "No export is under way.";
+      exporting.files.set("export.json", new TextEncoder().encode(manifest));
+      this.exported.set(exporting.folder, exporting.files);
+      exporting = null;
+    },
+    async cancelExport() {
+      exporting = null;
+    },
+    async showExport() {},
     async readReference(file) {
       const data = this.pictures.get(file);
       if (!data) throw `Could not read the reference "${file}".`;

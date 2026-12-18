@@ -1,0 +1,11 @@
+{
+  "id": "c3xm",
+  "width": 1920,
+  "height": 1080,
+  "background": null,
+  "layers": [
+    {"id":"l3xn","name":"Layer 1"},
+    {"id":"l3xv","name":"Layer 2","locked":true}
+  ],
+  "export": {"scale":2,"pattern":"{canvas}-{region}"}
+}

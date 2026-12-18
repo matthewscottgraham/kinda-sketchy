@@ -1,0 +1,9 @@
+{
+  "id": "t3x12",
+  "name": "Palette 1",
+  "groups": [
+    {"id":"g3x13","name":"Group 1","swatches":[["#7371e3"],["#61ef37","Swatch 22"]]},
+    {"id":"g3x14","name":"Group 2","swatches":[["#afca1b","Swatch 87"],["#6665b8"],["#34168ead","Swatch 95"],["#b7ccd041","Swatch 23"]]},
+    {"id":"g3x15","name":"Group 3","swatches":[["#d72645","Swatch 7"],["#3ba63c","Swatch 85"]]}
+  ]
+}

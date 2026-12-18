@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { useStore, type StoreApi } from "zustand";
 import { Acknowledgements } from "./about/Acknowledgements";
 import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
+import { ExportDialog } from "./canvas/ExportDialog";
 import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
 import { CommandsDialog } from "./commands/CommandsDialog";
@@ -60,6 +61,17 @@ export function App({ commands, view, workspace, canvas }: Props) {
           project={project}
           canvas={project.state.canvases[project.canvas]!}
           preferences={canvas.preferences}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "export" && project.canvas && project.state.canvases[project.canvas] && (
+        <ExportDialog
+          key={project.canvas}
+          project={project}
+          canvas={project.state.canvases[project.canvas]!}
+          canvasName={project.state.project.canvases.find((c) => c.id === project.canvas)?.name ?? "Canvas"}
+          storage={workspace.exports}
+          loadKit={canvas.loadKit}
           onClose={closeDialog}
         />
       )}

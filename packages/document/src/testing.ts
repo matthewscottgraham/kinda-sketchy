@@ -1,6 +1,7 @@
 // Made-up projects for tests and for the sample script. The same seed always gives the same project.
 import {
   BLEND_MODES,
+  DEFAULT_EXPORT,
   IDENTITY,
   type Canvas,
   type DocumentState,
@@ -8,6 +9,7 @@ import {
   type Layer,
   type Palette,
   type PathShape,
+  type Region,
   type Reference,
   type SceneObject,
   type Shape,
@@ -217,6 +219,24 @@ export function randomState(seed: number): DocumentState {
     background: r() < 0.7 ? "#ffffff" : r() < 0.5 ? null : hex(r),
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
     guides: r() < 0.5 ? [] : [{ id: id("u"), axis: r() < 0.5 ? "x" : "y", at: round(r() * 1000) }],
+    regions: Array.from({ length: Math.floor(r() * 3) }, (_, i): Region => {
+      const x = Math.floor(r() * 1000);
+      const y = Math.floor(r() * 600);
+      return {
+        id: id("n"),
+        name: r() < 0.2 ? `Walk / ${i + 1}` : `Region ${i + 1}`,
+        tags: r() < 0.5 ? [] : ["portrait", "hero"].slice(0, 1 + Math.floor(r() * 2)),
+        x,
+        y,
+        width: 1 + Math.floor(r() * 400),
+        height: 1 + Math.floor(r() * 400),
+        ...(r() < 0.5 ? { pivot: { x: round(r() * 200), y: round(r() * 200) } } : {}),
+        ...(r() < 0.3 ? { scope: [id("l")] } : {}),
+        trim: r() < 0.5,
+        include: r() < 0.8,
+      };
+    }),
+    export: r() < 0.5 ? DEFAULT_EXPORT : { scale: 2, pattern: "{canvas}-{region}", byLayer: r() < 0.5 },
   }));
   // Some swatches are see-through, and some have names.
   const swatch = () => {

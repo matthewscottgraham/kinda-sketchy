@@ -3,6 +3,9 @@
 
 mod backup;
 mod disk;
+mod export;
+#[cfg(test)]
+mod export_tests;
 mod journal;
 mod recover;
 mod session;
@@ -16,6 +19,7 @@ use std::time::SystemTime;
 
 pub use backup::back_up;
 pub use disk::Disk;
+pub use export::{ExportError, ExportWriter, MANIFEST, is_export_file, is_export_name, tidy_export};
 pub use recover::{Interrupted, Recovery, recover};
 pub use session::{Change, Files, Outcome, Session};
 
@@ -36,10 +40,52 @@ pub trait Fs {
     /// Waits until the names in a folder are safely on the disk.
     fn sync_dir(&mut self, path: &str) -> Result<()>;
     fn rename(&mut self, from: &str, to: &str) -> Result<()>;
+    /// Moves a folder and everything in it. Fails if `to` exists.
+    fn rename_dir(&mut self, from: &str, to: &str) -> Result<()>;
     fn remove(&mut self, path: &str) -> Result<()>;
     fn make_dir(&mut self, path: &str) -> Result<()>;
     /// Fails if the folder holds anything.
     fn remove_empty_dir(&mut self, path: &str) -> Result<()>;
+}
+
+/// Lets a caller keep its disk while something borrows it, as tests do to look at it after a failure.
+impl<T: Fs> Fs for &mut T {
+    fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        (**self).read(path)
+    }
+    fn stamp(&self, path: &str) -> Result<Option<Stamp>> {
+        (**self).stamp(path)
+    }
+    fn list(&self, dir: &str) -> Result<Vec<String>> {
+        (**self).list(dir)
+    }
+    fn has_dir(&self, path: &str) -> bool {
+        (**self).has_dir(path)
+    }
+    fn write(&mut self, path: &str, data: &[u8]) -> Result<()> {
+        (**self).write(path, data)
+    }
+    fn sync(&mut self, path: &str) -> Result<()> {
+        (**self).sync(path)
+    }
+    fn sync_dir(&mut self, path: &str) -> Result<()> {
+        (**self).sync_dir(path)
+    }
+    fn rename(&mut self, from: &str, to: &str) -> Result<()> {
+        (**self).rename(from, to)
+    }
+    fn rename_dir(&mut self, from: &str, to: &str) -> Result<()> {
+        (**self).rename_dir(from, to)
+    }
+    fn remove(&mut self, path: &str) -> Result<()> {
+        (**self).remove(path)
+    }
+    fn make_dir(&mut self, path: &str) -> Result<()> {
+        (**self).make_dir(path)
+    }
+    fn remove_empty_dir(&mut self, path: &str) -> Result<()> {
+        (**self).remove_empty_dir(path)
+    }
 }
 
 pub(crate) const PROJECT_FILE: &str = "project.json";

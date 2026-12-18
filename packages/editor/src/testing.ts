@@ -13,6 +13,7 @@ function setup() {
   doc.addCanvas(canvas, "One");
   let selection: readonly string[] = [];
   let points: readonly number[] = [];
+  let region: string | null = null;
   let view: View = { x: 0, y: 0, zoom: 2 };
   const told: string[] = [];
   const eraser = { mode: "cut" as "cut" | "object", size: 10 };
@@ -36,6 +37,8 @@ function setup() {
     paneSize: () => ({ width: 800, height: 600 }),
     points: () => points,
     selectPoints: (ids) => (points = ids),
+    region: () => region,
+    selectRegion: (id) => (region = id),
     snapping: () => snap,
     edit: (edit, gesture) => doc.editCanvas(canvas.id, edit, gesture),
     targetLayer: () => ({ id: doc.state.canvases[canvas.id]!.layers[0]!.id }),

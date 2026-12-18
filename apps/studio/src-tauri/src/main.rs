@@ -1,6 +1,7 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod exports;
 mod pen;
 mod project;
 mod recent;
@@ -10,6 +11,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(project::Projects::default())
+        .manage(exports::Exports::default())
         .setup(|app| {
             pen::install(app.handle());
             Ok(())
@@ -27,6 +29,13 @@ fn main() {
             project::show_backups,
             references::import_references,
             references::read_reference,
+            exports::export_folder,
+            exports::choose_export_folder,
+            exports::begin_export,
+            exports::write_export_file,
+            exports::finish_export,
+            exports::cancel_export,
+            exports::show_export,
         ])
         .run(tauri::generate_context!())
         .expect("the app could not start");

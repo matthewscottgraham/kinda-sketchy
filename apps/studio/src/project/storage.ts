@@ -21,7 +21,26 @@ export interface ImportedReference {
   name: string;
 }
 
-export interface ProjectStorage {
+/**
+ * Writes a canvas's exported images into a folder of its own, named for the canvas, inside the project's export
+ * folder. The images go beside it first and replace the old folder in one step when the export finishes.
+ */
+export interface ExportStorage {
+  /** Where the canvas folder `name` is, for showing. Also puts right anything an interrupted export left. */
+  exportFolder(name: string): Promise<string>;
+  /** Asks for another export folder for the open project. Null if the user cancels. */
+  chooseExportFolder(): Promise<string | null>;
+  beginExport(name: string): Promise<void>;
+  writeExportFile(file: string, png: Uint8Array): Promise<void>;
+  /** Writes the list of images and puts the new folder in place. */
+  finishExport(manifest: string): Promise<void>;
+  /** Throws away an export under way. The old folder is untouched. */
+  cancelExport(): Promise<void>;
+  /** Opens the canvas folder in Finder or Explorer. */
+  showExport(name: string): Promise<void>;
+}
+
+export interface ProjectStorage extends ExportStorage {
   /** Asks where to put a new project and makes its folder. Null if the user cancels. */
   create(name: string): Promise<ProjectLocation | null>;
   /** Asks which project to open. Null if the user cancels. */

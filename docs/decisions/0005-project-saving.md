@@ -61,3 +61,5 @@ Passing a layer from the web view to Rust was not measured.
 - External drives, network drives and synced folders such as iCloud or Dropbox.
 
 All saving code was written for this project with no added libraries. The undo test used Immer (MIT).
+
+**Used again in milestone 7:** exported images are replaced as one step in the same way. They are written to a hidden folder and flushed, then the old and new folders swap names, with each rename flushed before the next. The same pretend disk stops the export at every step and cuts the power at every step, including again while tidying up, and the folder always holds the old export or the new one. The disk interface gained a folder rename for this.

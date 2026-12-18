@@ -4,6 +4,7 @@ import { ColourSourcesContext } from "../colour/ColourPicker";
 import { PalettesPanel } from "../colour/PalettesPanel";
 import { SidePanels } from "../canvas/SidePanels";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
+import { RegionsPanel } from "../canvas/RegionsPanel";
 import { Divider } from "../canvas/Divider";
 import { LayersPanel } from "../canvas/LayersPanel";
 import { LIMITS } from "../canvas/layout";
@@ -114,6 +115,11 @@ export function ProjectScreen({
                     onImport={() => commands.run("canvas.import-reference")}
                   />
                 ),
+              },
+              {
+                key: "regions",
+                label: "Regions",
+                content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
               },
             ]}
           />

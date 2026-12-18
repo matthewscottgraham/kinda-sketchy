@@ -13,6 +13,7 @@ import {
   type Segment,
 } from "@kinda-sketchy/geometry";
 import { gradientEnds } from "./gradient";
+import { pivotPoint, regionHandlePoint, regionHandles } from "./regions";
 import { pointTarget } from "./points";
 import type { ToolOverlay } from "./tools";
 import { HANDLE_SIZE, handlePoint, selectionFrame, visibleHandles } from "./transform";
@@ -38,6 +39,8 @@ export interface OverlayColours {
   grid: string;
   /** The circle showing a brush or eraser's size. */
   ring: string;
+  /** Region outlines. */
+  region: string;
 }
 
 export interface OverlayInput {
@@ -51,6 +54,10 @@ export interface OverlayInput {
   colours: OverlayColours;
   /** Grid spacing in canvas pixels, or null when hidden. */
   grid: number | null;
+  /** The picked region. */
+  region: Id | null;
+  /** Show regions even when the tool does not ask to. */
+  showRegions: boolean;
 }
 
 const boxPath = (r: Rect): Path => transformPath([1, 0, 0, 1, r.x, r.y], rectPath(r.width, r.height));
@@ -131,6 +138,50 @@ function pointMarks(input: OverlayInput): OverlayMark[] {
   return marks;
 }
 
+/** Every region's outline, and the picked one's handles and pivot when the region tool is in use. */
+function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: boolean): OverlayMark[] {
+  const screen = viewMatrix(view);
+  const marks: OverlayMark[] = [];
+  const crisp = (r: Rect): Path => {
+    const a = apply(screen, { x: r.x, y: r.y });
+    const b = apply(screen, { x: r.x + r.width, y: r.y + r.height });
+    const [x, y] = [Math.round(a.x) + 0.5, Math.round(a.y) + 0.5];
+    return boxPath({ x, y, width: Math.round(b.x) - Math.round(a.x), height: Math.round(b.y) - Math.round(a.y) });
+  };
+  for (const r of canvas.regions) {
+    if (r.id === region) continue;
+    marks.push({ path: crisp(r), stroke: colours.region, width: 1, dash: r.include ? [6, 3] : [2, 3] });
+  }
+  const picked = canvas.regions.find((r) => r.id === region);
+  if (!picked) return marks;
+  marks.push({ path: crisp(picked), stroke: colours.handleFill, width: 3 });
+  marks.push({ path: crisp(picked), stroke: colours.selection, width: 1 });
+  if (!editing) return marks;
+  for (const h of regionHandles())
+    marks.push({
+      path: square(apply(screen, regionHandlePoint(picked, h)), HANDLE_SIZE),
+      fill: colours.handleFill,
+      stroke: colours.selection,
+      width: 1,
+    });
+  const pivot = pivotPoint(picked);
+  if (pivot) {
+    const at = apply(screen, pivot);
+    const cross: Path = [
+      { kind: "move", to: { x: at.x - 9, y: at.y } },
+      { kind: "line", to: { x: at.x + 9, y: at.y } },
+      { kind: "move", to: { x: at.x, y: at.y - 9 } },
+      { kind: "line", to: { x: at.x, y: at.y + 9 } },
+    ];
+    marks.push(
+      { path: cross, stroke: colours.handleFill, width: 3 },
+      { path: cross, stroke: colours.selection, width: 1 },
+      { path: dot(at, 4), fill: colours.handleFill, stroke: colours.selection, width: 1 },
+    );
+  }
+  return marks;
+}
+
 export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
@@ -141,6 +192,7 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
       .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
     if (at.length) marks.push({ path: lines(axis, at, size), stroke: colours.guide, width: 1 });
   }
+  if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
   if (tool.points) marks.push(...pointMarks(input));
   else {
     for (const id of selection) {

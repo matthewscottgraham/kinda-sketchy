@@ -2,7 +2,7 @@
 import { createStore } from "zustand/vanilla";
 
 export type DialogId =
-  "commands" | "acknowledgements" | "new-canvas" | "rename-canvas" | "rename-project" | "canvas-settings";
+  "commands" | "acknowledgements" | "new-canvas" | "rename-canvas" | "rename-project" | "canvas-settings" | "export";
 
 export interface View {
   dialog: DialogId | null;

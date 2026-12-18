@@ -13,6 +13,7 @@
     "@kinda-sketchy/brushes": "*",
     "@kinda-sketchy/document": "*",
     "@kinda-sketchy/editor": "*",
+    "@kinda-sketchy/exchange": "*",
     "@kinda-sketchy/geometry": "*",
     "@kinda-sketchy/render": "*",
     "@kinda-sketchy/ui": "*",

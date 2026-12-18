@@ -104,6 +104,12 @@ export const GradientIcon = (p: Props) => (
     <path d="M10 5.5v.01M10 8v.01M10 10.5v.01M12 6.7v.01M12 9.3v.01" />
   </Icon>
 );
+export const RegionIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
+    <path d="M8 6v4M6 8h4" />
+  </Icon>
+);
 export const StarIcon = ({ filled, ...p }: Props & { filled?: boolean }) => (
   <Icon {...p}>
     <path

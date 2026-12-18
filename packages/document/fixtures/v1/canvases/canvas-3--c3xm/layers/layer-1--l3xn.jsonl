@@ -1,0 +1,7 @@
+{"id":"g3xo","type":"group","name":"Arm","opacity":0.5}
+{"id":"s3xp","type":"stroke","in":"g3xo","opacity":0.05,"clip":true,"color":"#29412e","brush":{"id":"pencil","kind":"pencil","size":2.21,"pressure":0.36,"taper":0.79,"opacity":0.36},"seed":3025,"blunt":[false,true],"nodes":[[1374.59,460.55,-7.71,9.35,7.71,-9.35,0.606,1],[1378.87,469.11,7.02,-11.78,-7.02,11.78,0.273,1],[1407.4,475.08,-0.43,0.67,0.43,-0.67,0.922,1]]}
+{"id":"g3xq","type":"group","in":"g3xo","name":"Arm","opacity":0.5,"locked":true}
+{"id":"g3xr","type":"group","name":"Arm","opacity":0.5}
+{"id":"g3xs","type":"group","in":"g3xr","name":"Arm","opacity":0.5}
+{"id":"h3xt","type":"ellipse","in":"g3xs","transform":[1,0,0,1,888.83,138],"width":58.97,"height":277.7,"fill":"#267b6e","strokeWidth":3.88}
+{"id":"g3xu","type":"group","name":"Arm","opacity":0.5}

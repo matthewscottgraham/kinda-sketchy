@@ -1,5 +1,5 @@
 import { newId } from "./ids";
-import type { Canvas, DocumentState, Layer, Palette } from "./types";
+import { DEFAULT_EXPORT, type Canvas, type DocumentState, type Layer, type Palette, type Region } from "./types";
 
 export const createLayer = (name: string): Layer => ({
   id: newId(),
@@ -16,8 +16,27 @@ export const createCanvas = (width: number, height: number): Canvas => ({
   height,
   background: "#ffffff",
   guides: [],
+  regions: [],
+  export: DEFAULT_EXPORT,
   layers: [createLayer("Layer 1")],
 });
+
+/** A region around a box, rounded out to whole pixels. */
+export function createRegion(name: string, box: { x: number; y: number; width: number; height: number }): Region {
+  const x = Math.floor(box.x);
+  const y = Math.floor(box.y);
+  return {
+    id: newId(),
+    name,
+    tags: [],
+    x,
+    y,
+    width: Math.max(1, Math.ceil(box.x + box.width) - x),
+    height: Math.max(1, Math.ceil(box.y + box.height) - y),
+    trim: false,
+    include: true,
+  };
+}
 
 export const createProject = (name: string): DocumentState => ({
   project: { id: newId(), name, colorSpace: "srgb", canvases: [], palettes: [] },

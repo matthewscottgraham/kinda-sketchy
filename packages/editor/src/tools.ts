@@ -36,6 +36,7 @@ import { widthTool } from "./width";
 import { eyedropperTool } from "./eyedropper";
 import { gradientTool, type GradientChoice } from "./gradient";
 import { fillTool } from "./fill";
+import { regionTool } from "./regions";
 import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
 import { pointTool } from "./points";
@@ -100,6 +101,9 @@ export interface ToolContext {
   /** Points picked on the object whose points are being edited, by their place in its list. */
   points(): readonly number[];
   selectPoints(indexes: readonly number[]): void;
+  /** The picked region, which the region tool and the regions panel share. */
+  region(): Id | null;
+  selectRegion(id: Id | null): void;
   /** Edits with the same gesture become one undo step. */
   edit(edit: Edit<Canvas>, gesture?: string): void;
   /** The layer new objects go into, or a reason they cannot. */
@@ -147,6 +151,8 @@ export interface ToolOverlay {
   gradient?: boolean;
   /** The colour the eyedropper would pick up here. */
   sample?: { at: Point; colour: string | null } | null;
+  /** Show every region, with the picked one's handles and pivot. */
+  regions?: boolean;
 }
 
 /** What the pointer would do if pressed here, shown by its shape. */
@@ -187,6 +193,7 @@ export type ToolId =
   | "eyedropper"
   | "gradient"
   | "fill"
+  | "region"
   | Shape["type"];
 
 /** Clicks within this many screen pixels of a thin line still hit it. */
@@ -603,6 +610,7 @@ export function createTool(id: ToolId): Tool {
   if (id === "eyedropper") return eyedropperTool();
   if (id === "gradient") return gradientTool();
   if (id === "fill") return fillTool();
+  if (id === "region") return regionTool();
   return shapeTool(id);
 }
 

@@ -13,7 +13,7 @@ import {
 } from "@kinda-sketchy/document";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave, type SaveState } from "./autosave";
-import type { ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
+import type { ExportStorage, ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
 
 /** Something only the user can decide. Closing the dialog chooses `cancel`. */
 export interface Question {
@@ -63,6 +63,8 @@ export interface Workspace {
   /** Copies pictures into the open project. Reports problems itself and returns what was copied. */
   importReferences(): Promise<ImportedReference[]>;
   readReference(file: string): Promise<Uint8Array>;
+  /** Writing exported images. These do not touch the project's own files, so they run alongside saving. */
+  exports: ExportStorage;
   selectCanvas(id: Id): void;
   answer(answer: string): void;
   dismissError(): void;
@@ -334,6 +336,21 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
       return made;
     },
     readReference: (file) => storage.readReference(file),
+    exports: {
+      exportFolder: (name) => storage.exportFolder(name),
+      chooseExportFolder: async () => {
+        let chosen: string | null = null;
+        await alone(async () => {
+          chosen = await storage.chooseExportFolder();
+        });
+        return chosen;
+      },
+      beginExport: (name) => storage.beginExport(name),
+      writeExportFile: (file, png) => storage.writeExportFile(file, png),
+      finishExport: (manifest) => storage.finishExport(manifest),
+      cancelExport: () => storage.cancelExport(),
+      showExport: (name) => storage.showExport(name),
+    },
     selectCanvas: (id) => change({ canvas: id }),
     answer(answer) {
       store.setState({ question: null });

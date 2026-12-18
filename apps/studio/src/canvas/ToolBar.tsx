@@ -15,6 +15,7 @@ import {
   PointIcon,
   PolygonIcon,
   RectangleIcon,
+  RegionIcon,
   SelectIcon,
   SplitIcon,
 } from "@kinda-sketchy/ui";
@@ -43,6 +44,7 @@ const ICONS: Record<string, ReactNode> = {
   eyedropper: <EyedropperIcon />,
   gradient: <GradientIcon />,
   fill: <FillIcon />,
+  region: <RegionIcon />,
   rect: <RectangleIcon />,
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
@@ -212,6 +214,13 @@ export function ToolBar({
           <span className="tool-hint">
             Click to pick up a colour for fills and brushes. Shift-click picks it for outlines.
           </span>
+        ) : tool === "region" ? (
+          <>
+            <span className="tool-hint">Drag out a region, then drag its edges or its pivot.</span>
+            <button type="button" className="small" onClick={() => commands.run("canvas.export")}>
+              Export…
+            </button>
+          </>
         ) : tool === "width" ? (
           <span className="tool-hint">Drag away from a stroke to widen it there, towards it to narrow it.</span>
         ) : (

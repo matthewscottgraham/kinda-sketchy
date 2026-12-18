@@ -3,7 +3,20 @@ import type { Draft } from "immer";
 import type { Edit } from "./history";
 import { multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
-import type { Canvas, CanvasEntry, Group, Guide, Id, KnownObject, Layer, Palette, Project, SceneObject } from "./types";
+import type {
+  Canvas,
+  CanvasEntry,
+  ExportSettings,
+  Group,
+  Guide,
+  Id,
+  KnownObject,
+  Layer,
+  Palette,
+  Project,
+  Region,
+  SceneObject,
+} from "./types";
 
 const find = <T extends { id: Id }>(list: T[], id: Id): T => {
   const item = list.find((x) => x.id === id);
@@ -235,6 +248,36 @@ export const deleteGuides = (ids: readonly Id[]): Edit<Canvas> => ({
   change: (c) => {
     c.guides = c.guides.filter((g) => !ids.includes(g.id));
   },
+});
+
+export const addRegion = (region: Region, at?: number): Edit<Canvas> => ({
+  label: "Add Region",
+  change: (c) => void c.regions.splice(at ?? c.regions.length, 0, region as Draft<Region>),
+});
+
+/** Any change to one region: its box, name, pivot, scope or switches. */
+export const changeRegion = (label: string, id: Id, change: (r: Draft<Region>) => void): Edit<Canvas> => ({
+  label,
+  change: (c) => change(find(c.regions, id)),
+});
+
+export const deleteRegions = (ids: readonly Id[]): Edit<Canvas> => ({
+  label: ids.length === 1 ? "Delete Region" : "Delete Regions",
+  change: (c) => {
+    c.regions = c.regions.filter((r) => !ids.includes(r.id));
+  },
+});
+
+export const moveRegion = (id: Id, to: number): Edit<Canvas> => ({
+  label: "Move Region",
+  change: (c) => {
+    if (to >= 0 && to < c.regions.length) c.regions.splice(to, 0, cutOut(c.regions, id));
+  },
+});
+
+export const setExportSettings = (settings: ExportSettings): Edit<Canvas> => ({
+  label: "Change Export Settings",
+  change: (c) => void (c.export = settings),
 });
 
 export const addPalette = (palette: Palette, at?: number): Edit<Project> => ({

@@ -66,6 +66,7 @@ const CURSORS: Record<ToolId, string> = {
   eyedropper: "crosshair",
   gradient: "crosshair",
   fill: "crosshair",
+  region: "crosshair",
 };
 
 /** Tools where holding Alt picks up a colour instead. Shape tools use Alt to draw from the middle. */
@@ -168,6 +169,8 @@ export function CanvasPane({
       select: (ids) => editing.select(index, ids),
       points: () => editing.store.getState().panes[index]?.points ?? [],
       selectPoints: (indexes) => editing.selectPoints(index, indexes),
+      region: () => editing.store.getState().panes[index]?.region ?? null,
+      selectRegion: (region) => editing.selectRegion(index, region),
       snapping: () => {
         const { snap, grid } = live.current.prefs;
         return { enabled: snap, grid: grid.show ? grid.size : null };
@@ -244,6 +247,8 @@ export function CanvasPane({
         tool: active.overlay(),
         colours: overlay,
         grid: pr.grid.show ? pr.grid.size : null,
+        region: p.region,
+        showRegions: pr.regions,
       }).map((m) => ({
         ...m,
         path: transformPath(ratio, m.path),

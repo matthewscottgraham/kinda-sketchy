@@ -5,5 +5,8 @@ description = "Saves a project's files as one step, so an interruption never lea
 license = "GPL-3.0-or-later"
 edition = "2024"
 
+[dependencies]
+serde_json = "1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

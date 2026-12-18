@@ -1,4 +1,0 @@
-{"id":"g3xq","type":"group","name":"Arm","opacity":0.5,"locked":true}
-{"id":"r3xr","type":"reference","in":"g3xq","transform":[0.53,0,0,0.53,761.92,240.53],"opacity":0.39,"locked":true,"clip":true,"file":"sketch-20--00000000016dc3fd.png","width":1318,"height":1875}
-{"id":"s3xs","type":"stroke","in":"g3xq","color":"#73e0ed","brush":{"id":"pencil","kind":"pencil","size":7.13,"pressure":0.57,"taper":0.67,"opacity":0.04},"seed":3028,"nodes":[[18.74,34.89,11.89,-9.66,-11.89,9.66,0.623,1],[0.39,16.26,-4.46,-12.67,4.46,12.67,0.899,1],[-20.5,1.47,0.88,-10.42,-0.88,10.42,0.049,1]]}
-{"id":"h3xt","type":"ellipse","in":"g3xq","transform":[1,0,0,1,888.83,138],"clip":true,"width":58.97,"height":277.7,"fill":"#267b6e","strokeWidth":3.88}

@@ -7,6 +7,7 @@ export * from "./gradient";
 export * from "./hit";
 export * from "./overlay";
 export * from "./points";
+export * from "./regions";
 export * from "./snap";
 export * from "./tools";
 export * from "./transform";

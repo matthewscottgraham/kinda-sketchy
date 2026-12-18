@@ -215,8 +215,11 @@ describe("tools", () => {
         snap: "#f0f",
         grid: "#eee",
         ring: "#000",
+        region: "#0f0",
       },
       grid: null,
+      region: null,
+      showRegions: false,
     });
     expect(marks).toHaveLength(1);
     expect(marks[0]!.path[0]).toEqual({ kind: "move", to: { x: 20, y: 20 } });
