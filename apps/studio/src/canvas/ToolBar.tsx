@@ -2,7 +2,10 @@
 import { changeObject, newId, type Canvas, type Edit, type KnownObject } from "@kinda-sketchy/document";
 import type { Style } from "@kinda-sketchy/editor";
 import {
+  BrushIcon,
   EllipseIcon,
+  EraserIcon,
+  WidthIcon,
   HandIcon,
   LassoIcon,
   LineIcon,
@@ -20,12 +23,17 @@ import { shortcutLabel } from "../commands/shortcuts";
 import type { OpenProject } from "../project/workspace";
 import { IS_MAC } from "../shell/platform";
 import { ArrangeFields } from "./ArrangeFields";
+import { BrushOptions, EraserOptions } from "./BrushOptions";
+import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
 
 const ICONS: Record<string, ReactNode> = {
   select: <SelectIcon />,
   point: <PointIcon />,
   lasso: <LassoIcon />,
+  brush: <BrushIcon />,
+  eraser: <EraserIcon />,
+  width: <WidthIcon />,
   rect: <RectangleIcon />,
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
@@ -52,10 +60,12 @@ const LABELS: Record<Field, string> = {
 export function ToolBar({
   project,
   editing,
+  brushes,
   commands,
 }: {
   project: OpenProject;
   editing: Editing;
+  brushes: Brushes;
   commands: Commands;
 }) {
   const tool = useStore(editing.store, (s) => s.tool);
@@ -84,6 +94,75 @@ export function ToolBar({
   const [lastFill, setLastFill] = useState(style.fill ?? "#c77b58");
   const [lastStroke, setLastStroke] = useState(style.stroke ?? "#4b3d44");
 
+  // Kept as an element rather than a component, so the inputs keep focus while dragging through colours.
+  const shapeOptions = (
+    <>
+      <label className="swatch-field">
+        <input
+          type="checkbox"
+          checked={style.fill !== null}
+          onChange={(e) => set("fill", e.target.checked ? lastFill : null)}
+        />
+        Fill
+        <input
+          type="color"
+          aria-label="Fill colour"
+          value={style.fill ?? lastFill}
+          {...control}
+          onChange={(e) => {
+            setLastFill(e.target.value);
+            set("fill", e.target.value);
+          }}
+        />
+      </label>
+      <label className="swatch-field">
+        <input
+          type="checkbox"
+          checked={style.stroke !== null}
+          onChange={(e) => set("stroke", e.target.checked ? lastStroke : null)}
+        />
+        Outline
+        <input
+          type="color"
+          aria-label="Outline colour"
+          value={style.stroke ?? lastStroke}
+          {...control}
+          onChange={(e) => {
+            setLastStroke(e.target.value);
+            set("stroke", e.target.value);
+          }}
+        />
+      </label>
+      <label className="number-field">
+        Width
+        <input
+          type="number"
+          min={0.25}
+          max={500}
+          step={0.25}
+          value={style.strokeWidth}
+          {...control}
+          onChange={(e) => e.target.valueAsNumber > 0 && set("strokeWidth", e.target.valueAsNumber)}
+        />
+      </label>
+      <label className="number-field">
+        Sides
+        <input
+          type="number"
+          min={3}
+          max={100}
+          step={1}
+          value={style.sides}
+          {...control}
+          onChange={(e) => {
+            const n = Math.round(e.target.valueAsNumber);
+            if (n >= 3 && n <= 100) set("sides", n);
+          }}
+        />
+      </label>
+    </>
+  );
+
   return (
     <div className="tool-bar" role="toolbar" aria-label="Tools">
       <div className="segmented tools">
@@ -105,69 +184,15 @@ export function ToolBar({
         })}
       </div>
       <div className="tool-options">
-        <label className="swatch-field">
-          <input
-            type="checkbox"
-            checked={style.fill !== null}
-            onChange={(e) => set("fill", e.target.checked ? lastFill : null)}
-          />
-          Fill
-          <input
-            type="color"
-            aria-label="Fill colour"
-            value={style.fill ?? lastFill}
-            {...control}
-            onChange={(e) => {
-              setLastFill(e.target.value);
-              set("fill", e.target.value);
-            }}
-          />
-        </label>
-        <label className="swatch-field">
-          <input
-            type="checkbox"
-            checked={style.stroke !== null}
-            onChange={(e) => set("stroke", e.target.checked ? lastStroke : null)}
-          />
-          Outline
-          <input
-            type="color"
-            aria-label="Outline colour"
-            value={style.stroke ?? lastStroke}
-            {...control}
-            onChange={(e) => {
-              setLastStroke(e.target.value);
-              set("stroke", e.target.value);
-            }}
-          />
-        </label>
-        <label className="number-field">
-          Width
-          <input
-            type="number"
-            min={0.25}
-            max={500}
-            step={0.25}
-            value={style.strokeWidth}
-            {...control}
-            onChange={(e) => e.target.valueAsNumber > 0 && set("strokeWidth", e.target.valueAsNumber)}
-          />
-        </label>
-        <label className="number-field">
-          Sides
-          <input
-            type="number"
-            min={3}
-            max={100}
-            step={1}
-            value={style.sides}
-            {...control}
-            onChange={(e) => {
-              const n = Math.round(e.target.valueAsNumber);
-              if (n >= 3 && n <= 100) set("sides", n);
-            }}
-          />
-        </label>
+        {tool === "brush" ? (
+          <BrushOptions brushes={brushes} />
+        ) : tool === "eraser" ? (
+          <EraserOptions brushes={brushes} />
+        ) : tool === "width" ? (
+          <span className="tool-hint">Drag away from a stroke to widen it there, towards it to narrow it.</span>
+        ) : (
+          shapeOptions
+        )}
       </div>
       <ArrangeFields project={project} editing={editing} />
       <button

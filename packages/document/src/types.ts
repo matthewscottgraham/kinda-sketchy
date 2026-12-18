@@ -78,6 +78,11 @@ export interface PathShape extends ObjectBase, Paint {
   readonly nodes: readonly PathNode[];
   /** Joins the last point back to the first. */
   readonly closed: boolean;
+  /**
+   * Closed outlines inside it that are left empty, such as the middle of a letter O. They turn the opposite way to
+   * the outline around them, so the non-zero rule leaves them unfilled.
+   */
+  readonly holes: readonly (readonly PathNode[])[];
 }
 
 export interface Group extends ObjectBase {
@@ -99,19 +104,34 @@ export interface StrokeNode {
   readonly width: number;
 }
 
+/** How a stroke is drawn: a solid inked line, soft pencil marks, or a flat wash of colour. */
+export type BrushKind = "ink" | "pencil" | "colour";
+
 /** A copy of the settings the stroke was drawn with, so changing a brush does not change old drawings. */
 export interface BrushSettings {
+  /** The preset it came from. */
   readonly id: string;
+  readonly kind: BrushKind;
+  /** The widest the line gets, in canvas pixels, before the stroke's transform. */
   readonly size: number;
+  /** How much pressure, or speed with a mouse, changes the width. 0 keeps it even, 1 lets it reach nothing. */
+  readonly pressure: number;
+  /** How much the ends narrow to a point, from 0, round ends, to 1. */
+  readonly taper: number;
+  /** 0 to 1. Overlapping parts of one stroke do not build up. */
+  readonly opacity: number;
   readonly extra?: Extra;
 }
-
 export interface Stroke extends ObjectBase {
   readonly type: "stroke";
   readonly color: string;
   readonly brush: BrushSettings;
   /** Makes the texture the same on every redraw. */
   readonly seed: number;
+  /** How far along the original stroke this one begins, so the texture does not jump when a stroke is cut. */
+  readonly start: number;
+  /** Ends left by cutting, at the start and the end. They stay round instead of tapering. */
+  readonly blunt: readonly [boolean, boolean];
   readonly nodes: readonly StrokeNode[];
 }
 

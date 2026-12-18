@@ -35,6 +35,8 @@ export interface OverlayColours {
   guide: string;
   snap: string;
   grid: string;
+  /** The circle showing a brush or eraser's size. */
+  ring: string;
 }
 
 export interface OverlayInput {
@@ -185,6 +187,24 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
     const [first, ...rest] = tool.lasso.map((p) => apply(screen, p));
     marks.push(
       dashed([{ kind: "move", to: first! }, ...rest.map((to): Segment => ({ kind: "line", to })), { kind: "close" }]),
+    );
+  }
+  for (const d of tool.dots ?? []) {
+    const at = dot(apply(screen, d.at), d.picked ? 4 : 3);
+    marks.push({
+      path: at,
+      fill: d.picked ? colours.selection : colours.handleFill,
+      stroke: colours.selection,
+      width: 1,
+    });
+  }
+  if (tool.ring) {
+    // A light ring under a thin dark one, so it shows on any colour.
+    const r = Math.max(2, tool.ring.radius * view.zoom);
+    const circle = dot(apply(screen, tool.ring.at), r);
+    marks.push(
+      { path: circle, stroke: colours.handleFill, width: 3 },
+      { path: circle, stroke: colours.ring, width: 1 },
     );
   }
   return marks;

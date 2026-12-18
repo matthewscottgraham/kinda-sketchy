@@ -6,6 +6,7 @@ import {
   type KnownObject,
   type Layer,
   type SceneObject,
+  type Stroke,
 } from "@kinda-sketchy/document";
 import {
   invert,
@@ -16,7 +17,9 @@ import {
   type Path,
   type Rect,
 } from "@kinda-sketchy/geometry";
+import { pencilStamps, STAMP_PIXELS, stampTexture, strokeOutline } from "@kinda-sketchy/brushes";
 import type * as CK from "canvaskit-wasm";
+import { toCkPath } from "./merge";
 
 /** Something drawn over the artwork in screen pixels, such as a selection outline. Never part of an export. */
 export interface Mark {
@@ -44,6 +47,11 @@ export interface Frame {
   look: Look;
   /** A shape being drawn, shown on top until it is added. */
   preview?: { object: KnownObject; matrix: Matrix } | null;
+  /**
+   * A stroke being drawn. It changes every frame, so it is drawn over the kept picture of the artwork
+   * instead of being part of it. `matrix` takes it to canvas pixels.
+   */
+  live?: { object: KnownObject; matrix: Matrix } | null;
   marks: readonly Mark[];
 }
 
@@ -60,6 +68,12 @@ export interface Renderer {
   dispose(): void;
 }
 
+/** Something kept ready to draw, freed when its object is gone. */
+interface Drawing {
+  draw(c: CK.Canvas, opacity: number): void;
+  free(): void;
+}
+
 const ck3x3 = ([a, b, c, d, e, f]: Matrix) => [a, c, e, b, d, f, 0, 0, 1];
 
 export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer {
@@ -67,24 +81,18 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
   let content: CK.Surface | null = null;
   let picture: { image: CK.Image; canvas: Canvas; view: Matrix; look: Look; preview: Frame["preview"] } | null = null;
   const paths = new Map<SceneObject, CK.Path>();
+  const strokes = new Map<SceneObject, Drawing>();
   const used = new Set<SceneObject>();
   const paints = new Map<string, CK.Paint>();
   const checkers = new Map<string, CK.Shader>();
   const scratch = new ck.Paint();
   scratch.setAntiAlias(true);
 
+  let stamps: CK.Image | null = null;
+
   const contentSurface = () => (content ??= screen.makeSurface(screen.imageInfo()));
 
-  function toCk(path: Path): CK.Path {
-    const builder = new ck.PathBuilder();
-    for (const s of path) {
-      if (s.kind === "move") builder.moveTo(s.to.x, s.to.y);
-      else if (s.kind === "line") builder.lineTo(s.to.x, s.to.y);
-      else if (s.kind === "cubic") builder.cubicTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
-      else builder.close();
-    }
-    return builder.detachAndDelete();
-  }
+  const toCk = (path: Path) => toCkPath(ck, path);
 
   function pathOf(o: SceneObject): CK.Path | null {
     used.add(o);
@@ -95,6 +103,96 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
       made = toCk(outline);
       paths.set(o, made);
     }
+    return made;
+  }
+
+  /** The four pencil mark shapes, made the first time a pencil stroke is drawn. */
+  function stampImage(): CK.Image {
+    if (stamps) return stamps;
+    const info = {
+      width: STAMP_PIXELS * 4,
+      height: STAMP_PIXELS,
+      colorType: ck.ColorType.RGBA_8888,
+      alphaType: ck.AlphaType.Premul,
+      colorSpace: ck.ColorSpace.SRGB,
+    };
+    const raw = ck.MakeImage(info, stampTexture(), STAMP_PIXELS * 16)!;
+    stamps = raw.makeCopyWithDefaultMipmaps();
+    raw.delete();
+    return stamps;
+  }
+
+  /** Builds what is needed to draw a stroke. The caller frees it. */
+  function makeStroke(o: Stroke): Drawing {
+    const color = ck.parseColorString(o.color);
+    const p = new ck.Paint();
+    p.setAntiAlias(true);
+    if (o.brush.kind === "pencil") {
+      const list = pencilStamps(o);
+      const src = new Float32Array(list.length * 4);
+      const xf = new Float32Array(list.length * 4);
+      const colors = new Uint32Array(list.length);
+      const D = STAMP_PIXELS;
+      list.forEach((m, i) => {
+        const scale = m.size / D;
+        const [cos, sin] = [Math.cos(m.angle) * scale, Math.sin(m.angle) * scale];
+        src.set([m.shape * D, 0, (m.shape + 1) * D, D], i * 4);
+        // Turn and scale around the middle of the mark.
+        xf.set([cos, sin, m.x - (cos * D) / 2 + (sin * D) / 2, m.y - (sin * D) / 2 - (cos * D) / 2], i * 4);
+        colors[i] = ((Math.round(Math.min(1, m.alpha) * 255) << 24) | 0xffffff) >>> 0;
+      });
+      const tint = ck.ColorFilter.MakeMatrix([
+        0,
+        0,
+        0,
+        0,
+        color[0]!,
+        0,
+        0,
+        0,
+        0,
+        color[1]!,
+        0,
+        0,
+        0,
+        0,
+        color[2]!,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]);
+      p.setColorFilter(tint);
+      tint.delete();
+      const image = stampImage();
+      const sampling = { filter: ck.FilterMode.Linear, mipmap: ck.MipmapMode.Linear };
+      return {
+        draw(c, opacity) {
+          withOpacity(c, opacity, () => c.drawAtlas(image, src, xf, p, ck.BlendMode.Modulate, colors, sampling));
+        },
+        free: () => p.delete(),
+      };
+    }
+    const path = toCk(strokeOutline(o));
+    const alpha = color[3]! * o.brush.opacity;
+    return {
+      draw(c, opacity) {
+        p.setColor(color);
+        p.setAlphaf(alpha * opacity);
+        c.drawPath(path, p);
+      },
+      free() {
+        path.delete();
+        p.delete();
+      },
+    };
+  }
+
+  function strokeOf(o: Stroke): Drawing {
+    used.add(o);
+    let made = strokes.get(o);
+    if (!made) strokes.set(o, (made = makeStroke(o)));
     return made;
   }
 
@@ -120,10 +218,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
   }
 
   /** The paints an object is drawn with, in order. */
-  function paintsOf(o: KnownObject): CK.Paint[] {
+  function paintsOf(o: Exclude<KnownObject, Stroke>): CK.Paint[] {
     switch (o.type) {
-      case "stroke":
-        return [paint(o.color, "stroke", o.brush.size, true)];
       case "line":
         return [paint(o.stroke, "stroke", o.strokeWidth, true)];
       case "group":
@@ -153,6 +249,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
     c.concat(ck3x3(o.transform));
     if (o.type === "group")
       withOpacity(c, o.opacity, () => o.children.forEach((child) => drawObject(c, child, matrix, visible)));
+    else if (o.type === "stroke") strokeOf(o).draw(c, o.opacity);
     else {
       const path = pathOf(o);
       const list = paintsOf(o);
@@ -248,9 +345,25 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
         path.delete();
         paths.delete(o);
       }
+    for (const [o, drawn] of strokes)
+      if (!used.has(o)) {
+        drawn.free();
+        strokes.delete(o);
+      }
     used.clear();
     picture?.image.delete();
     picture = { image: target.makeImageSnapshot(), canvas, view, look, preview: frame.preview };
+  }
+
+  function drawLive(c: CK.Canvas, frame: Frame) {
+    const { object, matrix } = frame.live!;
+    if (object.type !== "stroke") return;
+    c.save();
+    c.concat(ck3x3(multiply(frame.view, matrix)));
+    const drawn = makeStroke(object);
+    drawn.draw(c, object.opacity);
+    drawn.free();
+    c.restore();
   }
 
   function drawMarks(c: CK.Canvas, marks: readonly Mark[]) {
@@ -295,6 +408,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
         c.drawImage(picture!.image, 0, 0, null);
         spent = performance.now() - start;
       }
+      if (frame.live) drawLive(c, frame);
       drawMarks(c, frame.marks);
       screen.flush();
       return spent;
@@ -307,11 +421,14 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface): Renderer 
       picture = null;
     },
     get held() {
-      return paths.size;
+      return paths.size + strokes.size;
     },
     dispose() {
       for (const path of paths.values()) path.delete();
       paths.clear();
+      for (const drawn of strokes.values()) drawn.free();
+      strokes.clear();
+      stamps?.delete();
       for (const p of paints.values()) p.delete();
       for (const s of checkers.values()) s.delete();
       scratch.delete();

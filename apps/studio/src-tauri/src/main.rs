@@ -1,6 +1,7 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod pen;
 mod project;
 mod recent;
 
@@ -8,6 +9,10 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(project::Projects::default())
+        .setup(|app| {
+            pen::install(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             project::new_project,
             project::pick_project,

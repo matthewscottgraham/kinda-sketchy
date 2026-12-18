@@ -89,6 +89,10 @@ export const MENUS: MenuGroup[] = [
       { command: "object.rotate-clockwise" },
       { command: "object.rotate-anticlockwise" },
       "separator",
+      { command: "stroke.smooth" },
+      { command: "stroke.simplify" },
+      { command: "stroke.outline" },
+      "separator",
       { submenu: align },
       "separator",
       { command: "object.forward" },
@@ -99,9 +103,16 @@ export const MENUS: MenuGroup[] = [
   },
   {
     title: "Tools",
-    entries: ["select", "point", "lasso", "rect", "ellipse", "polygon", "line", "hand"].map((t) => ({
-      command: `tool.${t}`,
-    })),
+    entries: [
+      ...["select", "point", "lasso", "brush", "eraser", "width", "rect", "ellipse", "polygon", "line", "hand"].map(
+        (t) => ({
+          command: `tool.${t}`,
+        }),
+      ),
+      "separator",
+      { command: "brush.smaller" },
+      { command: "brush.larger" },
+    ],
   },
   {
     title: "View",

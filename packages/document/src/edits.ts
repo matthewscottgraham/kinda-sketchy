@@ -118,6 +118,15 @@ export const replaceObject = (label: string, object: KnownObject): Edit<Canvas> 
   },
 });
 
+/** Puts any number of objects where one was, such as the pieces of a cut stroke. None deletes it. */
+export const replaceWith = (label: string, id: Id, pieces: readonly SceneObject[]): Edit<Canvas> => ({
+  label,
+  change: (c) => {
+    const { list, index } = home(c, id);
+    list.splice(index, 1, ...(pieces as Draft<SceneObject>[]));
+  },
+});
+
 /** Puts each copy just above the object it was copied from. */
 export const addAbove = (label: string, copies: readonly { above: Id; object: SceneObject }[]): Edit<Canvas> => ({
   label,

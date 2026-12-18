@@ -48,10 +48,27 @@ function pointFrom(row: unknown): PathNode {
   return { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY! };
 }
 
+const isBlunt = (v: unknown): v is [boolean, boolean] =>
+  Array.isArray(v) && v.length === 2 && v.every((b) => typeof b === "boolean");
+const BRUSH = ["id", "kind", "size", "pressure", "taper", "opacity"];
+const isKind = (v: unknown): v is BrushSettings["kind"] => v === "ink" || v === "pencil" || v === "colour";
+const brushTo = (b: BrushSettings): Json => ({
+  id: b.id,
+  kind: b.kind,
+  size: fine(b.size),
+  pressure: fine(b.pressure),
+  taper: fine(b.taper),
+  opacity: b.opacity === 1 ? undefined : fine(b.opacity),
+  ...b.extra,
+});
 const brushFrom = (json: Json): BrushSettings => ({
   id: field(json, "id", is.text),
+  kind: field(json, "kind", isKind),
   size: field(json, "size", is.size),
-  ...extraOf(json, ["id", "size"]),
+  pressure: field(json, "pressure", is.share),
+  taper: field(json, "taper", is.share),
+  opacity: field(json, "opacity", is.share, 1),
+  ...extraOf(json, BRUSH),
 });
 
 type Kinds = { [K in KnownObject["type"]]: Kind<Extract<KnownObject, { type: K }>> };
@@ -63,11 +80,13 @@ const KINDS: Kinds = {
     read: (_, base): Group => ({ type: "group", ...base, children: [] }),
   },
   stroke: {
-    fields: ["color", "brush", "seed", "nodes"],
+    fields: ["color", "brush", "seed", "start", "blunt", "nodes"],
     write: (o) => ({
       color: o.color,
-      brush: { id: o.brush.id, size: fine(o.brush.size), ...o.brush.extra },
+      brush: brushTo(o.brush),
       seed: o.seed,
+      start: o.start ? px(o.start) : undefined,
+      blunt: o.blunt[0] || o.blunt[1] ? o.blunt : undefined,
       nodes: o.nodes.map(nodeTo),
     }),
     read: (json, base) => ({
@@ -76,6 +95,8 @@ const KINDS: Kinds = {
       color: field(json, "color", is.color),
       brush: brushFrom(field(json, "brush", is.record)),
       seed: field(json, "seed", is.number),
+      start: field(json, "start", is.positive, 0),
+      blunt: field(json, "blunt", isBlunt, [false, false] as const),
       nodes: field(json, "nodes", is.list).map(nodeFrom),
     }),
   },
@@ -116,13 +137,22 @@ const KINDS: Kinds = {
     }),
   },
   path: {
-    fields: ["closed", "nodes", ...PAINT],
-    write: (o) => ({ closed: o.closed || undefined, nodes: o.nodes.map(pointTo), ...paintTo(o) }),
+    fields: ["closed", "nodes", "holes", ...PAINT],
+    write: (o) => ({
+      closed: o.closed || undefined,
+      nodes: o.nodes.map(pointTo),
+      holes: o.holes.length ? o.holes.map((h) => h.map(pointTo)) : undefined,
+      ...paintTo(o),
+    }),
     read: (json, base) => ({
       type: "path",
       ...base,
       closed: field(json, "closed", is.flag, false),
       nodes: field(json, "nodes", is.list).map(pointFrom),
+      holes: field(json, "holes", is.list, []).map((h) => {
+        if (!Array.isArray(h)) throw new ShapeError('"holes" is not valid');
+        return h.map(pointFrom);
+      }),
       ...paintFrom(json),
     }),
   },

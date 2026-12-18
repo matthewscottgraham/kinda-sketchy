@@ -64,6 +64,33 @@ export const LassoIcon = (p: Props) => (
     <path d="M5.5 11.5c-.5 1-.3 2.2.8 2.5" />
   </Icon>
 );
+export const BrushIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M13.5 2.5 7.5 9" />
+    <path d="M7.5 9c-1.2-.6-2.6 0-3 1.3-.4 1.4-.9 2.4-2.5 3.2 2.6.6 5 .1 5.9-1.4.6-1 .5-2.2-.4-3.1z" />
+  </Icon>
+);
+export const EraserIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M9.5 2.5 14 7l-6.5 6.5H4.5L2 11z" />
+    <path d="M6 6l4.5 4.5" />
+    <path d="M7.5 13.5H14" />
+  </Icon>
+);
+export const WidthIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M2 11c3-1 4-6 6-6s3 5 6 6" />
+    <path d="M8 2.5v1.5M8 8.5v5M6.5 12l1.5 1.5L9.5 12" />
+  </Icon>
+);
+export const StarIcon = ({ filled, ...p }: Props & { filled?: boolean }) => (
+  <Icon {...p}>
+    <path
+      d="M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z"
+      fill={filled ? "currentColor" : "none"}
+    />
+  </Icon>
+);
 export const RectangleIcon = (p: Props) => (
   <Icon {...p}>
     <rect x="2.5" y="3.5" width="11" height="9" rx="0.5" />

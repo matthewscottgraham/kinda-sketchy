@@ -50,7 +50,7 @@ export function outlineOf(o: SceneObject): Path | null {
     case "line":
       return linePath({ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 });
     case "path":
-      return pathOfNodes(o.nodes, o.closed);
+      return [...pathOfNodes(o.nodes, o.closed), ...o.holes.flatMap((h) => pathOfNodes(h, true))];
     case "stroke":
       return strokePath(o);
     default:
@@ -62,7 +62,7 @@ export function outlineOf(o: SceneObject): Path | null {
 export function lineWidthOf(o: SceneObject): number {
   switch (o.type) {
     case "stroke":
-      return o.brush.size;
+      return o.brush.size * Math.max(1, ...o.nodes.map((n) => n.width));
     case "line":
       return o.strokeWidth;
     case "rect":

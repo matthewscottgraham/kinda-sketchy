@@ -6,6 +6,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject, Workspace } from "../project/workspace";
 import { CanvasPane } from "./CanvasPane";
 import { Divider } from "./Divider";
+import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
 import { LIMITS, type LayoutStore } from "./layout";
 import type { CanvasPreferences } from "./preferences";
@@ -14,13 +15,14 @@ interface Props {
   project: OpenProject;
   workspace: Workspace;
   editing: Editing;
+  brushes: Brushes;
   preferences: StoreApi<CanvasPreferences>;
   layout: LayoutStore;
   loadKit: () => Promise<CanvasKit>;
   theme: string;
 }
 
-export function Stage({ project, workspace, editing, preferences, layout, loadKit, theme }: Props) {
+export function Stage({ project, workspace, editing, brushes, preferences, layout, loadKit, theme }: Props) {
   const [kit, setKit] = useState<CanvasKit | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const panes = useStore(editing.store, (s) => s.panes.length);
@@ -70,6 +72,7 @@ export function Stage({ project, workspace, editing, preferences, layout, loadKi
             project={project}
             workspace={workspace}
             editing={editing}
+            brushes={brushes}
             preferences={preferences}
             theme={theme}
           />

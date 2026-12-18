@@ -10,6 +10,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@kinda-sketchy/brushes": "*",
     "@kinda-sketchy/document": "*",
     "@kinda-sketchy/editor": "*",
     "@kinda-sketchy/geometry": "*",

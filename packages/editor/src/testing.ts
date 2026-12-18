@@ -1,5 +1,6 @@
 // A document with one canvas and a tool context over it like the app's, for tests.
 import { createCanvas, createDocument, createProject, type KnownObject } from "@kinda-sketchy/document";
+import { PRESETS } from "@kinda-sketchy/brushes";
 import type { Pointer, ToolContext } from "./tools";
 import type { View } from "./view";
 
@@ -12,6 +13,7 @@ function setup() {
   let points: readonly number[] = [];
   let view: View = { x: 0, y: 0, zoom: 2 };
   const told: string[] = [];
+  const eraser = { mode: "cut" as "cut" | "object", size: 10 };
   const snap = { enabled: false, grid: null as number | null };
   const ctx: ToolContext = {
     canvas: () => doc.state.canvases[canvas.id]!,
@@ -26,10 +28,12 @@ function setup() {
     edit: (edit, gesture) => doc.editCanvas(canvas.id, edit, gesture),
     targetLayer: () => ({ id: doc.state.canvases[canvas.id]!.layers[0]!.id }),
     style: () => ({ fill: "#336699", stroke: null, strokeWidth: 2, sides: 6 }),
+    brush: () => ({ settings: PRESETS[0]!.settings, color: "#222222", smoothing: 0.4 }),
+    eraser: () => eraser,
     tell: (m) => told.push(m),
   };
   const objects = () => ctx.canvas().layers[0]!.objects as KnownObject[];
-  return { doc, ctx, objects, told, snap, id: canvas.id, view: () => view };
+  return { doc, ctx, objects, told, snap, eraser, id: canvas.id, view: () => view };
 }
 
 export const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer => ({
@@ -38,5 +42,8 @@ export const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer =
   alt: false,
   mod: false,
   clicks: 1,
+  pressure: 0.5,
+  pen: false,
+  time: 0,
   ...keys,
 });

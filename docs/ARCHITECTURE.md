@@ -1,6 +1,6 @@
 # Kinda Sketchy: architecture plan
 
-Status: approved, 18 December 2026. Milestones 1 to 4 are built.
+Status: approved, 18 December 2026. Milestones 1 to 5 are built.
 
 Labels used here: **Brief** means you asked for it. **Found** means I checked it in code or measured it. **Proposed** means it is my recommendation and open to change.
 
@@ -149,6 +149,7 @@ Rules:
 - References are a separate object type that the exporter refuses.
 - **Built (Found):** shapes are `rect` (with corner radius), `ellipse`, `polygon` (regular, with a number of sides) and `line`. Each object also has `visible` and `locked`, left out of files when they are the usual value. A canvas has a `background` colour, or null for see-through. The checkerboard behind see-through areas is an app setting, not part of a project. Each object type's file fields live in one entry in `files/kinds.ts`.
 - **Built in milestone 4 (Found):** editing a shape's points turns it into a `path`: a list of points with handles, open or closed, drawn with the same fill and outline. It looks exactly as the shape did. A canvas keeps its `guides`, each across or down at a distance, left out of the file when there are none. Transforms on the selection are worked out on the canvas, then carried into each object's own space through the groups it is in, so an object deep in turned and stretched groups follows the pointer exactly. Snapping collects its targets once when a drag starts: the canvas edges and centre, guides, each object's box edges and centre, its corners, and the grid when shown. Guides, edges and corners win over the grid. Copy and Paste answer the web view's own clipboard events, so the system Edit menu works for text fields and the canvas alike. The clipboard holds objects in the same form as layer files, so pasted objects are checked like opened ones.
+- **Built in milestone 5 (Found):** a stroke keeps a full copy of its brush: kind (`ink`, `pencil` or `colour`), size, how much pressure changes the width, taper and opacity. It also keeps `start`, how far along the original stroke it begins, and `blunt`, which ends were left by cutting and stay round. Widths are worked out from pressure, each point's width factor and the taper, and change smoothly through points. Ink and colour fill an outline built from the middle line; the pencil stamps the soft marks from S2, placed by the seed and the distance from `start`, so cutting never moves the grain. A `path` can have `holes`, closed outlines that turn the other way, which Convert to Outline needs for loops. Brush code lives in `packages/brushes`, which the editor and renderer use and which depends only on geometry and the document.
 
 ### Strokes
 
@@ -170,7 +171,7 @@ interface StrokeNode {
 - Pen samples are smoothed, then fitted to a few curve nodes when the pen lifts. The fit is the stored artwork.
 - Outlines and texture are calculated from the nodes and never saved.
 - Brush settings are copied into the stroke, so editing a preset does not change old drawings.
-- Stabilising happens while drawing. Smoothing is a stored amount you can change later, until you choose Apply.
+- Stabilising happens while drawing. **Changed in milestone 5:** Smooth Strokes and Simplify Strokes fit the stroke again from its own line, as an edit that undoes in one step. Keeping the raw samples so smoothing can be changed later would make files several times larger, so it waits until someone misses it.
 - Texture is stamped along the stroke using the seed and the distance from the start. A cut stroke stores its starting distance, so the grain does not jump.
 
 ### Export regions
@@ -280,6 +281,7 @@ How they talk:
 - Pointer input is converted into one sample type (position, pressure, tilt, time, device) before any tool sees it.
 - Components, animation and layers are parts of the document, each in its own module.
 - The Rust side exposes a few commands: read, commit a save, list fonts, read a font, choose a folder.
+- **Built in milestone 5:** on macOS the Rust side also passes pen pressure to the page, because WebKit reports a tablet pen as a mouse with no pressure.
 
 ## 11. Repository
 
@@ -287,6 +289,7 @@ How they talk:
 apps/studio/            React app and src-tauri
 packages/geometry/
 packages/document/
+packages/brushes/       stroke widths, outlines, pencil marks, cutting
 packages/editor/
 packages/render/
 packages/exchange/
@@ -324,6 +327,7 @@ Storage starts inside `apps/studio`. It moves to a package if something else nee
 - This app is GPL-3.0-or-later. `packages/asset-package` is MIT.
 - Crusty Loops is GPL-3.0-or-later. Every commit is under your account, so you can reuse your own code here under any licence.
 - Libraries considered so far: CanvasKit (BSD-3-Clause), React, Zustand, Immer, Dockview (all MIT). Each is confirmed again when added.
+- Stroke fitting follows the least-squares method published by Philip Schneider (1990), and the pencil's random numbers use the mulberry32 method. Both were written here from the published maths. No outside code is copied.
 - The Lost Century palette is credited on Lospec to SurrealEmber. I found no stated licence. Credit it, and check its page before release.
 - System fonts are used in place and never copied into projects. Converting text to outlines avoids missing fonts.
 

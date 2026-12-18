@@ -5,7 +5,9 @@ import type { CanvasKit } from "canvaskit-wasm";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createRenderer, type Frame, type Look } from "./index";
+import { eraseStroke, ringsToOutlines, strokeOutline } from "@kinda-sketchy/brushes";
+import type { BrushKind, PathShape, Stroke, StrokeNode } from "@kinda-sketchy/document";
+import { createRenderer, mergeOutline, type Frame, type Look } from "./index";
 import { difference, loadCanvasKit, pixelsOf } from "./testing";
 
 const LOOK: Look = { pasteboard: "#202020", edge: "#000000", checker: { size: 8, light: "#ffffff", dark: "#cccccc" } };
@@ -152,5 +154,131 @@ describe("drawing", () => {
     expect(renderer.held).toBe(1);
     renderer.dispose();
     surface.delete();
+  });
+});
+
+const wavy = (y: number, extra: Partial<StrokeNode> = {}): StrokeNode[] =>
+  Array.from({ length: 5 }, (_, i) => ({
+    x: 8 + i * 25,
+    y: y + (i % 2 ? -6 : 6),
+    inX: -8,
+    inY: 0,
+    outX: 8,
+    outY: 0,
+    pressure: 0.3 + i * 0.15,
+    width: 1,
+    ...extra,
+  }));
+
+function brushStroke(id: string, kind: BrushKind, y: number, extra: Partial<Stroke> = {}): Stroke {
+  return {
+    type: "stroke",
+    id,
+    ...base,
+    transform: [1, 0, 0, 1, 0, 0],
+    color: "#203040",
+    brush: {
+      id: kind,
+      kind,
+      size: kind === "colour" ? 10 : 6,
+      pressure: 0.8,
+      taper: kind === "ink" ? 1 : 0,
+      opacity: kind === "colour" ? 0.6 : 1,
+    },
+    seed: 7,
+    start: 0,
+    blunt: [false, false],
+    nodes: wavy(y),
+    ...extra,
+  };
+}
+
+describe("brushes", () => {
+  it("draw ink, pencil, colour and an outline with a hole", () => {
+    const ring: PathShape = {
+      type: "path",
+      id: "o",
+      ...base,
+      transform: [1, 0, 0, 1, 100, 50],
+      fill: "#aa3300",
+      stroke: null,
+      strokeWidth: 1,
+      closed: true,
+      nodes: [
+        { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0 },
+        { x: 20, y: 0, inX: 0, inY: 0, outX: 0, outY: 0 },
+        { x: 20, y: 20, inX: 0, inY: 0, outX: 0, outY: 0 },
+        { x: 0, y: 20, inX: 0, inY: 0, outX: 0, outY: 0 },
+      ],
+      holes: [
+        [
+          { x: 5, y: 5, inX: 0, inY: 0, outX: 0, outY: 0 },
+          { x: 5, y: 15, inX: 0, inY: 0, outX: 0, outY: 0 },
+          { x: 15, y: 15, inX: 0, inY: 0, outX: 0, outY: 0 },
+          { x: 15, y: 5, inX: 0, inY: 0, outX: 0, outY: 0 },
+        ],
+      ],
+    };
+    const objects = [
+      brushStroke("ink", "ink", 12),
+      brushStroke("pencil", "pencil", 32),
+      brushStroke("colour", "colour", 55),
+      ring,
+    ];
+    matchesPicture("brushes", draw({ canvas: canvasOf(objects) }));
+    // The middle of the ring is empty, and its edge is filled.
+    const alone = draw({ canvas: canvasOf([ring]) });
+    expect(alone.at(120, 70)).toEqual([255, 255, 255, 255]);
+    expect(alone.at(112, 62)).not.toEqual([255, 255, 255, 255]);
+  });
+
+  it("draw a pencil stroke the same every time", () => {
+    const canvas = canvasOf([brushStroke("p", "pencil", 40)]);
+    expect(difference(draw({ canvas }).pixels, draw({ canvas }).pixels, 0)).toBe(0);
+  });
+
+  it("keep a pencil stroke's grain where it was after a cut", () => {
+    const whole = brushStroke("p", "pencil", 40, { nodes: wavy(40, { pressure: 0.8 }) });
+    const pieces = eraseStroke(whole, [1, 0, 0, 1, 0, 0], { a: { x: 60, y: 0 }, b: { x: 60, y: 80 }, radius: 4 })!;
+    const before = draw({ canvas: canvasOf([whole]) });
+    const after = draw({ canvas: canvasOf(pieces) });
+    // Away from the cut, nothing changed.
+    const outside = (pixels: Uint8Array) =>
+      pixels.filter((_, i) => {
+        const x = (i >> 2) % 140;
+        return x < 55 || x > 85;
+      });
+    expect(difference(outside(before.pixels), outside(after.pixels))).toBeLessThan(0.002);
+  });
+
+  it("merge a looped stroke into one outline with a hole", () => {
+    const loop: Stroke = brushStroke("l", "ink", 0, {
+      brush: { id: "ink", kind: "ink", size: 6, pressure: 0, taper: 0, opacity: 1 },
+      nodes: [
+        { x: 0, y: 0, inX: 0, inY: 0, outX: 40, outY: 0, pressure: 1, width: 1 },
+        { x: 40, y: 40, inX: 0, inY: -20, outX: 0, outY: 20, pressure: 1, width: 1 },
+        { x: 0, y: 60, inX: 20, inY: 0, outX: -20, outY: 0, pressure: 1, width: 1 },
+        { x: 10, y: -10, inX: -10, inY: 20, outX: 0, outY: 0, pressure: 1, width: 1 },
+      ],
+    });
+    const outlines = ringsToOutlines(mergeOutline(ck, strokeOutline(loop)));
+    expect(outlines).toHaveLength(1);
+    expect(outlines[0]!.holes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("redraw 1,000 pencil strokes in reasonable time", () => {
+    const strokes = Array.from({ length: 1000 }, (_, i) =>
+      brushStroke(`p${i}`, "pencil", 0, { seed: i, transform: [0.5, 0, 0, 0.5, (i % 20) * 6, Math.floor(i / 20) * 2] }),
+    );
+    const surface = ck.MakeSurface(140, 100)!;
+    const renderer = createRenderer(ck, surface);
+    const frame: Frame = { canvas: canvasOf(strokes), view: [1, 0, 0, 1, 0, 0], look: LOOK, marks: [] };
+    const first = renderer.draw(frame);
+    // Drawn again with a new view, from the prepared strokes. Software drawing in tests is far slower than the app.
+    const again = renderer.draw({ ...frame, view: [1, 0, 0, 1, 1, 0] });
+    renderer.dispose();
+    surface.delete();
+    expect(first).toBeLessThan(5000);
+    expect(again).toBeLessThan(first);
   });
 });

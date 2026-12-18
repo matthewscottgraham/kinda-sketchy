@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@kinda-sketchy/brushes": "*",
     "@kinda-sketchy/document": "*",
     "@kinda-sketchy/geometry": "*",
     "canvaskit-wasm": "0.42.0"

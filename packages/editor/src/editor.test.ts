@@ -214,6 +214,7 @@ describe("tools", () => {
         guide: "#0ff",
         snap: "#f0f",
         grid: "#eee",
+        ring: "#000",
       },
       grid: null,
     });

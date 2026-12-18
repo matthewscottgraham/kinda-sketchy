@@ -416,3 +416,17 @@
   align-items: center;
   gap: 12px;
 }
+.brush-preset {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.brush-preset select {
+  width: 112px;
+}
+.compact-range {
+  width: 64px;
+}
+.tool-hint {
+  color: var(--muted);
+}

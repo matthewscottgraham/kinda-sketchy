@@ -71,7 +71,7 @@ export function toPathShape(o: Editable): PathShape {
     o.type === "line"
       ? { fill: null, stroke: o.stroke, strokeWidth: o.strokeWidth }
       : { fill: o.fill, stroke: o.stroke, strokeWidth: o.strokeWidth };
-  return { type: "path", ...base, ...paint, nodes, closed, ...(extra ? { extra } : {}) };
+  return { type: "path", ...base, ...paint, nodes, closed, holes: [], ...(extra ? { extra } : {}) };
 }
 
 /** A copy with new IDs throughout, so it can sit beside the original. */

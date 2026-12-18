@@ -78,6 +78,16 @@ export function pathShape(seed: number, id: string): PathShape {
       const [outX, outY] = curve ? [span(40), span(40)] : [0, 0];
       return { x: span(300), y: span(300), inX: -outX || 0, inY: -outY || 0, outX, outY };
     }),
+    holes:
+      r() < 0.3
+        ? [
+            [
+              { x: 10, y: 10, inX: 0, inY: 0, outX: 0, outY: 0 },
+              { x: 10, y: 30, inX: 0, inY: 0, outX: 0, outY: 0 },
+              { x: 30, y: 30, inX: 0, inY: 0, outX: 0, outY: 0 },
+            ],
+          ]
+        : [],
   };
 }
 
@@ -93,8 +103,17 @@ export function stroke(seed: number, nodeCount = 20): Stroke {
     visible: true,
     locked: false,
     color: hex(r),
-    brush: { id: "sketch", size: round(1 + r() * 20) },
+    brush: {
+      id: ["ink", "pencil", "colour"][seed % 3]!,
+      kind: (["ink", "pencil", "colour"] as const)[seed % 3]!,
+      size: round(1 + r() * 20),
+      pressure: round(r()),
+      taper: round(r()),
+      opacity: r() < 0.5 ? 1 : round(r()),
+    },
     seed,
+    start: r() < 0.7 ? 0 : round(r() * 100),
+    blunt: [r() < 0.2, r() < 0.2],
     nodes: Array.from({ length: nodeCount }, () => {
       [x, y] = [x + span(60), y + span(60)];
       const [outX, outY] = [span(30), span(30)];

@@ -23,6 +23,8 @@ import type { OpenProject, Workspace } from "../project/workspace";
 import type { Editing } from "./editing";
 import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
+import type { Brushes } from "./brushes";
+import { nativePenPressure } from "./penPressure";
 import type { CanvasPreferences } from "./preferences";
 import { IS_MAC } from "../shell/platform";
 import { spaceHeld } from "./spaceHeld";
@@ -33,6 +35,7 @@ interface Props {
   project: OpenProject;
   workspace: Workspace;
   editing: Editing;
+  brushes: Brushes;
   preferences: StoreApi<CanvasPreferences>;
   /** Changes when the theme changes, so the colours are read again. */
   theme: string;
@@ -52,6 +55,9 @@ const CURSORS: Record<ToolId, string> = {
   ellipse: "crosshair",
   polygon: "crosshair",
   line: "crosshair",
+  brush: "crosshair",
+  eraser: "crosshair",
+  width: "default",
 };
 
 /** A curved arrow for turning, drawn here as CSS has none. Its middle is the hot spot. */
@@ -81,7 +87,7 @@ const DOUBLE_CLICK_MS = 400;
 /** Cmd on macOS and Ctrl elsewhere holds snapping off. */
 const snapKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey);
 
-export function CanvasPane({ index, kit, project, workspace, editing, preferences, theme }: Props) {
+export function CanvasPane({ index, kit, project, workspace, editing, brushes, preferences, theme }: Props) {
   const element = useRef<HTMLCanvasElement>(null);
   const pane = useStore(editing.store, (s) => s.panes[index]);
   const toolId = useStore(editing.store, (s) => s.tool);
@@ -146,6 +152,8 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
       },
       targetLayer: () => layerProblem(workspace.store.getState().project ?? open, editing, id),
       style: () => editing.store.getState().style,
+      brush: () => brushes.choice(),
+      eraser: () => brushes.eraser(),
       tell: (message) => workspace.store.setState({ error: message }),
     };
   }
@@ -195,7 +203,14 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
         dash: m.dash && ([m.dash[0] * g.ratio, m.dash[1] * g.ratio] as const),
       }));
       const spent = g.renderer.draw(
-        { canvas: c, view: multiply(ratio, viewMatrix(view)), look, preview: active.overlay().preview, marks },
+        {
+          canvas: c,
+          view: multiply(ratio, viewMatrix(view)),
+          look,
+          preview: active.overlay().preview,
+          live: active.overlay().live,
+          marks,
+        },
         quick && lastCost > SLOW_MS ? "quick" : "full",
       );
       if (spent) lastCost = spent;
@@ -279,15 +294,28 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
   // Anything on screen changed.
   useEffect(() => void redraw.current(), [project.state, pane, prefs, theme, canvas]);
 
-  const pointer = (e: React.PointerEvent): Pointer => {
+  const pointer = (e: React.PointerEvent, withEarlier = false): Pointer => {
     const rect = element.current!.getBoundingClientRect();
-    return {
-      screen: { x: e.clientX - rect.left, y: e.clientY - rect.top },
-      shift: e.shiftKey,
-      alt: e.altKey,
-      mod: snapKey(e),
-      clicks: lastPress.current.clicks,
+    // A pen the web view reports as a mouse still has its pressure, passed in by the native side.
+    const native = nativePenPressure();
+    const one = (q: PointerEvent): Pointer => {
+      const asPen = q.pointerType === "mouse" && native !== null;
+      return {
+        screen: { x: q.clientX - rect.left, y: q.clientY - rect.top },
+        shift: q.shiftKey,
+        alt: q.altKey,
+        mod: snapKey(q),
+        clicks: lastPress.current.clicks,
+        pressure: asPen ? native : q.pressure,
+        pen: q.pointerType === "pen" || asPen,
+        time: q.timeStamp,
+      };
     };
+    const now = one(e.nativeEvent);
+    if (!withEarlier) return now;
+    // Readings the browser gathered between frames. The last one is this event itself.
+    const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    return { ...now, between: all.slice(0, -1).map(one) };
   };
 
   return (
@@ -316,15 +344,23 @@ export function CanvasPane({ index, kit, project, workspace, editing, preference
           if (!dragging.current) {
             const next = canvas && !spaceHeld.now() ? (tool.current.hover?.(context(), pointer(e)) ?? null) : null;
             if (next !== hover) setHover(next);
+            // Tools that show their size follow the pointer.
+            const shown = tool.current.overlay();
+            if (shown.ring || shown.dots !== undefined) redraw.current();
             return;
           }
-          dragging.current.move(context(), pointer(e));
+          dragging.current.move(context(), pointer(e, true));
           redraw.current();
         }}
         onPointerUp={(e) => {
           if (!dragging.current) return;
-          dragging.current.up(context(), pointer(e));
+          dragging.current.up(context(), pointer(e, true));
           dragging.current = null;
+          redraw.current();
+        }}
+        onPointerLeave={() => {
+          if (dragging.current) return;
+          tool.current.leave?.();
           redraw.current();
         }}
         onPointerCancel={() => {

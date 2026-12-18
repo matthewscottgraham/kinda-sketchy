@@ -63,7 +63,7 @@ export function ProjectScreen({
           )}
         </section>
       )}
-      <ToolBar project={project} editing={parts.editing} commands={commands} />
+      <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
       <CanvasList project={project} commands={commands} workspace={workspace} />
       {panel("canvases", "Resize canvas list", 1)}
       <Stage project={project} workspace={workspace} theme={theme} {...parts} />

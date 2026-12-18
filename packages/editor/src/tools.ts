@@ -30,6 +30,9 @@ import {
   type Point,
   type Rect,
 } from "@kinda-sketchy/geometry";
+import { brushTool, type BrushChoice } from "./brush";
+import { eraserTool, type EraserChoice } from "./eraser";
+import { widthTool } from "./width";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
 import { pointTool } from "./points";
 import {
@@ -64,6 +67,14 @@ export interface Pointer {
   readonly mod: boolean;
   /** 2 for the second click of a double click. */
   readonly clicks: number;
+  /** 0 to 1. A mouse or trackpad reports 0.5 while pressed. */
+  readonly pressure: number;
+  /** A pen or stylus, so pressure is real. */
+  readonly pen: boolean;
+  /** When it happened, in milliseconds. */
+  readonly time: number;
+  /** Readings that arrived since the last move, oldest first, for tools that want every one. */
+  readonly between?: readonly Pointer[];
 }
 
 /** The style new shapes are drawn with. */
@@ -88,6 +99,8 @@ export interface ToolContext {
   /** The layer new objects go into, or a reason they cannot. */
   targetLayer(): { id: Id } | { problem: string };
   style(): Style;
+  brush(): BrushChoice;
+  eraser(): EraserChoice;
   snapping(): SnapSettings;
   /** Shown to the user, such as why nothing was drawn. */
   tell(message: string): void;
@@ -96,6 +109,8 @@ export interface ToolContext {
 /** Drawn over the canvas while a tool is busy. Everything is in canvas pixels. */
 export interface ToolOverlay {
   preview?: { object: KnownObject; matrix: Matrix } | null;
+  /** Drawn over the artwork every frame, for strokes in progress. */
+  live?: { object: KnownObject; matrix: Matrix } | null;
   box?: Rect | null;
   /** A box in screen pixels, for tools that pick by what is seen. */
   screenBox?: Rect | null;
@@ -105,6 +120,10 @@ export interface ToolOverlay {
   handles?: boolean;
   /** Show the points of the selected object. */
   points?: boolean;
+  /** Points on a curve that can be picked, such as the points of a stroke whose width is being changed. */
+  dots?: readonly { at: Point; picked: boolean }[] | null;
+  /** A circle showing the size of a brush or eraser, centred on the pointer. */
+  ring?: { at: Point; radius: number } | null;
 }
 
 /** What the pointer would do if pressed here, shown by its shape. */
@@ -130,9 +149,11 @@ export interface Tool {
   overlay(): ToolOverlay;
   /** The cursor while the pointer moves without a button held. Null for the tool's usual one. */
   hover?(ctx: ToolContext, p: Pointer): Cursor | null;
+  /** The pointer left the pane. */
+  leave?(): void;
 }
 
-export type ToolId = "select" | "lasso" | "point" | "hand" | Shape["type"];
+export type ToolId = "select" | "lasso" | "point" | "hand" | "brush" | "eraser" | "width" | Shape["type"];
 
 /** Clicks within this many screen pixels of a thin line still hit it. */
 export const REACH = 4;
@@ -542,6 +563,9 @@ export function createTool(id: ToolId): Tool {
   if (id === "lasso") return lassoTool();
   if (id === "point") return pointTool();
   if (id === "hand") return handTool();
+  if (id === "brush") return brushTool();
+  if (id === "eraser") return eraserTool();
+  if (id === "width") return widthTool();
   return shapeTool(id);
 }
 

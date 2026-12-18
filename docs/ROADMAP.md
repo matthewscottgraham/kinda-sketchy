@@ -137,6 +137,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 5. Brushes (L)
 
+**Status:** built and checked in the browser preview with replayed mouse and pen input. Wacom pressure works through a native bridge. Feel will be tuned over later rounds of feedback, as planned. Tools: Brush (B), Eraser (E, parts of strokes or whole objects), Width (W). Ellipse moved from E to O. Object menu: Smooth Strokes, Simplify Strokes, Convert to Outline. Brush size with [ and ]. Presets: Ink, Fine Liner, Brush Pen, Sketch, Soft Shading, Marker, Flat Colour, with favourites. Not yet: the toothy pencil preset, saving your own presets, editing the points of holes after Convert to Outline.
+
 - **Objective:** drawing that feels good.
 - **Includes:** ink, sketch and colour brushes, stabilising, speed and pressure width, presets and favourites, object and cut eraser, smooth, simplify, width editing, convert to outline.
 - **Excludes:** custom texture import, tilt.
@@ -244,7 +246,7 @@ Parallax and simulated camera stay off the list until Crumbs can use them. Story
 - The pen is a Wacom tablet.
 - There is no Windows machine to test on. Until there is one, Windows is checked only by building it. The choices are a Windows virtual machine on this Mac (UTM runs Windows 11 for Arm), or turning on the Windows job in GitHub Actions, which builds and runs the tests there. Either has to happen before the first release, which promises Windows.
 
-**Still to confirm before milestone 5:** whether the Wacom tablet's pressure reaches the app on macOS. The S4 prototype measures this.
+**Found during milestone 5:** the Wacom tablet's pressure does not reach the macOS web view. macOS sees 244 pressure levels, but WebKit passes the pen on as a mouse with pressure fixed at 0.5 ([decision 0004](decisions/0004-stroke-storage.md)). The native side of the app now reads it and passes it to the page, and it works with the Wacom in the release app. Windows still to check: its web view is expected to report pen pressure itself.
 
 Decisions I have made unless you object:
 

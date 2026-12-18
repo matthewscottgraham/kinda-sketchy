@@ -23,6 +23,8 @@ import { loadCanvasKit } from "./canvas/canvasKit";
 import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
 import { devCommands } from "./commands/devCommands";
+import { strokeCommands } from "./commands/strokeCommands";
+import { listenForPen } from "./canvas/penPressure";
 import { objectCommands } from "./commands/objectCommands";
 import { installClipboard } from "./canvas/clipboard";
 
@@ -41,6 +43,7 @@ const commands = createCommands([
   ...projectCommands(workspace, view),
   ...canvasCommands(workspace, view, canvas.editing),
   ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
+  ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
   // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === "1" ? devCommands(workspace, canvas.editing) : []),
   ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit() }),
@@ -51,6 +54,7 @@ window.addEventListener("blur", () => void workspace.saveNow());
 window.addEventListener("focus", () => void workspace.checkOutside());
 
 installClipboard(workspace, view, canvas.editing);
+listenForPen();
 
 const inMenus = new Set(menuCommands(MENUS));
 installShortcuts(commands, (id) => {

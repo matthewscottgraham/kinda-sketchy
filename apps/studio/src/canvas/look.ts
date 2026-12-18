@@ -19,6 +19,7 @@ export function lookOf(preferences: CanvasPreferences): { look: Look; overlay: O
       guide: "#2bb5c9",
       snap: "#e0457b",
       grid: "#8080803a",
+      ring: "#000000b3",
     },
   };
 }

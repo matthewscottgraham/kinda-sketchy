@@ -6,6 +6,7 @@ import {
   type Canvas,
   type Id,
   type KnownObject,
+  type Layer,
   type SceneObject,
 } from "@kinda-sketchy/document";
 import {
@@ -53,6 +54,16 @@ export function hitTest(canvas: Canvas, p: Point, slack: number): Id | null {
     for (const o of [...layer.objects].reverse()) if (selectable(o) && touchesIn(o, p, slack)) return o.id;
   }
   return null;
+}
+
+/** Objects directly in a layer that a circle touches anywhere along a line, bottom to top. */
+export function objectsTouched(layer: Layer, a: Point, b: Point, radius: number): Id[] {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(0.5, radius / 2)));
+  const along = Array.from({ length: steps + 1 }, (_, i) => ({
+    x: a.x + ((b.x - a.x) * i) / steps,
+    y: a.y + ((b.y - a.y) * i) / steps,
+  }));
+  return layer.objects.filter((o) => selectable(o) && along.some((p) => touchesIn(o, p, radius))).map((o) => o.id);
 }
 
 /** Objects whose bounds meet a box on the canvas, bottom to top. */

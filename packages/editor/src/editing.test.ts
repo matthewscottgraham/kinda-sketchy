@@ -246,6 +246,7 @@ describe("the point tool", () => {
     const curve: PathShape = {
       type: "path",
       id: "p",
+      holes: [],
       ...base,
       transform: [1, 0, 0, 1, 0, 0],
       fill: null,

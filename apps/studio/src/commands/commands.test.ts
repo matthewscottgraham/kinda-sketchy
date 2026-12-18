@@ -6,6 +6,8 @@ import { appCommands } from "./appCommands";
 import { projectCommands } from "./projectCommands";
 import { createCanvasPreferences } from "../canvas/preferences";
 import { canvasCommands } from "./canvasCommands";
+import { createBrushes } from "../canvas/brushes";
+import { strokeCommands } from "./strokeCommands";
 import { objectCommands } from "./objectCommands";
 import { createEditing } from "../canvas/editing";
 import { createCommands } from "./commands";
@@ -51,6 +53,7 @@ describe("the app's commands", () => {
     ...projectCommands(workspace, view),
     ...canvasCommands(workspace, view, createEditing(workspace)),
     ...objectCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
+    ...strokeCommands(workspace, view, createEditing(workspace), createBrushes(), () => new Promise(() => {})),
     ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
   ]);
 

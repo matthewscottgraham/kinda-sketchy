@@ -1,6 +1,6 @@
 # 0004: Stroke storage and input
 
-**Status:** stroke storage passes on real trackpad strokes, 18 December 2026. Pen and real mouse strokes still to check.
+**Status:** stroke storage passes on real trackpad strokes, and Wacom pen pressure works in the app through the native bridge, 18 December 2026. Real mouse strokes still to check.
 
 ## Proposed
 
@@ -39,8 +39,21 @@ The trackpad arrives as a mouse with fixed pressure. WebKit's separate force rea
 
 The target is five times fewer. Input at 60 samples a second misses it because there is little to remove.
 
-## Still to do
+## Wacom pen on macOS
 
-- Whether pen pressure reaches the web view. The test window is ready.
+Checked 18 December 2026 with 42 strokes from a Wacom tablet in the Mac web view test window.
+
+| | |
+|---|---|
+| What macOS reports | Real pen pressure: 244 levels from 0 to 1 |
+| What the web view receives | A mouse with pressure fixed at 0.5, so no pressure at all |
+| Tilt | 0 in both, so the tablet or driver does not report it here |
+| Samples a second | About 125, the same as the trackpad |
+
+WebKit on macOS hands the pen to the page as a mouse. Pressure has to come from the native side of the app, which can see it.
+
+**Built in milestone 5:** the app watches its own mouse and tablet events on macOS (`src-tauri/src/pen.rs`) and passes each pen pressure reading to the page before the event reaches the web view. A pointer that arrives as a mouse within 100 ms of a reading is treated as the pen and takes that pressure. Without a pen, speed sets the width as before. Confirmed with the Wacom tablet in the release app: harder presses draw wider lines.
+
+## Still to do
 - Real mouse strokes.
 - For the build: refit only the end of long live strokes, and curve the width between points. It currently changes in straight lines, which leaves a visible peak.
