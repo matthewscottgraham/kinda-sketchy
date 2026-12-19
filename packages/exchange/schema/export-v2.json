@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/matthewscottgraham/kinda-sketchy/packages/exchange/schema/export-v2.json",
+  "title": "Kinda Sketchy export, version 2",
+  "description": "export.json in a Kinda Sketchy asset package. All positions and sizes are in whole image pixels from the top left, y down. A reader should refuse a version it does not know and ignore fields it does not know. Some checks are beyond a schema: every asset's rect lies inside its texture, assets in one texture never overlap, every frame names listed assets, and the folder holds the listed textures and no other pictures.",
+  "type": "object",
+  "required": ["format", "version", "project", "canvas", "scale", "profile", "textures", "assets", "sequences"],
+  "properties": {
+    "format": { "const": "kinda-sketchy-export" },
+    "version": { "const": 2 },
+    "project": { "$ref": "#/$defs/named" },
+    "canvas": { "$ref": "#/$defs/named" },
+    "scale": { "description": "Image pixels for each canvas pixel.", "type": "number", "exclusiveMinimum": 0 },
+    "profile": { "description": "The export profile used, such as \"images\" or \"sprites\".", "type": "string" },
+    "textures": {
+      "description": "The pictures in the folder. Loose exports have one for each asset; atlas exports share them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "width", "height"],
+        "properties": {
+          "file": { "type": "string", "pattern": "^[^/\\\\.][^/\\\\]*\\.[pP][nN][gG]$" },
+          "width": { "$ref": "#/$defs/size" },
+          "height": { "$ref": "#/$defs/size" }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "tags", "texture", "rect", "size", "offset"],
+        "properties": {
+          "id": {
+            "description": "The same between exports: the region's ID, the region's and layer's IDs joined by a slash, or the canvas's ID when it has no regions.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name": { "type": "string" },
+          "kind": { "enum": ["portrait", "sprite", "prop", "background", "image"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "layer": { "description": "The layer's name, for one image for each layer.", "type": "string" },
+          "texture": { "description": "The file of the texture it is in.", "type": "string" },
+          "rect": {
+            "description": "[x, y, width, height] of its pixels in the texture.",
+            "type": "array",
+            "prefixItems": [
+              { "$ref": "#/$defs/whole" },
+              { "$ref": "#/$defs/whole" },
+              { "$ref": "#/$defs/size" },
+              { "$ref": "#/$defs/size" }
+            ],
+            "items": false,
+            "minItems": 4
+          },
+          "size": {
+            "description": "[width, height] of the frame before trimming.",
+            "type": "array",
+            "prefixItems": [{ "$ref": "#/$defs/size" }, { "$ref": "#/$defs/size" }],
+            "items": false,
+            "minItems": 2
+          },
+          "offset": {
+            "description": "[x, y] of rect's pixels inside the untrimmed frame.",
+            "type": "array",
+            "prefixItems": [{ "$ref": "#/$defs/whole" }, { "$ref": "#/$defs/whole" }],
+            "items": false,
+            "minItems": 2
+          },
+          "pivot": {
+            "description": "[x, y] from the untrimmed frame's top left, in image pixels.",
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false,
+            "minItems": 2
+          },
+          "empty": { "description": "Nothing was drawn. rect is one see-through pixel.", "const": true }
+        }
+      }
+    },
+    "sequences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "fps", "loop", "frames"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "fps": { "type": "number", "exclusiveMinimum": 0 },
+          "loop": { "type": "boolean" },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["assets", "hold", "durationMs"],
+              "properties": {
+                "assets": {
+                  "description": "The assets the frame shows, from the top layer down, so draw them last to first. Empty when its region was not exported.",
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "hold": { "description": "How many ticks the frame stays.", "type": "integer", "minimum": 1 },
+                "durationMs": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "named": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "whole": { "type": "integer", "minimum": 0 },
+    "size": { "type": "integer", "minimum": 1 }
+  }
+}

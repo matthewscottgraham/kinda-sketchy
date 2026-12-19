@@ -317,7 +317,7 @@ export const moveRegion = (id: Id, to: number): Edit<Canvas> => ({
 
 export const setExportSettings = (settings: ExportSettings): Edit<Canvas> => ({
   label: "Change Export Settings",
-  change: (c) => void (c.export = settings),
+  change: (c) => void (c.export = settings as Draft<ExportSettings>),
 });
 
 export const addPalette = (palette: Palette, at?: number): Edit<Project> => ({

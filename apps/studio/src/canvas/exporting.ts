@@ -6,7 +6,9 @@ import type { CanvasKit } from "canvaskit-wasm";
 import type { ExportStorage } from "../project/storage";
 
 export interface ExportOutcome {
+  /** Assets written, and the pictures they are in. */
   written: number;
+  pictures: number;
   /** Layer images left out because they came out empty. */
   skipped: number;
 }
@@ -24,13 +26,14 @@ const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
 export async function exportCanvas(options: {
   kit: CanvasKit;
   storage: ExportStorage;
+  project: { id: string; name: string };
   canvasName: string;
   canvas: Canvas;
   progress(done: number, total: number): void;
   stopped(): boolean;
 }): Promise<ExportOutcome | null> {
-  const { kit, storage, canvas, canvasName } = options;
-  const plan: ExportPlan = planExport(canvasName, canvas);
+  const { kit, storage, canvas, canvasName, project } = options;
+  const plan: ExportPlan = planExport({ project, canvasName, canvas });
   const surface = kit.MakeSurface(1, 1);
   if (!surface) throw "Could not start drawing the export.";
   const renderer = createRenderer(kit, surface);
@@ -53,8 +56,12 @@ export async function exportCanvas(options: {
       await storage.cancelExport();
       return null;
     }
-    await storage.finishExport(result.manifest);
-    return { written: result.images.length, skipped: result.skipped.length };
+    await storage.finishExport(result.text);
+    return {
+      written: result.manifest.assets.length,
+      pictures: result.manifest.textures.length,
+      skipped: result.skipped.length,
+    };
   } catch (error) {
     await storage.cancelExport().catch(() => {});
     throw error;

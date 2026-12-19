@@ -42,14 +42,22 @@ async function setup() {
   const storage = createMemoryStorage();
   await storage.create("Game");
   const run = (canvas = hero(), stopped = () => false) =>
-    exportCanvas({ kit, storage, canvasName: "Hero / Walk", canvas, progress: () => {}, stopped });
+    exportCanvas({
+      kit,
+      storage,
+      project: { id: "p1", name: "Game" },
+      canvasName: "Hero / Walk",
+      canvas,
+      progress: () => {},
+      stopped,
+    });
   return { storage, run, folder: () => storage.exported.get("/Game/exports/Hero - Walk") };
 }
 
 describe("exporting a canvas", () => {
   it("writes each region as a PNG with a list of where each image sits", async () => {
     const { run, folder } = await setup();
-    expect(await run()).toEqual({ written: 2, skipped: 0 });
+    expect(await run()).toEqual({ written: 2, pictures: 2, skipped: 0 });
     const files = folder()!;
     expect([...files.keys()].sort()).toEqual(["Left.png", "Right.png", "export.json"]);
     const left = await decodePng(files.get("Left.png")!);
@@ -58,7 +66,26 @@ describe("exporting a canvas", () => {
     const right = await decodePng(files.get("Right.png")!);
     expect([right.width, right.height]).toEqual([50, 50]);
     const list = JSON.parse(new TextDecoder().decode(files.get("export.json")));
-    expect(list.images[0]).toMatchObject({ file: "Left.png", x: 10, y: 10, width: 20, height: 20, pivot: [10, 20] });
+    expect(list.assets[0]).toMatchObject({
+      texture: "Left.png",
+      rect: [0, 0, 20, 20],
+      size: [50, 50],
+      offset: [10, 10],
+      pivot: [20, 30],
+    });
+  });
+
+  it("packs regions into one atlas picture with the Sprites profile", async () => {
+    const { run, folder } = await setup();
+    expect(await run({ ...hero(), export: { profile: "sprites" } })).toEqual({ written: 2, pictures: 1, skipped: 0 });
+    const files = folder()!;
+    expect([...files.keys()].sort()).toEqual(["Hero - Walk-1.png", "export.json"]);
+    const list = JSON.parse(new TextDecoder().decode(files.get("export.json")));
+    expect(list).toMatchObject({ version: 2, profile: "sprites", textures: [{ file: "Hero - Walk-1.png" }] });
+    const page = await decodePng(files.get("Hero - Walk-1.png")!);
+    const left = list.assets.find((a: { name: string }) => a.name === "Left");
+    const at = (left.rect[1] * page.width + left.rect[0]) * 4;
+    expect([...page.pixels.slice(at, at + 4)]).toEqual([255, 0, 0, 255]);
   });
 
   it("writes the same bytes when exported again", async () => {

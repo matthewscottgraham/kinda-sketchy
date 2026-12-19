@@ -252,14 +252,35 @@ export interface Region {
   readonly extra?: Extra;
 }
 
-/** How a canvas exports. Kept with the canvas so that exporting again gives the same files. */
+/** What an exported asset is for. See docs/decisions/0007-asset-package.md. */
+export type AssetKind = "portrait" | "sprite" | "prop" | "background" | "image";
+export const ASSET_KINDS: readonly AssetKind[] = ["portrait", "sprite", "prop", "background", "image"];
+
+/**
+ * How a canvas exports: a profile, and any of its settings changed for this canvas. Kept with the canvas so that
+ * exporting again gives the same files. Settings left out take the profile's.
+ */
 export interface ExportSettings {
+  /** "images" or "sprites". A name this version does not know exports as "images". */
+  readonly profile: string;
   /** Image pixels for each canvas pixel. */
-  readonly scale: number;
+  readonly scale?: number;
   /** File names, with {canvas}, {region}, {layer}, {tag} and {scale} filled in. */
-  readonly pattern: string;
+  readonly pattern?: string;
   /** One image for each visible layer instead of one flattened image. */
-  readonly byLayer: boolean;
+  readonly byLayer?: boolean;
+  /** Pack the images into shared pictures. */
+  readonly atlas?: boolean;
+  /** The largest atlas picture, in pixels across. */
+  readonly maxSize?: number;
+  /** See-through pixels between packed images. */
+  readonly padding?: number;
+  /** Pixels each packed image's edge is copied outward, so filtering never reaches a neighbour. */
+  readonly extrude?: number;
+  /** Atlas pictures are a power of two across and down. */
+  readonly powerOfTwo?: boolean;
+  /** The kinds of asset to export. */
+  readonly kinds?: readonly AssetKind[];
   readonly extra?: Extra;
 }
 
@@ -288,7 +309,7 @@ export interface Sequence {
 
 export const DEFAULT_FPS = 12;
 
-export const DEFAULT_EXPORT: ExportSettings = { scale: 1, pattern: "{region}", byLayer: false };
+export const DEFAULT_EXPORT: ExportSettings = { profile: "images" };
 
 export interface Canvas {
   readonly id: Id;

@@ -256,7 +256,11 @@ export function randomState(seed: number): DocumentState {
       };
     }),
     sequences: [],
-    export: r() < 0.5 ? DEFAULT_EXPORT : { scale: 2, pattern: "{canvas}-{region}", byLayer: r() < 0.5 },
+    // The same draws as before profiles, so the saved sample of version 1 still matches.
+    export:
+      r() < 0.5
+        ? DEFAULT_EXPORT
+        : { profile: "images", scale: 2, pattern: "{canvas}-{region}", ...(r() < 0.5 ? { byLayer: true } : {}) },
   }));
   // Some swatches are see-through, and some have names.
   const swatch = () => {

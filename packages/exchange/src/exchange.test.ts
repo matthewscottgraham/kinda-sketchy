@@ -10,19 +10,25 @@ import {
 } from "@kinda-sketchy/document";
 import { IDENTITY } from "@kinda-sketchy/geometry";
 import {
+  buildAtlas,
+  checkManifest,
   crop,
   decodePng,
   encodePng,
   fillPattern,
+  manifestText,
+  pack,
   paintedBox,
   planExport,
+  resolveExport,
   runExport,
   safeName,
   scopeCanvas,
+  settingsFor,
   uniqueNames,
-  type Box,
-  type ExportJob,
+  type ExportManifest,
 } from "./index";
+import { fakeJob } from "./testing";
 
 const square = (id: string, x: number, y: number): Rectangle => ({
   type: "rect",
@@ -160,15 +166,28 @@ describe("scope", () => {
   });
 });
 
+const PROJECT = { id: "p1", name: "Forest" };
+const plan = (canvasName: string, canvas: Canvas) => planExport({ project: PROJECT, canvasName, canvas });
+
+describe("profiles", () => {
+  it("fill in what a canvas leaves out, and keep only what differs", () => {
+    expect(resolveExport({ profile: "sprites", scale: 2 })).toMatchObject({ atlas: true, scale: 2, padding: 2 });
+    expect(resolveExport({ profile: "from the future" })).toMatchObject({ profile: "images", atlas: false });
+    const sprites = resolveExport({ profile: "sprites" });
+    expect(settingsFor({ ...sprites, scale: 1, padding: 4 })).toEqual({ profile: "sprites", padding: 4 });
+    // A setting changed on one profile is kept when choosing another.
+    expect(resolveExport({ profile: "images", padding: 4 }).padding).toBe(4);
+  });
+});
+
 describe("planning", () => {
-  it("exports the whole canvas when no region is included", () => {
+  it("exports the whole canvas when no region is included, with the canvas's ID", () => {
     const c = {
       ...sample(),
       regions: [{ ...createRegion("Skipped", { x: 0, y: 0, width: 5, height: 5 }), include: false }],
     };
-    const plan = planExport("Hero", c);
-    expect(plan.images.map((i) => [i.file, i.regionId, i.box])).toEqual([
-      ["Hero.png", null, { x: 0, y: 0, width: 100, height: 80 }],
+    expect(plan("Hero", c).assets.map((a) => [a.id, a.file, a.regionId, a.box])).toEqual([
+      [c.id, "Hero.png", null, { x: 0, y: 0, width: 100, height: 80 }],
     ]);
   });
 
@@ -177,26 +196,37 @@ describe("planning", () => {
     const c: Canvas = {
       ...sample(),
       regions: [region("Walk/1"), region("walk-1"), region("Idle")],
-      export: { scale: 2, pattern: "{canvas} {region}", byLayer: false },
+      export: { profile: "images", scale: 2, pattern: "{canvas} {region}" },
     };
-    expect(planExport("Hero", c).images.map((i) => i.file)).toEqual([
+    expect(plan("Hero", c).assets.map((a) => a.file)).toEqual([
       "Hero Walk-1.png",
       "Hero walk-1-2.png",
       "Hero Idle.png",
     ]);
   });
 
-  it("makes one image for each visible layer, from the top", () => {
+  it("makes one asset for each visible layer, from the top, with IDs that stay the same", () => {
+    const region = createRegion("Hero", { x: 0, y: 0, width: 10, height: 10 });
+    const c: Canvas = { ...sample(), regions: [region], export: { profile: "images", byLayer: true } };
+    expect(plan("C", c).assets.map((a) => [a.id, a.file, a.layer, a.draw.layers.length, a.draw.background])).toEqual([
+      [`${region.id}/body`, "Hero-Body.png", "Body", 1, null],
+      [`${region.id}/back`, "Hero-Back.png", "Back", 1, null],
+    ]);
+  });
+
+  it("takes kinds from tags, then sequences, and leaves out kinds not chosen", () => {
+    const [face, walk, tree, sky] = ["Face", "Walk", "Tree", "Sky"].map((n) =>
+      createRegion(n, { x: 0, y: 0, width: 5, height: 5 }),
+    );
     const c: Canvas = {
       ...sample(),
-      regions: [createRegion("Hero", { x: 0, y: 0, width: 10, height: 10 })],
-      export: { scale: 1, pattern: "{region}", byLayer: true },
+      regions: [{ ...face!, tags: ["hero", "portrait"] }, walk!, { ...tree!, tags: ["prop"] }, sky!],
+      sequences: [{ id: "s", name: "Walk", fps: 12, loop: true, frames: [{ id: "f", region: walk!.id }] }],
     };
-    const plan = planExport("C", c);
-    expect(plan.images.map((i) => [i.file, i.layer, i.draw.layers.length, i.draw.background])).toEqual([
-      ["Hero-Body.png", "Body", 1, null],
-      ["Hero-Back.png", "Back", 1, null],
-    ]);
+    expect(plan("C", c).assets.map((a) => a.kind)).toEqual(["portrait", "sprite", "prop", "image"]);
+    const some = plan("C", { ...c, export: { profile: "images", kinds: ["sprite", "prop"] } });
+    expect(some.assets.map((a) => a.name)).toEqual(["Walk", "Tree"]);
+    expect(some.notes).toContain("2 regions are left out by the kinds chosen.");
   });
 
   it("notes regions that are too large or draw nothing", () => {
@@ -206,70 +236,117 @@ describe("planning", () => {
         createRegion("Huge", { x: 0, y: 0, width: 9000, height: 9000 }),
         { ...createRegion("Lost", { x: 0, y: 0, width: 5, height: 5 }), scope: ["deleted"] },
       ],
-      export: { scale: 2, pattern: "{region}", byLayer: false },
+      export: { profile: "images", scale: 2 },
     };
-    const plan = planExport("C", c);
-    expect(plan.images.map((i) => i.file)).toEqual(["Lost.png"]);
-    expect(plan.notes).toEqual([
+    const p = plan("C", c);
+    expect(p.assets.map((a) => a.file)).toEqual(["Lost.png"]);
+    expect(p.notes).toEqual([
       '"Huge" would be 18000 by 18000 pixels, which is too large to export.',
       '"Lost" draws nothing: its layers and groups are gone.',
     ]);
   });
+
+  it("names atlas pictures after the canvas, never as an asset's own file", () => {
+    const c: Canvas = { ...sample(), regions: [createRegion("Hero-1", { x: 0, y: 0, width: 5, height: 5 })] };
+    expect([1, 2].map(plan("Hero", c).pictureName)).toEqual(["Hero-1_.png", "Hero-2.png"]);
+  });
 });
 
-/** Paints each square object of the drawn canvas as solid pixels, as a stand-in for the renderer. */
-function fakeJob(): ExportJob & { files: Map<string, Uint8Array> } {
-  const files = new Map<string, Uint8Array>();
-  return {
-    files,
-    render(draw: Canvas, box: Box, scale: number) {
-      const w = Math.round(box.width * scale);
-      const h = Math.round(box.height * scale);
-      const out = new Uint8Array(w * h * 4);
-      const paint = (o: Rectangle) => {
-        for (let y = 0; y < h; y++)
-          for (let x = 0; x < w; x++) {
-            const cx = box.x + (x + 0.5) / scale - o.transform[4];
-            const cy = box.y + (y + 0.5) / scale - o.transform[5];
-            if (cx >= 0 && cy >= 0 && cx < o.width && cy < o.height) out.set([255, 0, 0, 255], (y * w + x) * 4);
-          }
-      };
-      const walk = (list: readonly KnownObject[]): void =>
-        list.forEach((o) => {
-          if (!o.visible) return;
-          if (o.type === "group") walk(o.children as KnownObject[]);
-          else if (o.type === "rect") paint(o);
-        });
-      draw.layers.forEach((l) => l.visible && walk(l.objects as KnownObject[]));
-      return out;
-    },
-    async write(file, bytes) {
-      files.set(file, bytes);
-    },
-  };
-}
+describe("packing", () => {
+  const boxes = Array.from({ length: 40 }, (_, i) => ({
+    id: `b${i}`,
+    width: 8 + ((i * 37) % 50),
+    height: 8 + ((i * 53) % 70),
+  }));
+  const rects = (result: ReturnType<typeof pack>) => boxes.map((b) => ({ ...b, ...result.places.get(b.id)! }));
+
+  it("never overlaps, keeps inside the page, and gives the same answer whatever the order", () => {
+    const one = pack(boxes, 256);
+    const all = rects(one);
+    for (const [i, a] of all.entries()) {
+      expect(a.x + a.width).toBeLessThanOrEqual(256);
+      expect(a.y + a.height).toBeLessThanOrEqual(256);
+      for (const b of all.slice(i + 1))
+        if (a.page === b.page)
+          expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(
+            true,
+          );
+    }
+    const two = pack([...boxes].reverse(), 256);
+    expect(rects(two)).toEqual(all);
+    expect(two.pages).toEqual(one.pages);
+  });
+
+  it("starts a new page when one is full, and gives a box too large a page of its own", () => {
+    const result = pack([...boxes, { id: "huge", width: 300, height: 20 }], 128);
+    expect(result.pages.length).toBeGreaterThan(2);
+    const huge = result.places.get("huge")!;
+    expect(result.pages[huge.page]).toEqual({ width: 300, height: 20 });
+  });
+});
+
+describe("atlas", () => {
+  const solid = (id: string, width: number, height: number, colour: number[]) => ({
+    id,
+    width,
+    height,
+    pixels: Uint8Array.from({ length: width * height * 4 }, (_, i) => colour[i % 4]!),
+  });
+
+  it("copies each image's edge outward and leaves padding see-through", () => {
+    const red = solid("red", 4, 4, [255, 0, 0, 255]);
+    const blue = solid("blue", 4, 4, [0, 0, 255, 255]);
+    const atlas = buildAtlas([red, blue], { maxSize: 64, padding: 2, extrude: 1, powerOfTwo: false });
+    expect(atlas.pages).toHaveLength(1);
+    const page = atlas.pages[0]!;
+    // Two cells of 4 + 2 + 2 side by side, less the last padding.
+    expect([page.width, page.height]).toEqual([14, 6]);
+    const at = (x: number, y: number) => [
+      ...page.pixels.subarray((y * page.width + x) * 4, (y * page.width + x) * 4 + 4),
+    ];
+    const r = atlas.places.get("red")!;
+    const b = atlas.places.get("blue")!;
+    expect([r.x, r.y, b.x, b.y].sort()).toEqual([1, 1, 1, 9].sort());
+    const left = r.x < b.x ? r : b;
+    const colour = left === r ? [255, 0, 0, 255] : [0, 0, 255, 255];
+    expect(at(left.x - 1, left.y - 1)).toEqual(colour);
+    expect(at(left.x + 4, left.y + 2)).toEqual(colour);
+    expect(at(left.x + 5, left.y + 2)).toEqual([0, 0, 0, 0]);
+    expect(at(left.x + 6, left.y + 2)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("rounds pages up to a power of two when asked", () => {
+    const atlas = buildAtlas([solid("a", 5, 3, [1, 2, 3, 4])], {
+      maxSize: 64,
+      padding: 0,
+      extrude: 0,
+      powerOfTwo: true,
+    });
+    expect([atlas.pages[0]!.width, atlas.pages[0]!.height]).toEqual([8, 4]);
+  });
+});
+
+const run = (canvasName: string, canvas: Canvas, job = fakeJob()) => runExport(plan(canvasName, canvas), job);
 
 describe("running", () => {
-  it("records trim offsets and the pivot from the trimmed image", async () => {
+  it("records trim offsets and a pivot from the untrimmed frame", async () => {
     const region = {
       ...createRegion("Head", { x: 40, y: 0, width: 40, height: 40 }),
       trim: true,
       pivot: { x: 15, y: 20 },
       scope: ["body"],
     };
-    const c: Canvas = { ...sample(), regions: [region], export: { scale: 2, pattern: "{region}", byLayer: false } };
+    const c: Canvas = { ...sample(), regions: [region], export: { profile: "images", scale: 2 } };
     const job = fakeJob();
-    const result = (await runExport(planExport("C", c), job))!;
-    expect(result.images).toEqual([
+    const { manifest } = (await run("C", c, job))!;
+    expect(manifest.assets).toEqual([
       expect.objectContaining({
-        file: "Head.png",
-        width: 20,
-        height: 20,
-        x: 20,
-        y: 20,
-        regionWidth: 80,
-        regionHeight: 80,
-        pivot: [10, 20],
+        id: region.id,
+        texture: "Head.png",
+        rect: [0, 0, 20, 20],
+        size: [80, 80],
+        offset: [20, 20],
+        pivot: [30, 40],
       }),
     ]);
     const png = await decodePng(job.files.get("Head.png")!);
@@ -279,16 +356,17 @@ describe("running", () => {
   it("keeps an empty frame as one see-through pixel, and leaves out empty layers", async () => {
     const empty = { ...createRegion("Blank", { x: 90, y: 70, width: 10, height: 10 }), trim: true };
     const flat = { ...sample(), regions: [empty] };
-    const job = fakeJob();
-    const one = (await runExport(planExport("C", flat), job))!;
-    expect(one.images).toEqual([expect.objectContaining({ file: "Blank.png", width: 1, height: 1, empty: true })]);
-    const layered = {
+    const one = (await run("C", flat))!;
+    expect(one.manifest.assets).toEqual([
+      expect.objectContaining({ texture: "Blank.png", rect: [0, 0, 1, 1], empty: true }),
+    ]);
+    const layered: Canvas = {
       ...flat,
       regions: [createRegion("Sky", { x: 0, y: 0, width: 10, height: 10 })],
-      export: { scale: 1, pattern: "{region}", byLayer: true },
+      export: { profile: "images", byLayer: true },
     };
-    const two = (await runExport(planExport("C", layered), fakeJob()))!;
-    expect(two.images.map((i) => i.file)).toEqual(["Sky-Back.png"]);
+    const two = (await run("C", layered))!;
+    expect(two.manifest.assets.map((a) => [a.texture, a.layer])).toEqual([["Sky-Back.png", "Back"]]);
     expect(two.skipped).toEqual(["Sky-Body.png"]);
   });
 
@@ -299,27 +377,50 @@ describe("running", () => {
     };
     const job = fakeJob();
     let seen = 0;
-    const result = await runExport(planExport("C", c), {
-      ...job,
-      progress: () => void seen++,
-      stopped: () => seen >= 2,
-    });
+    const result = await runExport(plan("C", c), { ...job, progress: () => void seen++, stopped: () => seen >= 2 });
     expect(result).toBeNull();
     expect(job.files.size).toBe(2);
   });
 
-  it("writes a manifest that reads as JSON with one image to a line", async () => {
-    const c = { ...sample(), regions: [createRegion("A", { x: 0, y: 0, width: 5, height: 5 })] };
-    const result = (await runExport(planExport('Hero "1"', c), fakeJob()))!;
-    const json = JSON.parse(result.manifest);
-    expect(json).toMatchObject({ format: "kinda-sketchy-export", version: 1, canvas: 'Hero "1"', scale: 1 });
-    expect(json.images).toHaveLength(1);
-    expect(result.manifest.split("\n").filter((l) => l.includes('"file"'))).toHaveLength(1);
-    expect(result.manifest.endsWith("}\n")).toBe(true);
-    expect(json.sequences).toBeUndefined();
+  it("packs into atlas pictures that hold each asset's own pixels where the manifest says", async () => {
+    const regions = [
+      { ...createRegion("Head", { x: 45, y: 5, width: 20, height: 20 }), trim: true, scope: ["head"] },
+      { ...createRegion("Hand", { x: 15, y: 15, width: 20, height: 20 }), trim: true, scope: ["hand"] },
+    ];
+    const c: Canvas = { ...sample(), regions, export: { profile: "sprites" } };
+    const job = fakeJob();
+    const { manifest } = (await run("Hero", c, job))!;
+    expect(manifest.textures.map((t) => t.file)).toEqual(["Hero-1.png"]);
+    expect([...job.files.keys()]).toEqual(["Hero-1.png"]);
+    const page = await decodePng(job.files.get("Hero-1.png")!);
+    for (const a of manifest.assets) {
+      expect(a.rect.slice(2)).toEqual([10, 10]);
+      const [x, y] = a.rect;
+      const i = ((y + 5) * page.width + x + 5) * 4;
+      expect([...page.pixels.subarray(i, i + 4)]).toEqual([255, 0, 0, 255]);
+    }
+    expect(checkManifest(manifest)).toEqual([]);
   });
 
-  it("lists sequences with each frame's images and timing, one sequence to a line", async () => {
+  it("writes a manifest that reads as JSON with one asset to a line", async () => {
+    const c = { ...sample(), regions: [createRegion("A", { x: 0, y: 0, width: 5, height: 5 })] };
+    const result = (await run('Hero "1"', c))!;
+    const json = JSON.parse(result.text);
+    expect(json).toMatchObject({
+      format: "kinda-sketchy-export",
+      version: 2,
+      project: PROJECT,
+      canvas: { id: c.id, name: 'Hero "1"' },
+      scale: 1,
+      profile: "images",
+      sequences: [],
+    });
+    expect(result.text.split("\n").filter((l) => l.includes('"kind"'))).toHaveLength(1);
+    expect(result.text.endsWith("}\n")).toBe(true);
+    expect(json).toEqual(JSON.parse(manifestText(result.manifest)));
+  });
+
+  it("lists sequences with each frame's assets and timing", async () => {
     const [a, b, off] = ["Walk 1", "Walk 2", "Walk 3"].map((n, i) =>
       createRegion(n, { x: i * 10, y: 0, width: 10, height: 10 }),
     );
@@ -341,23 +442,96 @@ describe("running", () => {
         },
       ],
     };
-    const plan = planExport("Hero", c);
-    expect(plan.notes.some((n) => n.includes('"Walk" has frames whose regions are not exported'))).toBe(true);
-    const result = (await runExport(plan, fakeJob()))!;
-    const json = JSON.parse(result.manifest);
-    expect(json.sequences).toEqual([
+    const p = plan("Hero", c);
+    expect(p.notes.some((n) => n.includes('"Walk" has frames whose regions are not exported'))).toBe(true);
+    const { manifest } = (await runExport(p, fakeJob()))!;
+    expect(manifest.sequences).toEqual([
       {
+        id: "s",
         name: "Walk",
         fps: 12,
         loop: true,
         frames: [
-          { images: ["Walk 1.png"], hold: 1, durationMs: 83.333 },
-          { images: ["Walk 2.png"], hold: 2, durationMs: 166.667 },
-          { images: ["Walk 1.png"], hold: 1, durationMs: 83.333 },
-          { images: [], hold: 1, durationMs: 83.333 },
+          { assets: [a!.id], hold: 1, durationMs: 83.333 },
+          { assets: [b!.id], hold: 2, durationMs: 166.667 },
+          { assets: [a!.id], hold: 1, durationMs: 83.333 },
+          { assets: [], hold: 1, durationMs: 83.333 },
         ],
       },
     ]);
-    expect(result.manifest.split("\n").filter((l) => l.includes('"fps"'))).toHaveLength(1);
+    expect(manifest.assets.map((x) => x.kind)).toEqual(["sprite", "sprite"]);
+  });
+});
+
+describe("checking a manifest", () => {
+  const good = (): ExportManifest => ({
+    format: "kinda-sketchy-export",
+    version: 2,
+    project: PROJECT,
+    canvas: { id: "c1", name: "Hero" },
+    scale: 1,
+    profile: "sprites",
+    textures: [{ file: "Hero-1.png", width: 32, height: 16 }],
+    assets: [
+      {
+        id: "a",
+        name: "A",
+        kind: "sprite",
+        tags: [],
+        texture: "Hero-1.png",
+        rect: [0, 0, 10, 10],
+        size: [12, 12],
+        offset: [1, 2],
+      },
+      {
+        id: "b",
+        name: "B",
+        kind: "prop",
+        tags: ["prop"],
+        texture: "Hero-1.png",
+        rect: [12, 0, 10, 16],
+        size: [10, 16],
+        offset: [0, 0],
+        pivot: [5, 16],
+      },
+    ],
+    sequences: [
+      { id: "s", name: "Walk", fps: 12, loop: true, frames: [{ assets: ["a"], hold: 2, durationMs: 166.667 }] },
+    ],
+  });
+  const files = new Map([["Hero-1.png", { width: 32, height: 16 }]]);
+
+  it("passes a good one, with its files", () => expect(checkManifest(good(), files)).toEqual([]));
+
+  it("finds overlaps, parts outside the texture, unknown assets and missing or extra files", () => {
+    const m = good();
+    const bad = {
+      ...m,
+      assets: [
+        m.assets[0]!,
+        { ...m.assets[1]!, rect: [5, 0, 10, 16] },
+        { ...m.assets[1]!, id: "c", rect: [30, 0, 4, 4] },
+        { ...m.assets[1]!, id: "d", kind: "monster", offset: [3, 0] },
+      ],
+      sequences: [{ ...m.sequences[0]!, frames: [{ assets: ["nope"], hold: 0, durationMs: 1 }] }],
+    };
+    const problems = checkManifest(bad, new Map([["Other.png", { width: 1, height: 1 }]]));
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        '"a" and "b" overlap in "Hero-1.png".',
+        'Asset "c" reaches outside its texture.',
+        'Asset "d" has a "kind" this version does not know.',
+        'Asset "d" is larger than its untrimmed "size".',
+        'Frame 1 of sequence "walk" needs "assets", a whole "hold" of at least 1 and a "durationMs" above 0.',
+        '"Hero-1.png" is listed but not in the folder.',
+        '"Other.png" is in the folder but not listed.',
+      ]),
+    );
+  });
+
+  it("refuses versions it does not know, and file names with folders", () => {
+    expect(checkManifest({ ...good(), version: 3 })).toEqual(['"version" is not 2.']);
+    const sneaky = { ...good(), textures: [{ file: "../Hero-1.png", width: 32, height: 16 }] };
+    expect(checkManifest(sneaky)[0]).toBe("Texture 1 needs a PNG file name and a whole width and height.");
   });
 });

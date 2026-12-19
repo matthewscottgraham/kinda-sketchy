@@ -150,9 +150,7 @@ export function createMemoryStorage(): MemoryStorage {
       const old = this.exported.get(folder);
       if (old) {
         const listed = new Set<string>(
-          old.has("export.json")
-            ? JSON.parse(new TextDecoder().decode(old.get("export.json"))).images.map((i: { file: string }) => i.file)
-            : [],
+          old.has("export.json") ? listedFiles(JSON.parse(new TextDecoder().decode(old.get("export.json")))) : [],
         );
         const foreign = [...old.keys()].filter((f) => f !== "export.json" && !listed.has(f));
         if (foreign.length) throw `${folder} holds files Kinda Sketchy did not make, such as "${foreign[0]}".`;
@@ -180,4 +178,9 @@ export function createMemoryStorage(): MemoryStorage {
       return data;
     },
   };
+}
+
+/** The pictures an export list names: "textures" in version 2, "images" in version 1. */
+function listedFiles(json: { textures?: { file: string }[]; images?: { file: string }[] }): string[] {
+  return (json.textures ?? json.images ?? []).map((i) => i.file);
 }

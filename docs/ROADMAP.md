@@ -209,12 +209,13 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Includes here:** atlas packing, asset package, Crumbs profile for portraits, sprites, props and backgrounds.
 - **Includes in Crumbs:** package import and re-import, animated images, playback in the app. Unity playback can follow.
 - **Excludes:** writing straight into a Crumbs project, manual packing.
-- **Prerequisites:** package format agreed from both sides.
+- **Prerequisites:** package format agreed from both sides. **Settled** in [decision 0007](decisions/0007-asset-package.md): `export.json` version 2 is the package, checked by a schema, a validator and shared samples, with the importer built in its own session in the other repository.
 - **Tasks:** write the schema, validator and samples first, then the packer and exporter, then the Crumbs importer.
 - **Depends on:** 8.
 - **Accept when:** the first release test passes, and exporting again updates the same assets in Crumbs.
 - **Tests:** packing with no overlaps, sample packages checked in both repositories, feet staying still through trimmed frames.
 - **Risks:** Crumbs work being larger than expected. Still images can ship first.
+- **Status:** this repository's part is built: the schema, validator and samples, the version 2 manifest, the atlas packer and the two profiles in the export dialog. The importer is next, in a session of its own in the Crumbs repository, starting from `packages/exchange/schema` and `packages/exchange/samples`.
 
 ### 10. First release (M)
 

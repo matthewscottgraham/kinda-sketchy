@@ -7,3 +7,4 @@ scripts/licence-texts
 apps/studio/src/about/THIRD-PARTY-LICENCES.txt
 apps/studio/src-tauri/gen
 packages/document/fixtures
+packages/exchange/samples

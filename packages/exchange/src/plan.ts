@@ -1,6 +1,16 @@
-// Works out which images an export writes and what each one draws, before anything is drawn.
-import { frameMs, holdOf, type Canvas, type Id, type Region, type RegionPoint } from "@kinda-sketchy/document";
+// Works out which assets an export writes and what each one draws, before anything is drawn.
+import {
+  ASSET_KINDS,
+  frameMs,
+  holdOf,
+  type AssetKind,
+  type Canvas,
+  type Id,
+  type Region,
+  type RegionPoint,
+} from "@kinda-sketchy/document";
 import { fillPattern, safeName, uniqueNames } from "./names";
+import { resolveExport, type ResolvedExport } from "./profiles";
 import { layerCanvas, scopeCanvas } from "./scope";
 import type { Box } from "./trim";
 
@@ -11,27 +21,32 @@ export const MANIFEST = "export.json";
 export const MAX_SIDE = 16384;
 export const MAX_PIXELS = 64 * 1024 * 1024;
 
-export interface PlannedImage {
-  /** Ends in .png, and differs from every other file in the export, ignoring case. */
+export interface PlannedAsset {
+  /** The same between exports, so an app importing again updates the asset in place. */
+  readonly id: string;
+  readonly name: string;
+  readonly kind: AssetKind;
+  readonly tags: readonly string[];
+  /** Its own file when not packed. Ends in .png, and differs from every other file in the export, ignoring case. */
   readonly file: string;
   /** Null when there are no regions to export and the whole canvas is one image. */
   readonly regionId: Id | null;
-  readonly region: string;
   readonly layerId?: Id;
   readonly layer?: string;
-  readonly tags: readonly string[];
   /** What to draw. */
   readonly draw: Canvas;
   /** The part of the canvas, in canvas pixels. */
   readonly box: Box;
   readonly trim: boolean;
+  /** From the region's top left, in canvas pixels. */
   readonly pivot?: RegionPoint;
   /** One layer's image that comes out empty is left out. A region's own image is kept, as an empty frame. */
   readonly skipEmpty: boolean;
 }
 
-/** A sequence as the export lists it, for an app to play the images back with the same timing. */
+/** A sequence as the export lists it, for an app to play the assets back with the same timing. */
 export interface PlannedSequence {
+  readonly id: Id;
   readonly name: string;
   readonly fps: number;
   readonly loop: boolean;
@@ -39,10 +54,13 @@ export interface PlannedSequence {
 }
 
 export interface ExportPlan {
-  readonly canvas: string;
-  readonly scale: number;
-  readonly images: readonly PlannedImage[];
+  readonly project: { readonly id: Id; readonly name: string };
+  readonly canvas: { readonly id: Id; readonly name: string };
+  readonly settings: ResolvedExport;
+  readonly assets: readonly PlannedAsset[];
   readonly sequences: readonly PlannedSequence[];
+  /** The name of atlas picture `n`, counting from 1. Never one an asset's own file would have. */
+  readonly pictureName: (n: number) => string;
   /** Things the user should know before exporting, such as a region whose layers were deleted. */
   readonly notes: readonly string[];
 }
@@ -53,9 +71,22 @@ export const imageSize = (box: Box, scale: number) => ({
   height: Math.max(1, Math.round(box.height * scale)),
 });
 
-export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
-  const { scale, pattern, byLayer } = canvas.export;
+/** A tag named after a kind sets it. Otherwise a region in a sequence is a sprite, and any other is an image. */
+export function kindOf(region: Region, inSequence: boolean): AssetKind {
+  return ASSET_KINDS.find((k) => region.tags.includes(k)) ?? (inSequence ? "sprite" : "image");
+}
+
+export interface PlanInput {
+  project: { id: Id; name: string };
+  canvasName: string;
+  canvas: Canvas;
+}
+
+export function planExport({ project, canvasName, canvas }: PlanInput): ExportPlan {
+  const settings = resolveExport(canvas.export);
+  const { scale, pattern, byLayer } = settings;
   const notes: string[] = [];
+  const inSequence = new Set(canvas.sequences.flatMap((s) => s.frames.map((f) => f.region)));
   const included = canvas.regions.filter((r) => r.include);
   const regions: Region[] = included.length
     ? included
@@ -72,8 +103,11 @@ export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
           include: true,
         },
       ];
-  const drafts: (Omit<PlannedImage, "file"> & { name: string })[] = [];
+  const drafts: (Omit<PlannedAsset, "file"> & { fileName: string })[] = [];
+  let left = 0;
   regions.forEach((region, index) => {
+    const kind = kindOf(region, inSequence.has(region.id));
+    if (!settings.kinds.includes(kind)) return void left++;
     const { width, height } = imageSize(region, scale);
     if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) {
       notes.push(`"${region.name}" would be ${width} by ${height} pixels, which is too large to export.`);
@@ -91,15 +125,17 @@ export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
       index: String(index + 1),
     };
     const common = {
+      id: region.id || canvas.id,
+      name: region.name,
+      kind,
       regionId: region.id || null,
-      region: region.name,
       tags: region.tags,
       box: { x: region.x, y: region.y, width: region.width, height: region.height },
       trim: region.trim,
       ...(region.pivot ? { pivot: region.pivot } : {}),
     };
     if (!byLayer) {
-      drafts.push({ ...common, draw, skipEmpty: false, name: fillPattern(pattern, values) });
+      drafts.push({ ...common, draw, skipEmpty: false, fileName: fillPattern(pattern, values) });
       return;
     }
     // Layers are listed from the top, as the layers panel shows them.
@@ -108,25 +144,36 @@ export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
       const named = pattern.includes("{layer}") ? pattern : `${pattern}-{layer}`;
       drafts.push({
         ...common,
+        id: `${common.id}/${layer.id}`,
+        name: `${region.name} ${layer.name}`,
         layerId: layer.id,
         layer: layer.name,
         draw: layerCanvas(draw, layer),
         skipEmpty: true,
-        name: fillPattern(named, { ...values, layer: layer.name }),
+        fileName: fillPattern(named, { ...values, layer: layer.name }),
       });
     }
   });
-  const files = uniqueNames(drafts.map((d) => safeName(d.name))).map((n) => `${n}.png`);
-  const images = drafts.map((d, i): PlannedImage => {
-    const { name, ...rest } = d;
-    void name;
+  if (left) notes.push(`${left === 1 ? "One region is" : `${left} regions are`} left out by the kinds chosen.`);
+  const files = uniqueNames(drafts.map((d) => safeName(d.fileName))).map((n) => `${n}.png`);
+  const assets = drafts.map((d, i): PlannedAsset => {
+    const { fileName, ...rest } = d;
+    void fileName;
     return { ...rest, file: files[i]! };
   });
-  const exported = new Set(images.map((i) => i.regionId));
+  const taken = new Set(files.map((f) => f.toLowerCase()));
+  const base = safeName(canvasName);
+  const pictureName = (n: number) => {
+    let name = `${base}-${n}`;
+    while (taken.has(`${name}.png`.toLowerCase())) name = `${name}_`;
+    return `${name}.png`;
+  };
+  const exported = new Set(assets.map((a) => a.regionId));
   const sequences = canvas.sequences.map((s): PlannedSequence => {
     if (s.frames.some((f) => !exported.has(f.region)))
       notes.push(`"${s.name}" has frames whose regions are not exported. They are listed without images.`);
     return {
+      id: s.id,
       name: s.name,
       fps: s.fps,
       loop: s.loop,
@@ -137,5 +184,5 @@ export function planExport(canvasName: string, canvas: Canvas): ExportPlan {
       })),
     };
   });
-  return { canvas: canvasName, scale, images, sequences, notes };
+  return { project, canvas: { id: canvas.id, name: canvasName }, settings, assets, sequences, pictureName, notes };
 }

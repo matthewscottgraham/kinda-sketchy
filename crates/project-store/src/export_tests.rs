@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use crate::sim::{Rng, Sim};
 use crate::{ExportError, ExportWriter, MANIFEST, is_export_file, is_export_name, tidy_export};
 
+/// The old export is version 1, which listed images; the new one is version 2, which lists textures.
 const LIST_OLD: &str = r#"{"images": [{"file": "a.png"}, {"file": "b.png"}]}"#;
-const LIST_NEW: &str = r#"{"images": [{"file": "a.png"}, {"file": "c.png"}]}"#;
+const LIST_NEW: &str = r#"{"version": 2, "textures": [{"file": "a.png"}, {"file": "c.png"}]}"#;
 const OLD: &[(&str, &str)] = &[
     ("hero/export.json", LIST_OLD),
     ("hero/a.png", "old a"),

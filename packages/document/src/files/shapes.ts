@@ -2,8 +2,10 @@
 // Fields are always written in the order listed here, and anything left at its usual value is left out.
 import { isId } from "../ids";
 import {
+  ASSET_KINDS,
   DEFAULT_EXPORT,
   DEFAULT_FPS,
+  type AssetKind,
   type Canvas,
   type CanvasEntry,
   type ExportSettings,
@@ -143,23 +145,53 @@ const sequenceFrom = (json: unknown): Sequence => {
   };
 };
 
-const EXPORT = ["scale", "pattern", "byLayer"];
+const EXPORT = [
+  "profile",
+  "scale",
+  "pattern",
+  "byLayer",
+  "atlas",
+  "maxSize",
+  "padding",
+  "extrude",
+  "powerOfTwo",
+  "kinds",
+];
 const exportTo = (e: ExportSettings): Json | undefined => {
   const json = {
-    scale: e.scale === DEFAULT_EXPORT.scale ? undefined : fine(e.scale),
-    pattern: e.pattern === DEFAULT_EXPORT.pattern ? undefined : e.pattern,
-    byLayer: e.byLayer || undefined,
+    profile: e.profile === DEFAULT_EXPORT.profile ? undefined : e.profile,
+    scale: e.scale === undefined ? undefined : fine(e.scale),
+    pattern: e.pattern,
+    byLayer: e.byLayer,
+    atlas: e.atlas,
+    maxSize: e.maxSize,
+    padding: e.padding,
+    extrude: e.extrude,
+    powerOfTwo: e.powerOfTwo,
+    kinds: e.kinds,
     ...e.extra,
   };
   return Object.values(json).some((v) => v !== undefined) ? json : undefined;
 };
+const kinds = (v: unknown): v is AssetKind[] => is.list(v) && v.every((k) => ASSET_KINDS.includes(k as AssetKind));
+const wholeOrZero = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+/** Only settings present are kept, so the rest follow the profile. */
+const optional = <T>(json: Record<string, unknown>, key: string, check: (v: unknown) => v is T) =>
+  json[key] === undefined ? {} : { [key]: field(json, key, check) };
 const exportFrom = (json: unknown): ExportSettings => {
   if (json === undefined) return DEFAULT_EXPORT;
   if (!isRecord(json)) throw new ShapeError('"export" is not valid');
   return {
-    scale: field(json, "scale", is.size, DEFAULT_EXPORT.scale),
-    pattern: field(json, "pattern", is.text, DEFAULT_EXPORT.pattern),
-    byLayer: field(json, "byLayer", is.flag, false),
+    profile: field(json, "profile", is.text, DEFAULT_EXPORT.profile),
+    ...optional(json, "scale", is.size),
+    ...optional(json, "pattern", is.text),
+    ...optional(json, "byLayer", is.flag),
+    ...optional(json, "atlas", is.flag),
+    ...optional(json, "maxSize", wholeSize),
+    ...optional(json, "padding", wholeOrZero),
+    ...optional(json, "extrude", wholeOrZero),
+    ...optional(json, "powerOfTwo", is.flag),
+    ...optional(json, "kinds", kinds),
     ...extraOf(json, EXPORT),
   };
 };

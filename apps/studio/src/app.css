@@ -835,9 +835,30 @@
   align-self: stretch;
 }
 .export-form .swatch-field,
-.export-form .number-field {
+.export-form .number-field,
+.export-form .select-field {
   display: flex;
+  align-items: center;
+  gap: 6px;
   width: auto;
+  color: var(--muted);
+}
+.export-form .pair {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.export-atlas,
+.export-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.export-atlas {
+  padding-left: 22px;
+}
+.export-form .number-field input {
+  width: 56px;
 }
 .export-folder {
   display: flex;

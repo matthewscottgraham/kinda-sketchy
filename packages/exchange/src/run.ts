@@ -1,6 +1,17 @@
-// Draws, trims and writes each image of a plan, then the list of what was written.
-import type { Canvas, Id } from "@kinda-sketchy/document";
-import { imageSize, type ExportPlan, type PlannedImage } from "./plan";
+// Draws and trims each asset of a plan, writes them as loose images or packed into atlas pictures, then checks the
+// manifest against what was written before handing it back.
+import type { Canvas } from "@kinda-sketchy/document";
+import { buildAtlas } from "./atlas";
+import {
+  checkManifest,
+  FORMAT,
+  manifestText,
+  VERSION,
+  type ExportManifest,
+  type ManifestAsset,
+  type ManifestTexture,
+} from "./manifest";
+import { imageSize, type ExportPlan, type PlannedAsset } from "./plan";
 import { encodePng } from "./png";
 import { crop, paintedBox, type Box } from "./trim";
 
@@ -13,98 +24,128 @@ export interface ExportJob {
   stopped?(): boolean;
 }
 
-/** One written image, as the manifest lists it. Sizes and places are in image pixels. */
-export interface ExportedImage {
-  readonly file: string;
-  readonly region: string;
-  readonly regionId: Id | null;
-  readonly layer?: string;
-  readonly layerId?: Id;
-  readonly tags: readonly string[];
-  readonly width: number;
-  readonly height: number;
-  /** Where the image sits in the region's full box, after trimming. */
-  readonly x: number;
-  readonly y: number;
-  readonly regionWidth: number;
-  readonly regionHeight: number;
-  /** The region's pivot, measured from this image's own top left. */
-  readonly pivot?: readonly [number, number];
-  /** Nothing was drawn here. The file is one see-through pixel. */
-  readonly empty?: true;
+export interface ExportResult {
+  readonly manifest: ExportManifest;
+  /** The text of export.json. */
+  readonly text: string;
+  /** Layer images left out because nothing was drawn in them. */
+  readonly skipped: readonly string[];
 }
 
-export interface ExportResult {
-  readonly images: readonly ExportedImage[];
-  /** Images left out because nothing was drawn in them. */
-  readonly skipped: readonly string[];
-  /** The text of export.json. */
-  readonly manifest: string;
+/** An asset drawn and trimmed, before it is written. */
+interface Drawn {
+  asset: PlannedAsset;
+  /** The untrimmed frame, in image pixels. */
+  size: { width: number; height: number };
+  /** The part kept, inside the frame. */
+  kept: Box;
+  pixels: Uint8Array;
+  empty: boolean;
 }
 
 const round = (v: number) => Math.round(v * 100) / 100 || 0;
 
-async function exportOne(image: PlannedImage, scale: number, job: ExportJob): Promise<ExportedImage | null> {
-  const { width, height } = imageSize(image.box, scale);
-  const pixels = await job.render(image.draw, image.box, scale);
-  const painted = paintedBox(width, height, pixels);
-  if (!painted && image.skipEmpty) return null;
-  const box = !painted ? { x: 0, y: 0, width: 1, height: 1 } : image.trim ? painted : { x: 0, y: 0, width, height };
-  const kept = box.width === width && box.height === height ? pixels : crop(width, pixels, box);
-  await job.write(image.file, await encodePng(box.width, box.height, painted ? kept : new Uint8Array(4)));
-  return {
-    file: image.file,
-    region: image.region,
-    regionId: image.regionId,
-    ...(image.layerId ? { layer: image.layer, layerId: image.layerId } : {}),
-    tags: image.tags,
-    width: box.width,
-    height: box.height,
-    x: box.x,
-    y: box.y,
-    regionWidth: width,
-    regionHeight: height,
-    ...(image.pivot ? { pivot: [round(image.pivot.x * scale - box.x), round(image.pivot.y * scale - box.y)] } : {}),
-    ...(painted ? {} : { empty: true as const }),
-  };
+async function drawOne(asset: PlannedAsset, scale: number, job: ExportJob): Promise<Drawn | null> {
+  const size = imageSize(asset.box, scale);
+  const pixels = await job.render(asset.draw, asset.box, scale);
+  const painted = paintedBox(size.width, size.height, pixels);
+  if (!painted && asset.skipEmpty) return null;
+  // An empty frame keeps its place as one see-through pixel.
+  if (!painted)
+    return { asset, size, kept: { x: 0, y: 0, width: 1, height: 1 }, pixels: new Uint8Array(4), empty: true };
+  const kept = asset.trim ? painted : { x: 0, y: 0, width: size.width, height: size.height };
+  const same = kept.width === size.width && kept.height === size.height;
+  return { asset, size, kept, pixels: same ? pixels : crop(size.width, pixels, kept), empty: false };
 }
 
-/** The manifest, one image to a line so that a change to one image changes one line. */
-export function manifestText(plan: ExportPlan, images: readonly ExportedImage[]): string {
-  const rows = images.map((i) => `    ${JSON.stringify(i)}`).join(",\n");
-  const lines = [
-    `"format": "kinda-sketchy-export"`,
-    `"version": 1`,
-    `"canvas": ${JSON.stringify(plan.canvas)}`,
-    `"scale": ${plan.scale}`,
-    `"images": ${rows ? `[\n${rows}\n  ]` : "[]"}`,
-  ];
-  // Each frame names its region's images, so frames that show the same region share them.
-  const files = (regionId: Id) => images.filter((i) => i.regionId === regionId).map((i) => i.file);
-  const sequences = plan.sequences.map((s) =>
-    JSON.stringify({
-      name: s.name,
-      fps: s.fps,
-      loop: s.loop,
-      frames: s.frames.map((f) => ({ images: files(f.regionId), hold: f.hold, durationMs: f.durationMs })),
-    }),
-  );
-  if (sequences.length) lines.push(`"sequences": [\n${sequences.map((s) => `    ${s}`).join(",\n")}\n  ]`);
-  return `{\n${lines.map((l) => `  ${l}`).join(",\n")}\n}\n`;
+function assetEntry(d: Drawn, scale: number, texture: string, x: number, y: number): ManifestAsset {
+  const { asset } = d;
+  return {
+    id: asset.id,
+    name: asset.name,
+    kind: asset.kind,
+    tags: asset.tags,
+    ...(asset.layer !== undefined ? { layer: asset.layer } : {}),
+    texture,
+    rect: [x, y, d.kept.width, d.kept.height],
+    size: [d.size.width, d.size.height],
+    offset: [d.kept.x, d.kept.y],
+    ...(asset.pivot ? { pivot: [round(asset.pivot.x * scale), round(asset.pivot.y * scale)] as const } : {}),
+    ...(d.empty ? { empty: true as const } : {}),
+  };
 }
 
 /** Runs a plan. Returns null if it was stopped, in which case the caller throws away what was written. */
 export async function runExport(plan: ExportPlan, job: ExportJob): Promise<ExportResult | null> {
-  const images: ExportedImage[] = [];
+  const { settings } = plan;
+  const total = plan.assets.length + (settings.atlas ? 1 : 0);
+  const drawn: Drawn[] = [];
   const skipped: string[] = [];
-  for (const [i, image] of plan.images.entries()) {
+  const textures: ManifestTexture[] = [];
+  const assets: ManifestAsset[] = [];
+  const written = new Map<string, { width: number; height: number }>();
+  const write = async (file: string, width: number, height: number, pixels: Uint8Array) => {
+    await job.write(file, await encodePng(width, height, pixels));
+    textures.push({ file, width, height });
+    written.set(file, { width, height });
+  };
+
+  for (const [i, asset] of plan.assets.entries()) {
     if (job.stopped?.()) return null;
-    job.progress?.(i, plan.images.length);
-    const done = await exportOne(image, plan.scale, job);
-    if (done) images.push(done);
-    else skipped.push(image.file);
+    job.progress?.(i, total);
+    const d = await drawOne(asset, settings.scale, job);
+    if (!d) {
+      skipped.push(asset.file);
+      continue;
+    }
+    if (settings.atlas) drawn.push(d);
+    else {
+      // Loose images are written as they are drawn, so only one is held at a time.
+      await write(asset.file, d.kept.width, d.kept.height, d.pixels);
+      assets.push(assetEntry(d, settings.scale, asset.file, 0, 0));
+    }
+  }
+
+  if (settings.atlas && drawn.length) {
+    if (job.stopped?.()) return null;
+    job.progress?.(plan.assets.length, total);
+    const atlas = buildAtlas(
+      drawn.map((d) => ({ id: d.asset.id, width: d.kept.width, height: d.kept.height, pixels: d.pixels })),
+      settings,
+    );
+    for (const [n, page] of atlas.pages.entries()) {
+      if (job.stopped?.()) return null;
+      await write(plan.pictureName(n + 1), page.width, page.height, page.pixels);
+    }
+    for (const d of drawn) {
+      const spot = atlas.places.get(d.asset.id)!;
+      assets.push(assetEntry(d, settings.scale, plan.pictureName(spot.page + 1), spot.x, spot.y));
+    }
   }
   if (job.stopped?.()) return null;
-  job.progress?.(plan.images.length, plan.images.length);
-  return { images, skipped, manifest: manifestText(plan, images) };
+  job.progress?.(total, total);
+
+  // A frame names its region's assets, so frames that show the same region share them.
+  const byRegion = (regionId: string) =>
+    assets.filter((a) => plan.assets.find((p) => p.id === a.id)?.regionId === regionId).map((a) => a.id);
+  const manifest: ExportManifest = {
+    format: FORMAT,
+    version: VERSION,
+    project: plan.project,
+    canvas: plan.canvas,
+    scale: settings.scale,
+    profile: settings.profile,
+    textures,
+    assets,
+    sequences: plan.sequences.map((s) => ({
+      id: s.id,
+      name: s.name,
+      fps: s.fps,
+      loop: s.loop,
+      frames: s.frames.map((f) => ({ assets: byRegion(f.regionId), hold: f.hold, durationMs: f.durationMs })),
+    })),
+  };
+  const problems = checkManifest(manifest, written);
+  if (problems.length) throw new Error(`The export did not pass its own check, so it was not kept: ${problems[0]}`);
+  return { manifest, text: manifestText(manifest), skipped };
 }

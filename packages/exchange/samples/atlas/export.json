@@ -1,0 +1,21 @@
+{
+  "format": "kinda-sketchy-export",
+  "version": 2,
+  "project": {"id":"sample-project","name":"Samples"},
+  "canvas": {"id":"sample-atlas","name":"Hero"},
+  "scale": 1,
+  "profile": "sprites",
+  "textures": [
+    {"file":"Hero-1.png","width":16,"height":106}
+  ],
+  "assets": [
+    {"id":"walk-1","name":"Walk 1","kind":"sprite","tags":[],"texture":"Hero-1.png","rect":[1,1,14,20],"size":[32,32],"offset":[4,6],"pivot":[16,28]},
+    {"id":"walk-2","name":"Walk 2","kind":"sprite","tags":[],"texture":"Hero-1.png","rect":[1,25,14,20],"size":[32,32],"offset":[6,6],"pivot":[16,28]},
+    {"id":"walk-3","name":"Walk 3","kind":"sprite","tags":[],"texture":"Hero-1.png","rect":[1,49,14,20],"size":[32,32],"offset":[8,6],"pivot":[16,28]},
+    {"id":"walk-4","name":"Walk 4","kind":"sprite","tags":[],"texture":"Hero-1.png","rect":[1,73,14,20],"size":[32,32],"offset":[10,6],"pivot":[16,28]},
+    {"id":"coin","name":"Coin","kind":"prop","tags":["prop"],"texture":"Hero-1.png","rect":[1,97,8,8],"size":[32,32],"offset":[10,10]}
+  ],
+  "sequences": [
+    {"id":"walk","name":"Walk","fps":8,"loop":true,"frames":[{"assets":["walk-1"],"hold":1,"durationMs":125},{"assets":["walk-2"],"hold":2,"durationMs":250},{"assets":["walk-3"],"hold":1,"durationMs":125},{"assets":["walk-4"],"hold":1,"durationMs":125}]}
+  ]
+}

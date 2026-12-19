@@ -63,13 +63,36 @@ describe("project files", () => {
     const odd = edit(files, "canvas.json", (t) =>
       t
         .replace(/"regions": \[\n    \{/, '"regions": [\n    {"glow":true,')
-        .replace(/"export": \{/, '"export": {"atlas":"big",'),
+        .replace(/"export": \{/, '"export": {"dither":"big",'),
     );
     const read = readProject(odd);
     expect(read.problems).toEqual([]);
     const again = [...writeProject(read.state).files.values()].join("");
     expect(again).toContain('"glow":true');
-    expect(again).toContain('"atlas":"big"');
+    expect(again).toContain('"dither":"big"');
+  });
+
+  it("keep a profile and only the export settings changed from it", () => {
+    const state = randomState(3);
+    const [id, canvas] = Object.entries(state.canvases)[0]!;
+    const sprites = {
+      profile: "sprites",
+      padding: 4,
+      extrude: 0,
+      powerOfTwo: true,
+      kinds: ["sprite", "prop"],
+    } as const;
+    const changed = { ...state, canvases: { ...state.canvases, [id]: { ...canvas, export: sprites } } };
+    const { files } = writeProject(changed);
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.canvases[id]!.export).toEqual(sprites);
+    const bad = edit(files, "canvas.json", (t) => t.replace('"kinds":["sprite","prop"]', '"kinds":["dragon"]'));
+    expect(
+      readProject(bad)
+        .problems.map((p) => p.message)
+        .join(),
+    ).toContain('"kinds" is not valid');
   });
 
   it("refuse a region that is not in whole pixels", () => {

@@ -1,0 +1,21 @@
+{
+  "format": "kinda-sketchy-export",
+  "version": 2,
+  "project": {"id":"sample-project","name":"Samples"},
+  "canvas": {"id":"sample-loose","name":"Portraits"},
+  "scale": 1,
+  "profile": "images",
+  "textures": [
+    {"file":"Face.png","width":20,"height":24},
+    {"file":"Crate.png","width":16,"height":14},
+    {"file":"Sky.png","width":32,"height":32},
+    {"file":"Blank.png","width":1,"height":1}
+  ],
+  "assets": [
+    {"id":"face","name":"Face","kind":"portrait","tags":["hero","portrait"],"texture":"Face.png","rect":[0,0,20,24],"size":[32,32],"offset":[6,4]},
+    {"id":"crate","name":"Crate","kind":"image","tags":[],"texture":"Crate.png","rect":[0,0,16,14],"size":[32,32],"offset":[8,16],"pivot":[16,30]},
+    {"id":"sky","name":"Sky","kind":"background","tags":["background"],"texture":"Sky.png","rect":[0,0,32,32],"size":[32,32],"offset":[0,0]},
+    {"id":"blank","name":"Blank","kind":"image","tags":[],"texture":"Blank.png","rect":[0,0,1,1],"size":[32,32],"offset":[0,0],"empty":true}
+  ],
+  "sequences": []
+}

@@ -8,7 +8,7 @@ use std::io::{Error, Result};
 
 use crate::Fs;
 
-/// The list of images in an export folder.
+/// The list of pictures in an export folder.
 pub const MANIFEST: &str = "export.json";
 const LONGEST: usize = 120;
 
@@ -40,11 +40,13 @@ impl From<Error> for ExportError {
     }
 }
 
-/// The files an export folder's list names, or None if it has no list the app can read.
+/// The files an export folder's list names, or None if it has no list the app can read. Version 2 lists its
+/// pictures under "textures"; version 1 listed each image under "images".
 fn listed<F: Fs>(fs: &F, dir: &str) -> Result<Option<Vec<String>>> {
     let Some(data) = fs.read(&format!("{dir}/{MANIFEST}"))? else { return Ok(None) };
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&data) else { return Ok(None) };
-    let Some(images) = json.get("images").and_then(|i| i.as_array()) else { return Ok(None) };
+    let list = json.get("textures").or_else(|| json.get("images"));
+    let Some(images) = list.and_then(|i| i.as_array()) else { return Ok(None) };
     let files = images.iter().filter_map(|i| i.get("file")?.as_str()).filter(|f| is_export_file(f));
     Ok(Some(files.map(|f| format!("{dir}/{f}")).collect()))
 }
