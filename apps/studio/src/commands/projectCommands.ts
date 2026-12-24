@@ -78,6 +78,12 @@ export function projectCommands(workspace: Workspace, view: StoreApi<View>): Com
       run: () => void workspace.showBackups(),
     },
     {
+      id: "project.clean-up-references",
+      title: "Clean Up References…",
+      isEnabled: () => !!editable(),
+      run: () => void workspace.cleanUpReferences(),
+    },
+    {
       id: "project.close",
       title: "Close Project",
       shortcut: "Mod+Shift+W",

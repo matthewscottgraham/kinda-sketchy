@@ -17,7 +17,7 @@ mod sim_tests;
 use std::io::Result;
 use std::time::SystemTime;
 
-pub use backup::back_up;
+pub use backup::{Pictures, back_up};
 pub use disk::Disk;
 pub use export::{ExportError, ExportWriter, MANIFEST, is_export_file, is_export_name, tidy_export};
 pub use recover::{Interrupted, Recovery, recover};

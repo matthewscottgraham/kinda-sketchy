@@ -5,7 +5,6 @@ import {
   moveFrame,
   newFrame,
   newSequence,
-  newSequenceFromRegions,
   nextSequenceName,
   type Canvas,
   type Edit,
@@ -16,6 +15,7 @@ import { isEmpty } from "@kinda-sketchy/geometry";
 import type { StoreApi } from "zustand/vanilla";
 import type { Editing } from "../canvas/editing";
 import type { CanvasPreferences } from "../canvas/preferences";
+import { sequenceRegions, startSequence } from "../canvas/sequences";
 import type { Workspace } from "../project/workspace";
 import type { View } from "../view";
 import { createCanvasFocus } from "./canvasFocus";
@@ -84,10 +84,14 @@ export function frameCommands(
       isEnabled: () => !!editableFocus()?.canvas.regions.some((r) => r.include),
       run: () => {
         const f = editableFocus()!;
-        const regions = f.canvas.regions.filter((r) => r.include).map((r) => r.id);
-        const made = newSequenceFromRegions(nextSequenceName(f.canvas), regions);
-        edit(made.edit);
-        show(f.index, made.sequence.id, made.sequence.frames[0]!.id);
+        const regions = sequenceRegions(f.canvas);
+        // Without tags there is nothing to choose between.
+        if (regions.some((r) => r.tags.length)) return view.setState({ dialog: "sequence-from-regions" });
+        startSequence(
+          { project: f.open, editing, preferences },
+          f.canvas,
+          regions.map((r) => r.id),
+        );
       },
     },
     {

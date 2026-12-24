@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::recent::Recent;
+use crate::references;
 
 /// How many earlier versions of each project to keep.
 const BACKUPS: usize = 10;
@@ -100,9 +101,15 @@ fn backups(app: &AppHandle) -> Reply<PathBuf> {
     Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("Backups"))
 }
 /// Where one project's backups go. The number keeps apart two projects with the same name.
-fn backups_of(app: &AppHandle, root: &Path) -> Reply<PathBuf> {
+pub(crate) fn backups_of(app: &AppHandle, root: &Path) -> Reply<PathBuf> {
     let number = fingerprint(root.as_os_str().as_encoded_bytes()) as u32;
     Ok(backups(app)?.join(format!("{} {number:08x}", name_of(root))))
+}
+
+/// Keeps a copy of the project. Returns the pictures that could not be copied with it.
+fn keep_copy_of(app: &AppHandle, root: &Path, files: &Files, started: &str) -> Reply<Vec<String>> {
+    let (dir, name) = (backups_of(app, root)?, backup_name(started)?);
+    back_up(files, &references::pictures(root), &dir, &name, BACKUPS).map_err(|e| e.to_string())
 }
 
 fn lock(app: &AppHandle, root: &Path) -> Reply<File> {
@@ -173,7 +180,7 @@ pub fn open_project(
     if matches!(answer, Answer::Finish) {
         // This is about to replace files something else changed, so keep those first.
         let (_, files) = Session::open(Disk::new(&path)).map_err(failed)?;
-        back_up(&files, &backups_of(&app, &path)?, &backup_name(&started)?, BACKUPS).map_err(failed)?;
+        keep_copy_of(&app, &path, &files, &started).map_err(|e| format!("Could not open the project. {e}"))?;
     }
     let recovery = if is_backup { Recovery::Nothing } else { recover(&mut disk, answer.into()).map_err(failed)? };
     let read_only = match recovery {
@@ -188,9 +195,13 @@ pub fn open_project(
     }
     let mut warning = None;
     if !is_backup {
-        warning = back_up(&files, &backups_of(&app, &path)?, &backup_name(&started)?, BACKUPS)
-            .err()
-            .map(|e| format!("Could not make a backup. {e}"));
+        warning = match keep_copy_of(&app, &path, &files, &started) {
+            Ok(missed) if missed.is_empty() => None,
+            Ok(missed) => {
+                Some(format!("The backup is missing pictures that could not be read: {}.", missed.join(", ")))
+            }
+            Err(e) => Some(format!("Could not make a backup. {e}")),
+        };
         let _ = recent.add(&path);
     }
     *open = Some(Open { session, root: path, read_only: read_only.is_some(), _lock: lock });
@@ -242,7 +253,7 @@ pub fn read_project_again(app: AppHandle, projects: State<Projects>, started: St
         recover(&mut disk, Interrupted::Discard).map_err(|e| e.to_string())?;
         let files = open.session.read_again().map_err(|e| e.to_string())?;
         if keep_copy {
-            back_up(&files, &backups_of(&app, &open.root)?, &backup_name(&started)?, BACKUPS)
+            keep_copy_of(&app, &open.root, &files, &started)
                 .map_err(|e| format!("Could not back up the version in the folder, so nothing was changed. {e}"))?;
         }
         Ok(files)

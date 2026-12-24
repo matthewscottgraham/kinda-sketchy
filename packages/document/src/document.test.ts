@@ -6,6 +6,7 @@ import {
   createLayer,
   createProject,
   type DocumentState,
+  type Reference,
   type SketchDocument,
 } from "./index";
 import { random, randomState, stroke } from "./testing";
@@ -26,6 +27,39 @@ const start = () => {
 const draw = (doc: SketchDocument, id: string, n: number, gesture?: string) =>
   doc.editCanvas(id, edits.addObject(doc.state.canvases[id]!.layers[0]!.id, stroke(n)), gesture);
 const strokes = (doc: SketchDocument, id: string) => doc.state.canvases[id]!.layers[0]!.objects.length;
+
+describe("reference pictures", () => {
+  it("counts those shown now and those undo or redo could bring back, on any canvas", () => {
+    const { doc, a, b } = start();
+    const picture = (id: string): Reference => ({
+      type: "reference",
+      id,
+      file: `${id}.png`,
+      width: 1,
+      height: 1,
+      transform: [1, 0, 0, 1, 0, 0],
+      opacity: 1,
+      visible: true,
+      locked: false,
+    });
+    const add = (canvas: string, ...ids: string[]) =>
+      ids.forEach((id) =>
+        doc.editCanvas(canvas, edits.addObject(doc.state.canvases[canvas]!.layers[0]!.id, picture(id))),
+      );
+    add(a, "deleted", "undone");
+    doc.undo(a);
+    doc.editCanvas(b, edits.deleteObjects([]));
+    add(b, "shown");
+    doc.editCanvas(a, edits.deleteObjects(["deleted"]));
+    expect([...doc.referenceFiles()].sort()).toEqual(["deleted.png", "shown.png"]);
+    add(b, "redo");
+    doc.undo(b);
+    doc.editProject(edits.deleteCanvas(b));
+    expect(doc.referenceFiles()).toContain("shown.png");
+    // Opened again, only what is shown counts.
+    expect([...createDocument(doc.state).referenceFiles()]).toEqual(["shown.png"]);
+  });
+});
 
 describe("undo", () => {
   it("returns exactly to every earlier state, and redo returns exactly to every later one", () => {

@@ -29,6 +29,8 @@ fn main() {
             project::show_backups,
             references::import_references,
             references::read_reference,
+            references::unused_references,
+            references::remove_references,
             exports::export_folder,
             exports::choose_export_folder,
             exports::begin_export,

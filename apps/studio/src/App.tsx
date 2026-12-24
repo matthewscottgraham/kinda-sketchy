@@ -3,6 +3,7 @@ import { useStore, type StoreApi } from "zustand";
 import { Acknowledgements } from "./about/Acknowledgements";
 import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
 import { ExportDialog } from "./canvas/ExportDialog";
+import { SequenceDialog } from "./canvas/SequenceDialog";
 import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
 import { CommandsDialog } from "./commands/CommandsDialog";
@@ -72,6 +73,15 @@ export function App({ commands, view, workspace, canvas }: Props) {
           canvasName={project.state.project.canvases.find((c) => c.id === project.canvas)?.name ?? "Canvas"}
           storage={workspace.exports}
           loadKit={canvas.loadKit}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "sequence-from-regions" && project.canvas && project.state.canvases[project.canvas] && (
+        <SequenceDialog
+          project={project}
+          canvas={project.state.canvases[project.canvas]!}
+          editing={canvas.editing}
+          preferences={canvas.preferences}
           onClose={closeDialog}
         />
       )}

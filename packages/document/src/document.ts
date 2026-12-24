@@ -16,7 +16,18 @@ export interface SketchDocument {
   redoLabel(openCanvas: Id | null): string | null;
   undo(openCanvas: Id | null): void;
   redo(openCanvas: Id | null): void;
+  /** Reference pictures the project shows now, or that undo or redo could bring back. */
+  referenceFiles(): Set<string>;
   subscribe(listener: () => void): () => void;
+}
+
+/** Every reference picture named anywhere in a value. */
+function findReferences(value: unknown, found: Set<string>): void {
+  if (typeof value !== "object" || value === null) return;
+  // Point lists are long and hold only numbers.
+  if (Array.isArray(value) && typeof value[0] === "number") return;
+  if ("type" in value && value.type === "reference" && "file" in value) found.add(String(value.file));
+  for (const v of Object.values(value)) findReferences(v, found);
 }
 
 type Slot = { project: true } | { canvas: Id };
@@ -116,6 +127,11 @@ export function createDocument(initial: DocumentState, readOnly = false): Sketch
     },
     undo: (open) => step(undoSlot(open), undoStep),
     redo: (open) => step(redoSlot(open), redoStep),
+    referenceFiles() {
+      const found = new Set<string>();
+      for (const h of [project, ...canvases.values()]) findReferences(h, found);
+      return found;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

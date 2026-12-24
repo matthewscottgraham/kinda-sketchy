@@ -653,6 +653,8 @@
 }
 
 .appearance-fields {
+  /* A fieldset is otherwise never narrower than its contents, which pushed Clip out of the column. */
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -662,7 +664,7 @@
   border-top: 1px solid var(--line);
 }
 .appearance-what {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
@@ -670,8 +672,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The blend menu gives way first, so the word saying what the row changes stays readable. */
 .appearance-fields select {
-  width: 92px;
+  flex: 1 100 0;
+  min-width: 56px;
+  width: 0;
 }
 .appearance-fields .number-field.compact input {
   width: 48px;
@@ -776,13 +781,16 @@
   padding: 0;
   list-style: none;
 }
-.region-list li {
+.region-row {
   display: grid;
   grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 4px;
   padding: 2px 0;
   border-top: 1px solid var(--line);
+}
+.region-group .region-list {
+  padding-left: 16px;
 }
 .region-list li.selected .region-name {
   color: var(--accent);

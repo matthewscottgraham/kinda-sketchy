@@ -63,6 +63,8 @@ export interface Workspace {
   /** Copies pictures into the open project. Reports problems itself and returns what was copied. */
   importReferences(): Promise<ImportedReference[]>;
   readReference(file: string): Promise<Uint8Array>;
+  /** Offers to move pictures nothing uses out of the project. */
+  cleanUpReferences(): Promise<void>;
   /** Writing exported images. These do not touch the project's own files, so they run alongside saving. */
   exports: ExportStorage;
   selectCanvas(id: Id): void;
@@ -71,6 +73,8 @@ export interface Workspace {
 }
 
 const FIRST_CANVAS = { name: "Canvas 1", width: 1920, height: 1080 };
+
+const megabytes = (bytes: number) => `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
 
 const say = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -336,6 +340,43 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
       return made;
     },
     readReference: (file) => storage.readReference(file),
+    cleanUpReferences: () =>
+      alone(async () => {
+        const project = current();
+        if (!project || !autosave) return;
+        // What is on the disk decides what is unused, so it must be up to date.
+        if (!(await autosave.flush())) throw new Error("Your latest changes are not saved, so nothing was moved.");
+        const keep = [...project.doc.referenceFiles()];
+        const unused = await storage.unusedReferences(keep);
+        const later =
+          "Pictures you removed since opening the project stay until it is next opened, so undo can bring them back.";
+        if (!unused.length) {
+          await ask({
+            title: "No unused reference pictures",
+            text: later,
+            choices: [{ label: "OK", answer: "ok", primary: true }],
+            cancel: "ok",
+          });
+          return;
+        }
+        const size = megabytes(unused.reduce((sum, u) => sum + u.bytes, 0));
+        const many = unused.length === 1 ? "1 unused picture" : `${unused.length} unused pictures`;
+        const answer = await ask({
+          title: `Move ${many} out of the project?`,
+          text: `No canvas uses them. They take up ${size}. They move to the Removed References folder beside this project's backups, and nothing is deleted. ${later}`,
+          files: unused.map((u) => u.file),
+          choices: [
+            { label: "Cancel", answer: "cancel" },
+            { label: "Move Pictures", answer: "move", primary: true },
+          ],
+          cancel: "cancel",
+        });
+        if (answer === "move")
+          await storage.removeReferences(
+            unused.map((u) => u.file),
+            keep,
+          );
+      }),
     exports: {
       exportFolder: (name) => storage.exportFolder(name),
       chooseExportFolder: async () => {

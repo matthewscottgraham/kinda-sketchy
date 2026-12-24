@@ -58,4 +58,8 @@ export interface ProjectStorage extends ExportStorage {
   /** Asks for PNG or JPEG pictures and copies them into the open project. Empty if the user cancels. */
   importReferences(): Promise<ImportedReference[]>;
   readReference(file: string): Promise<Uint8Array>;
+  /** Pictures the app copied in that no saved canvas uses. Those in `keep` are never listed. */
+  unusedReferences(keep: string[]): Promise<{ file: string; bytes: number }[]>;
+  /** Moves unused pictures out of the project to beside its backups. Returns how many moved. */
+  removeReferences(files: string[], keep: string[]): Promise<number>;
 }

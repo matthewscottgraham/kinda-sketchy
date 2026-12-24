@@ -11,11 +11,12 @@ import {
   type SceneObject,
 } from "@kinda-sketchy/document";
 import { Segmented, TrashIcon } from "@kinda-sketchy/ui";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { Commands } from "../commands/commands";
 import type { OpenProject } from "../project/workspace";
 import type { Editing } from "./editing";
+import { groupRegions } from "./regionGroups";
 
 /** A region as an edit may change it. */
 type RegionDraft = Parameters<Parameters<typeof changeRegion>[2]>[0];
@@ -64,6 +65,8 @@ export function RegionsPanel({ project, editing, commands }: Props) {
   const pane = useStore(editing.store, (s) => s.panes[s.focused]);
   const focused = useStore(editing.store, (s) => s.focused);
   const gesture = useRef(newId());
+  /** Sequences whose frames are listed. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<Id>>(new Set());
   const fresh = () => (gesture.current = newId());
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const readOnly = project.readOnly !== null;
@@ -115,6 +118,49 @@ export function RegionsPanel({ project, editing, commands }: Props) {
     </label>
   );
 
+  const row = (r: Region) => (
+    <li key={r.id} className={`region-row${r.id === picked?.id ? " selected" : ""}`}>
+      <input
+        type="checkbox"
+        aria-label={`Export ${r.name}`}
+        title="Include in the export"
+        checked={r.include}
+        disabled={readOnly}
+        onChange={() =>
+          change(r.include ? "Leave Out of Export" : "Include in Export", r.id, (d) => void (d.include = !d.include))
+        }
+      />
+      <button type="button" className="ghost small region-name" onClick={() => pick(r.id)}>
+        {r.name || "Region"}
+      </button>
+      <span className="region-size">
+        {r.width}×{r.height}
+      </span>
+      <button
+        type="button"
+        className="icon-only ghost small"
+        aria-label={`Delete ${r.name}`}
+        disabled={readOnly}
+        onClick={() => {
+          edit(deleteRegions([r.id]));
+          if (r.id === picked?.id) editing.selectRegion(focused, null);
+        }}
+      >
+        <TrashIcon />
+      </button>
+    </li>
+  );
+  /** Folding a sequence away also lets go of a frame picked in it, so its settings are not left without a row. */
+  const fold = (id: Id, regions: readonly Region[], shown: boolean) => {
+    setUnfolded((was) => new Set(shown ? [...was].filter((x) => x !== id) : [...was, id]));
+    if (shown && regions.some((r) => r.id === picked?.id)) editing.selectRegion(focused, null);
+  };
+  const includeAll = (regions: readonly Region[], include: boolean) => {
+    const label = include ? "Include in Export" : "Leave Out of Export";
+    const edits = regions.map((r) => changeRegion(label, r.id, (d) => void (d.include = include)));
+    edit({ label, change: (c) => edits.forEach((e) => e.change(c)) });
+  };
+
   return (
     <div className="regions">
       <p className="references-note">Named parts of the canvas. Each exports as an image.</p>
@@ -137,42 +183,41 @@ export function RegionsPanel({ project, editing, commands }: Props) {
         </p>
       ) : (
         <ul className="region-list">
-          {canvas.regions.map((r) => (
-            <li key={r.id} className={r.id === picked?.id ? "selected" : undefined}>
-              <input
-                type="checkbox"
-                aria-label={`Export ${r.name}`}
-                title="Include in the export"
-                checked={r.include}
-                disabled={readOnly}
-                onChange={() =>
-                  change(
-                    r.include ? "Leave Out of Export" : "Include in Export",
-                    r.id,
-                    (d) => void (d.include = !d.include),
-                  )
-                }
-              />
-              <button type="button" className="ghost small region-name" onClick={() => pick(r.id)}>
-                {r.name || "Region"}
-              </button>
-              <span className="region-size">
-                {r.width}×{r.height}
-              </span>
-              <button
-                type="button"
-                className="icon-only ghost small"
-                aria-label={`Delete ${r.name}`}
-                disabled={readOnly}
-                onClick={() => {
-                  edit(deleteRegions([r.id]));
-                  if (r.id === picked?.id) editing.selectRegion(focused, null);
-                }}
-              >
-                <TrashIcon />
-              </button>
-            </li>
-          ))}
+          {groupRegions(canvas).map((g) => {
+            if (g.kind === "region") return row(g.region);
+            const { sequence, regions } = g;
+            const shown = unfolded.has(sequence.id) || regions.some((r) => r.id === picked?.id);
+            const included = regions.filter((r) => r.include).length;
+            return (
+              <li key={sequence.id} className="region-group">
+                <div className="region-row">
+                  <input
+                    type="checkbox"
+                    aria-label={`Export every frame of ${sequence.name}`}
+                    title="Include every frame in the export"
+                    checked={included === regions.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = included > 0 && included < regions.length;
+                    }}
+                    disabled={readOnly}
+                    onChange={() => includeAll(regions, included < regions.length)}
+                  />
+                  <button
+                    type="button"
+                    className="ghost small region-name"
+                    aria-expanded={shown}
+                    onClick={() => fold(sequence.id, regions, shown)}
+                  >
+                    <span aria-hidden>{shown ? "▾" : "▸"}</span> {sequence.name}
+                  </button>
+                  <span className="region-size">
+                    {regions.length} {regions.length === 1 ? "frame" : "frames"}
+                  </span>
+                </div>
+                {shown && <ul className="region-list">{regions.map(row)}</ul>}
+              </li>
+            );
+          })}
         </ul>
       )}
       {picked && (

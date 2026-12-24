@@ -215,7 +215,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Accept when:** the first release test passes, and exporting again updates the same assets in Crumbs.
 - **Tests:** packing with no overlaps, sample packages checked in both repositories, feet staying still through trimmed frames.
 - **Risks:** Crumbs work being larger than expected. Still images can ship first.
-- **Status:** this repository's part is built: the schema, validator and samples, the version 2 manifest, the atlas packer and the two profiles in the export dialog. The importer is next, in a session of its own in the Crumbs repository, starting from `packages/exchange/schema` and `packages/exchange/samples`.
+- **Status:** this repository's part is built: the schema, validator and samples, the version 2 manifest, the atlas packer and the two profiles in the export dialog. The importer is built in the Crumbs repository, tested against its own copy of the samples. Playback in Unity follows.
 
 ### 10. First release (M)
 
@@ -228,6 +228,8 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Accept when:** a new user completes the first release test using only the help, on macOS and Windows, offline.
 - **Tests:** full run on both systems, update from a previous build, check that no fixtures ship.
 - **Risks:** Windows differences found late. Use it weekly from milestone 3.
+- **Order:** part 1 fixes known gaps, part 2 is help, accessibility, large projects and the icon, part 3 is signing and updates. macOS comes first, and Windows once someone can test it there.
+- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label.
 
 ## 4. After the first release
 

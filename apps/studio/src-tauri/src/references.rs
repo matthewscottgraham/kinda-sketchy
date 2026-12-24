@@ -1,19 +1,22 @@
 //! Reference images: pictures copied into the project's `references` folder to draw over. A file never changes once it
 //! is copied in, and its name comes from its contents, so it is written straight into place rather than through a save.
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-use project_store::fingerprint;
+use project_store::{Disk, Files, Pictures, Session, fingerprint};
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::project::Projects;
+use crate::project::{Projects, backups_of};
 
 type Reply<T> = Result<T, String>;
 
 const FOLDER: &str = "references";
+/// Where unused pictures are moved, beside the project's backups.
+const REMOVED: &str = "Removed References";
 /// Bigger pictures than this are refused, so one stray file cannot fill the project.
 const MOST_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -43,6 +46,55 @@ fn is_reference_file(file: &str) -> bool {
         && !file.starts_with('.')
         && file.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.".contains(c))
         && (file.ends_with(".png") || file.ends_with(".jpg"))
+}
+
+/// A name `copy_in` made, ending in 16 digits from the picture's contents. Other pictures in the folder are the user's.
+fn is_ours(file: &str) -> bool {
+    let digits = file.rsplit_once('.').and_then(|(stem, _)| stem.rsplit_once("--")).map_or("", |(_, d)| d);
+    is_reference_file(file) && digits.len() == 16 && digits.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// The pictures in a project's references folder, by path in the project. Links are skipped.
+pub(crate) fn pictures(root: &Path) -> Pictures {
+    let entries = fs::read_dir(root.join(FOLDER)).into_iter().flatten().flatten();
+    entries
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+        .filter(|(file, _)| is_reference_file(file))
+        .map(|(file, path)| (format!("{FOLDER}/{file}"), path))
+        .collect()
+}
+
+#[derive(Serialize)]
+pub struct Unused {
+    file: String,
+    bytes: u64,
+}
+
+/// Pictures the app copied in that no saved file names and `keep` does not list.
+fn unused(root: &Path, files: &Files, keep: &HashSet<String>) -> Vec<Unused> {
+    let names = pictures(root).into_values().filter_map(|p| {
+        let file = p.file_name()?.to_str()?.to_string();
+        let bytes = fs::metadata(&p).ok()?.len();
+        Some(Unused { file, bytes })
+    });
+    names
+        .filter(|u| is_ours(&u.file) && !keep.contains(&u.file) && !files.values().any(|t| t.contains(&u.file)))
+        .collect()
+}
+
+/// Moves a picture, even to another drive. The original goes only once the copy is whole.
+fn move_out(from: &Path, dir: &Path, file: &str) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let to = dir.join(file);
+    if fs::rename(from, &to).is_ok() {
+        return Ok(());
+    }
+    let part = dir.join(format!(".{file}.part"));
+    fs::copy(from, &part)?;
+    fs::OpenOptions::new().write(true).open(&part)?.sync_all()?;
+    fs::rename(&part, &to)?;
+    fs::remove_file(from)
 }
 
 fn slug(name: &str) -> String {
@@ -112,9 +164,66 @@ pub fn read_reference(projects: State<Projects>, file: String) -> Reply<Response
     fs::read(path).map(Response::new).map_err(|e| format!("Could not read the reference \"{file}\". {e}"))
 }
 
+/// The pictures nothing uses. `keep` names those the interface may still need, such as for undo.
+#[tauri::command(async)]
+pub fn unused_references(projects: State<Projects>, keep: HashSet<String>) -> Reply<Vec<Unused>> {
+    let root = folder_of(&projects, true)?.parent().map(Path::to_path_buf).unwrap_or_default();
+    // Read from the disk rather than from memory, so files another program changed count too.
+    let (_, files) = Session::open(Disk::new(&root)).map_err(|e| e.to_string())?;
+    Ok(unused(&root, &files, &keep))
+}
+
+/// Moves unused pictures beside the project's backups. Checks again first, and leaves any that are now used.
+#[tauri::command(async)]
+pub fn remove_references(
+    app: AppHandle,
+    projects: State<Projects>,
+    files: HashSet<String>,
+    keep: HashSet<String>,
+) -> Reply<usize> {
+    let root = folder_of(&projects, true)?.parent().map(Path::to_path_buf).unwrap_or_default();
+    let to = backups_of(&app, &root)?.join(REMOVED);
+    let mut moved = 0;
+    for u in unused_references(projects, keep)?.iter().filter(|u| files.contains(&u.file)) {
+        move_out(&root.join(FOLDER).join(&u.file), &to, &u.file)
+            .map_err(|e| format!("Could not move \"{}\". {e}", u.file))?;
+        moved += 1;
+    }
+    Ok(moved)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_reference_file, kind, slug};
+    use std::collections::HashSet;
+    use std::fs;
+
+    use project_store::Files;
+
+    use super::{FOLDER, is_ours, is_reference_file, kind, move_out, pictures, slug, unused};
+
+    #[test]
+    fn only_unused_pictures_the_app_made_are_moved() {
+        let root = std::env::temp_dir().join(format!("kinda-sketchy-unused-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dir = root.join(FOLDER);
+        fs::create_dir_all(&dir).unwrap();
+        let name = |stem: &str| format!("{stem}--00ff00ff00ff00ff.png");
+        for file in [name("used"), name("undo"), name("old"), "mine.png".into(), "notes.txt".into()] {
+            fs::write(dir.join(file), "x").unwrap();
+        }
+        assert!(is_ours(&name("old")) && !is_ours("mine.png") && !is_ours("a--b.png"));
+        // Every picture is backed up, including the user's own.
+        assert_eq!(pictures(&root).len(), 4);
+        let files =
+            Files::from([("canvases/a/layers/b.jsonl".to_string(), format!("{{\"file\":\"{}\"}}", name("used")))]);
+        let left = unused(&root, &files, &HashSet::from([name("undo")]));
+        assert_eq!(left.iter().map(|u| u.file.clone()).collect::<Vec<_>>(), [name("old")]);
+
+        let out = root.join("out");
+        move_out(&dir.join(name("old")), &out, &name("old")).unwrap();
+        assert!(out.join(name("old")).exists() && !dir.join(name("old")).exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn names_are_safe() {

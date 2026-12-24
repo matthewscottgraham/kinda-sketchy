@@ -139,6 +139,17 @@ export function createMemoryStorage(): MemoryStorage {
         return [made];
       });
     },
+    async unusedReferences(keep) {
+      const texts = [...current().files.values()];
+      return [...this.pictures]
+        .filter(([file]) => !keep.includes(file) && !texts.some((t) => t.includes(file)))
+        .map(([file, data]) => ({ file, bytes: data.length }));
+    },
+    async removeReferences(files, keep) {
+      const gone = (await this.unusedReferences(keep)).filter((u) => files.includes(u.file));
+      gone.forEach((u) => this.pictures.delete(u.file));
+      return gone.length;
+    },
     async exportFolder(name) {
       return `${current().path}/exports/${name}`;
     },

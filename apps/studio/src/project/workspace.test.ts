@@ -1,4 +1,11 @@
-import { addObject, createCanvas, deleteCanvas, renameCanvas, renameProject } from "@kinda-sketchy/document";
+import {
+  addObject,
+  createCanvas,
+  deleteObjects,
+  deleteCanvas,
+  renameCanvas,
+  renameProject,
+} from "@kinda-sketchy/document";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createMemoryStorage, type MemoryStorage } from "./memoryStorage";
 import { createWorkspace, type Workspace } from "./workspace";
@@ -167,4 +174,61 @@ it("stays ready for commands while it looks for outside changes", async () => {
   expect(ws.store.getState().busy).toBe(false);
   finish([]);
   await check;
+});
+
+it("moves out only pictures that neither the canvases nor undo need", async () => {
+  const picture = (n: number) => ({ name: `p${n}.png`, data: new Uint8Array([0x89, 0x50, n]) });
+  storage.queued.push(picture(1), picture(2), picture(3));
+  const [used, removed, never] = (await ws.importReferences()).map((r) => r.file);
+  const canvas = project().canvas!;
+  const layer = project().state.canvases[canvas]!.layers[0]!.id;
+  const place = (id: string, file: string) =>
+    project().doc.editCanvas(
+      canvas,
+      addObject(layer, {
+        type: "reference",
+        id,
+        file,
+        width: 1,
+        height: 1,
+        transform: [1, 0, 0, 1, 0, 0],
+        opacity: 1,
+        visible: true,
+        locked: false,
+      }),
+    );
+  place("a", used!);
+  place("b", removed!);
+  project().doc.editCanvas(canvas, deleteObjects(["b"]));
+
+  let cleaning = ws.cleanUpReferences();
+  expect((await answer("cancel")).files).toEqual([never]);
+  await cleaning;
+  expect(storage.pictures.size).toBe(3);
+
+  cleaning = ws.cleanUpReferences();
+  await answer("move");
+  await cleaning;
+  expect([...storage.pictures.keys()]).toEqual([used, removed]);
+
+  // Undo is gone once the project is opened again, and so is the need for the other one.
+  await ws.closeProject();
+  await ws.openProject(PATH);
+  cleaning = ws.cleanUpReferences();
+  expect((await answer("move")).files).toEqual([removed]);
+  await cleaning;
+  cleaning = ws.cleanUpReferences();
+  expect((await answer("ok")).files).toBeUndefined();
+  await cleaning;
+  expect([...storage.pictures.keys()]).toEqual([used]);
+});
+
+it("moves no pictures while changes cannot be saved", async () => {
+  storage.queued.push({ name: "p.png", data: new Uint8Array([0x89, 0x50]) });
+  await ws.importReferences();
+  project().doc.editProject(renameProject("Unsaved"));
+  storage.failWith = "The disk is full.";
+  await ws.cleanUpReferences();
+  expect(ws.store.getState().error).toContain("nothing was moved");
+  expect(storage.pictures.size).toBe(1);
 });
