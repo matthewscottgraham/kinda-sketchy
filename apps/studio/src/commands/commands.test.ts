@@ -1,22 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemoryStorage } from "../project/memoryStorage";
-import { createWorkspace } from "../project/workspace";
-import { createView } from "../view";
-import { appCommands } from "./appCommands";
-import { projectCommands } from "./projectCommands";
-import { createCanvasPreferences } from "../canvas/preferences";
-import { canvasCommands } from "./canvasCommands";
-import { createBrushes } from "../canvas/brushes";
-import { strokeCommands } from "./strokeCommands";
-import { referenceCommands } from "./referenceCommands";
-import { frameCommands } from "./frameCommands";
-import { regionCommands } from "./regionCommands";
-import { createReferencePictures } from "../canvas/references";
-import { objectCommands } from "./objectCommands";
-import { createEditing } from "../canvas/editing";
 import { createCommands } from "./commands";
 import { MENUS, menuCommands } from "./menus";
 import { hasModifier, matches, parseShortcut, shortcutLabel, type KeyPress } from "./shortcuts";
+import { allCommands } from "./testing";
 
 const press = (key: string, held: Partial<KeyPress> = {}): KeyPress => ({
   key,
@@ -50,27 +36,7 @@ describe("commands", () => {
 });
 
 describe("the app's commands", () => {
-  const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
-  const workspace = createWorkspace(createMemoryStorage());
-  const view = createView();
-  const commands = createCommands([
-    ...projectCommands(workspace, view),
-    ...canvasCommands(workspace, view, createEditing(workspace)),
-    ...objectCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
-    ...strokeCommands(workspace, view, createEditing(workspace), createBrushes(), () => new Promise(() => {})),
-    ...referenceCommands(
-      workspace,
-      view,
-      createEditing(workspace),
-      createReferencePictures(
-        () => new Promise(() => {}),
-        () => new Promise(() => {}),
-      ),
-    ),
-    ...regionCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
-    ...frameCommands(workspace, view, createEditing(workspace), createCanvasPreferences()),
-    ...appCommands({ appearance, openDialog: vi.fn(), quit: vi.fn() }),
-  ]);
+  const commands = allCommands();
 
   it("are all valid and all in the menus, and the menus hold nothing else", () => {
     commands.all.forEach((c) => c.shortcut && parseShortcut(c.shortcut));
@@ -103,6 +69,8 @@ describe("shortcuts", () => {
     expect(shortcutLabel("Mod+Shift+K", false)).toBe("Ctrl+Shift+K");
     expect(shortcutLabel("Escape", true)).toBe("⎋");
     expect(shortcutLabel("Backspace", false)).toBe("Backspace");
+    expect(shortcutLabel("F1", true)).toBe("F1");
+    expect(shortcutLabel("Enter", true)).toBe("Return");
   });
 
   it("match the key under a shifted character, and keep single keys out of the menu bar", () => {

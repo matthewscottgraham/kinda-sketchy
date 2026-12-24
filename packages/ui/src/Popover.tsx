@@ -11,9 +11,11 @@ interface Props {
   children: ReactNode;
 }
 
-/** A floating panel. A press outside or Escape closes it, and it stays on screen. */
+/** A floating panel. A press outside or Escape closes it, and it stays on screen. Focus inside it goes
+ * back to the control that opened it, except after a press outside, which says where to go next. */
 export function Popover({ anchor, onClose, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const pressedOutside = useRef(false);
   const [place, setPlace] = useState({ left: 0, top: 0 });
 
   useLayoutEffect(() => {
@@ -23,10 +25,18 @@ export function Popover({ anchor, onClose, children }: Props) {
     setPlace({ left: fit(from.left, width, innerWidth), top: fit(from.bottom + EDGE, height, innerHeight) });
   }, [anchor]);
 
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    return () => {
+      if (!pressedOutside.current && el.contains(document.activeElement)) anchor.focus();
+    };
+  }, [anchor]);
+
   useEffect(() => {
     const onPress = (e: PointerEvent) => {
       const target = e.target as Node;
       if (anchor.contains(target) || ref.current?.contains(target)) return;
+      pressedOutside.current = true;
       swallowClosingPress(e);
       onClose();
     };
@@ -34,7 +44,6 @@ export function Popover({ anchor, onClose, children }: Props) {
       if (e.key !== "Escape") return;
       e.stopPropagation();
       onClose();
-      anchor.focus();
     };
     window.addEventListener("pointerdown", onPress, true);
     window.addEventListener("keydown", onKey, true);

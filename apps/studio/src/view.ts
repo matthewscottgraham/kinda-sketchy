@@ -2,6 +2,8 @@
 import { createStore } from "zustand/vanilla";
 
 export type DialogId =
+  | "help"
+  | "shortcuts"
   | "commands"
   | "acknowledgements"
   | "new-canvas"

@@ -7,6 +7,8 @@ import { SequenceDialog } from "./canvas/SequenceDialog";
 import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
 import { CommandsDialog } from "./commands/CommandsDialog";
+import { HelpDialog } from "./help/HelpDialog";
+import { SHORTCUTS } from "./help/topics";
 import { ProjectDialogs } from "./project/ProjectDialogs";
 import { ProjectScreen } from "./project/ProjectScreen";
 import { QuestionDialog } from "./project/QuestionDialog";
@@ -82,6 +84,14 @@ export function App({ commands, view, workspace, canvas }: Props) {
           canvas={project.state.canvases[project.canvas]!}
           editing={canvas.editing}
           preferences={canvas.preferences}
+          onClose={closeDialog}
+        />
+      )}
+      {(dialog === "help" || dialog === "shortcuts") && (
+        <HelpDialog
+          key={dialog}
+          commands={commands}
+          topic={dialog === "shortcuts" ? SHORTCUTS : undefined}
           onClose={closeDialog}
         />
       )}

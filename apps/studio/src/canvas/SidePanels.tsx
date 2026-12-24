@@ -1,4 +1,4 @@
-// The panels under the layers: palettes and references. One shows at a time, and the row can fold away.
+// The panels under the layers: palettes, references and regions. One shows at a time, and the row can fold away.
 import { Segmented } from "@kinda-sketchy/ui";
 import { useState, type ReactNode } from "react";
 import { loadRemembered, saveRemembered } from "../shell/remembered";
@@ -22,7 +22,7 @@ export function SidePanels({ panels }: { panels: readonly SidePanel[] }) {
   };
   const panel = panels.find((p) => p.key === shown.tab) ?? panels[0]!;
   return (
-    <section className={`side-panels${shown.open ? "" : " folded"}`} aria-label="Colours and references">
+    <section className={`side-panels${shown.open ? "" : " folded"}`} aria-label="Palettes, references and regions">
       <header>
         <Segmented
           label="Panel"

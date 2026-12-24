@@ -1,6 +1,5 @@
 // Draws a canvas with CanvasKit. Everything CanvasKit makes is owned here and freed here.
 import {
-  boundsOf,
   outlineOf,
   type BlendMode,
   type Canvas,
@@ -16,6 +15,8 @@ import {
   multiply,
   transformRect,
   intersects,
+  isEmpty,
+  EMPTY,
   type Matrix,
   formatColour,
   type Path,
@@ -24,7 +25,9 @@ import {
 } from "@kinda-sketchy/geometry";
 import { pencilStamps, STAMP_PIXELS, stampTexture, strokeOutline } from "@kinda-sketchy/brushes";
 import type * as CK from "canvaskit-wasm";
+import { changedArea, paintedBounds } from "./changed";
 import { toCkPath } from "./merge";
+import { shapeKey } from "./sameShape";
 
 /** Something drawn over the artwork in screen pixels, such as a selection outline. Never part of an export. */
 export interface Mark {
@@ -80,7 +83,7 @@ export interface OnionSkin {
 export type Quality = "full" | "quick";
 
 export interface Renderer {
-  /** Returns how long drawing the artwork took, in milliseconds, or 0 if the last picture was reused. */
+  /** Returns how long drawing all the artwork took, in milliseconds, or 0 if any of the last picture was reused. */
   draw(frame: Frame, quality?: Quality): number;
   /** The screen surface changed size. */
   resize(surface: CK.Surface): void;
@@ -137,8 +140,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   } | null = null;
   const paths = new Map<SceneObject, CK.Path>();
   const strokes = new Map<SceneObject, Drawing>();
-  const gradients = new Map<SceneObject, CK.Paint>();
-  const used = new Set<SceneObject>();
+  const gradients = new Map<Gradient, CK.Paint>();
   const paints = new Map<string, CK.Paint>();
   const checkers = new Map<string, CK.Shader>();
   const scratch = new ck.Paint();
@@ -152,8 +154,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
 
   const toCk = (path: Path) => toCkPath(ck, path);
 
-  function pathOf(o: SceneObject): CK.Path | null {
-    used.add(o);
+  function pathOf(object: SceneObject): CK.Path | null {
+    const o = shapeKey(object);
     let made = paths.get(o);
     if (!made) {
       const outline = outlineOf(o);
@@ -247,8 +249,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     };
   }
 
-  function strokeOf(o: Stroke): Drawing {
-    used.add(o);
+  function strokeOf(stroke: Stroke): Drawing {
+    const o = shapeKey(stroke) as Stroke;
     let made = strokes.get(o);
     if (!made) strokes.set(o, (made = makeStroke(o)));
     return made;
@@ -275,10 +277,9 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     return p;
   }
 
-  /** A paint for a gradient fill. Kept for as long as the object, as gradients change while they are dragged. */
-  function gradientPaint(o: SceneObject, g: Gradient): CK.Paint {
-    used.add(o);
-    let p = gradients.get(o);
+  /** A paint for a gradient fill. Kept for as long as the fill, as gradients change while they are dragged. */
+  function gradientPaint(g: Gradient): CK.Paint {
+    let p = gradients.get(g);
     if (!p) {
       p = new ck.Paint();
       p.setAntiAlias(true);
@@ -297,7 +298,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
           : ck.Shader.MakeLinearGradient([g.from.x, g.from.y], [g.to.x, g.to.y], colours, places, ck.TileMode.Clamp);
       p.setShader(shader);
       shader.delete();
-      gradients.set(o, p);
+      gradients.set(g, p);
     }
     return p;
   }
@@ -311,7 +312,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
         return [];
       default:
         return [
-          ...(o.fill === null ? [] : [typeof o.fill === "string" ? paint(o.fill, "fill") : gradientPaint(o, o.fill)]),
+          ...(o.fill === null ? [] : [typeof o.fill === "string" ? paint(o.fill, "fill") : gradientPaint(o.fill)]),
           ...(o.stroke === null ? [] : [paint(o.stroke, "stroke", o.strokeWidth)]),
         ];
     }
@@ -431,7 +432,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   /** One object, without its blend mode, which the list it is in applies. */
   function drawObject(c: CK.Canvas, o: SceneObject, parent: Matrix, visible: Rect) {
     if (o.type === "unknown" || !o.visible) return;
-    if (!intersects(boundsOf(o, parent), visible)) return;
+    if (!intersects(paintedBounds(o, parent), visible)) return;
     const matrix = multiply(parent, o.transform);
     c.save();
     c.concat(ck3x3(o.transform));
@@ -512,7 +513,51 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     tint.delete();
   }
 
-  function drawContent(frame: Frame) {
+  /**
+   * Frees what was built for objects that are gone. Objects that are only off screen keep theirs, so zooming back out
+   * does not build them all again.
+   */
+  function freeUnused({ canvas, preview, onion = [] }: Frame) {
+    const live = new Set<object>();
+    const visit = (o: SceneObject) => {
+      if (o.type === "group") return o.children.forEach(visit);
+      live.add(shapeKey(o));
+      if ("fill" in o && typeof o.fill === "object" && o.fill) live.add(o.fill);
+    };
+    for (const c of [canvas, ...onion.map((s) => s.canvas)]) for (const l of c.layers) l.objects.forEach(visit);
+    if (preview) visit(preview.object);
+    const sweep = <K extends object, V>(kept: Map<K, V>, free: (v: V) => void) => {
+      for (const [key, made] of kept)
+        if (!live.has(key)) {
+          free(made);
+          kept.delete(key);
+        }
+    };
+    sweep(paths, (p) => p.delete());
+    sweep(strokes, (s) => s.free());
+    sweep(gradients, (p) => p.delete());
+  }
+
+  /** The part of the kept picture that is out of date, in whole screen pixels. Null when all of it is. */
+  function staleArea(frame: Frame): Rect | null {
+    const p = picture;
+    if (!p || p.preview || frame.preview || p.onion?.length || frame.onion?.length) return null;
+    if (!sameLook(p.look, frame.look) || p.view.some((v, i) => v !== frame.view[i])) return null;
+    const area = changedArea(p.canvas, frame.canvas);
+    if (!area) return null;
+    if (isEmpty(area)) return EMPTY;
+    // Edges are softened over a pixel, and rounded out so the area starts and ends between pixels.
+    const { x, y, width, height } = transformRect(frame.view, area);
+    const [left, top] = [Math.floor(x) - 2, Math.floor(y) - 2];
+    return { x: left, y: top, width: Math.ceil(x + width) + 2 - left, height: Math.ceil(y + height) + 2 - top };
+  }
+
+  /** Draws the artwork and keeps it as a picture. With an area, the rest of the last picture is left as it was. */
+  function drawContent(frame: Frame, stale: Rect | null) {
+    // Let go of first, so drawing on the surface does not copy it.
+    const last = picture;
+    picture?.image.delete();
+    picture = null;
     const target = contentSurface();
     const c = target.getCanvas();
     const { canvas, view, look } = frame;
@@ -520,8 +565,11 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     const info = target.imageInfo();
     const area = { x: 0, y: 0, width: canvas.width, height: canvas.height };
     // The part of the canvas on screen, in canvas pixels.
-    const visible = back ? transformRect(back, { x: 0, y: 0, width: info.width, height: info.height }) : area;
+    const visible = back ? transformRect(back, stale ?? { x: 0, y: 0, width: info.width, height: info.height }) : area;
+    if (last?.canvas !== canvas || last.preview !== frame.preview || last.onion !== frame.onion) freeUnused(frame);
 
+    c.save();
+    if (stale) c.clipRect(ck.XYWHRect(stale.x, stale.y, stale.width, stale.height), ck.ClipOp.Intersect, false);
     c.clear(ck.parseColorString(look.pasteboard));
     c.save();
     c.concat(ck3x3(view));
@@ -556,25 +604,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     const edge = paint(look.edge, "stroke", 0);
     c.drawRect(rect, edge);
     c.restore();
-
-    // Outlines of objects that are gone are freed, so memory follows the drawing.
-    for (const [o, path] of paths)
-      if (!used.has(o)) {
-        path.delete();
-        paths.delete(o);
-      }
-    for (const [o, drawn] of strokes)
-      if (!used.has(o)) {
-        drawn.free();
-        strokes.delete(o);
-      }
-    for (const [o, p] of gradients)
-      if (!used.has(o)) {
-        p.delete();
-        gradients.delete(o);
-      }
-    used.clear();
-    picture?.image.delete();
+    c.restore();
     picture = { image: target.makeImageSnapshot(), canvas, view, look, preview: frame.preview, onion: frame.onion };
   }
 
@@ -632,9 +662,12 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
         c.drawImageOptions(p.image, 0, 0, ck.FilterMode.Linear, ck.MipmapMode.None, null);
         c.restore();
       } else {
-        drawContent(frame);
+        const stale = staleArea(frame);
+        if (stale && isEmpty(stale)) picture!.canvas = frame.canvas;
+        else drawContent(frame, stale);
         c.drawImage(picture!.image, 0, 0, null);
-        spent = performance.now() - start;
+        // A part says nothing about how slow all of it would be, which is what panning needs to know.
+        if (!stale) spent = performance.now() - start;
       }
       if (frame.live) drawLive(c, frame);
       drawMarks(c, frame.marks);

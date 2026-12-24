@@ -3,8 +3,8 @@
 import { changeObject, findObject, newId, type Canvas, type Edit, type GradientStop } from "@kinda-sketchy/document";
 import { gradientOf, type GradientChoice } from "@kinda-sketchy/editor";
 import { mixColours } from "@kinda-sketchy/geometry";
-import { Segmented, TrashIcon } from "@kinda-sketchy/ui";
-import { useRef, useState, type PointerEvent } from "react";
+import { PlusIcon, Segmented, TrashIcon } from "@kinda-sketchy/ui";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useStore } from "zustand";
 import type { Editing } from "../canvas/editing";
 import type { OpenProject } from "../project/workspace";
@@ -84,6 +84,44 @@ export function GradientOptions({ project, editing }: { project: OpenProject; ed
     strip.addEventListener("pointerup", up);
   };
 
+  const pickedAt = Math.min(picked, choice.stops.length - 1);
+  /** Halfway to the next stop, or to the one before for the last. */
+  const addStop = () => {
+    const next = choice.stops[pickedAt + 1] ?? choice.stops[pickedAt - 1]!;
+    const at = (stop.at + next.at) / 2;
+    const added = { at, colour: colourAt(choice.stops, at) };
+    const stops = [...choice.stops, added].sort((a, b) => a.at - b.at);
+    fresh();
+    setStops(stops, "Add Gradient Stop");
+    setPicked(stops.indexOf(added));
+  };
+  const deleteStop = () => {
+    if (choice.stops.length <= 2) return;
+    fresh();
+    setStops(
+      choice.stops.filter((_, i) => i !== pickedAt),
+      "Delete Gradient Stop",
+    );
+    setPicked(0);
+  };
+  /** Arrow keys move the stop as far as its neighbours, so the one with the focus stays the same stop. */
+  const onStopKey = (e: KeyboardEvent, i: number) => {
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      return deleteStop();
+    }
+    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const { stops } = choice;
+    const at = stops[i]!.at + by * (e.shiftKey ? 0.1 : 0.01);
+    const moved = Math.min(stops[i + 1]?.at ?? 1, Math.max(stops[i - 1]?.at ?? 0, at));
+    setStops(
+      stops.map((s, n) => (n === i ? { ...s, at: moved } : s)),
+      "Move Gradient Stop",
+    );
+  };
+
   return (
     <>
       <Segmented
@@ -98,7 +136,8 @@ export function GradientOptions({ project, editing }: { project: OpenProject; ed
       <div
         className="gradient-strip"
         role="group"
-        aria-label="Gradient colours. Press to add a stop, drag a stop to move it."
+        aria-label="Gradient colours"
+        title="Press to add a colour, drag one to move it"
         onPointerDown={press}
       >
         <span style={{ background: gradientCss(choice.stops) }} />
@@ -107,6 +146,17 @@ export function GradientOptions({ project, editing }: { project: OpenProject; ed
             key={i}
             className={`gradient-stop${i === picked ? " on" : ""}`}
             style={{ left: `${s.at * 100}%`, background: s.colour }}
+            role="slider"
+            tabIndex={0}
+            aria-label={`Stop ${i + 1} of ${choice.stops.length}, ${s.colour}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(s.at * 100)}
+            onFocus={() => {
+              fresh();
+              setPicked(i);
+            }}
+            onKeyDown={(e) => onStopKey(e, i)}
           />
         ))}
       </div>
@@ -119,25 +169,27 @@ export function GradientOptions({ project, editing }: { project: OpenProject; ed
           onDone={fresh}
           onChange={(colour) =>
             setStops(
-              choice.stops.map((s, i) => (i === Math.min(picked, choice.stops.length - 1) ? { ...s, colour } : s)),
+              choice.stops.map((s, i) => (i === pickedAt ? { ...s, colour } : s)),
               "Change Gradient Colour",
             )
           }
         />
         <button
           type="button"
+          className="icon-only ghost small"
+          aria-label="Add Stop"
+          title="Add Stop"
+          onClick={addStop}
+        >
+          <PlusIcon />
+        </button>
+        <button
+          type="button"
           className="icon-only ghost small danger-hover"
           aria-label="Delete Stop"
           title="Delete Stop"
           disabled={choice.stops.length <= 2}
-          onClick={() => {
-            fresh();
-            setStops(
-              choice.stops.filter((_, i) => i !== picked),
-              "Delete Gradient Stop",
-            );
-            setPicked(0);
-          }}
+          onClick={deleteStop}
         >
           <TrashIcon />
         </button>

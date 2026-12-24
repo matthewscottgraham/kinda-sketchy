@@ -23,7 +23,7 @@ import {
   TrashIcon,
   UnlockIcon,
 } from "@kinda-sketchy/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { OpenProject } from "../project/workspace";
 import { AppearanceFields } from "./AppearanceFields";
@@ -79,6 +79,8 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
   useStore(editing.store, (s) => s.layers);
   const [open, setOpen] = useState<ReadonlySet<Id>>(new Set());
   const [renaming, setRenaming] = useState<Id | null>(null);
+  /** The layer whose name gets the focus back after renaming with the keyboard. */
+  const refocus = useRef<Id | null>(null);
   const canvas: Canvas | undefined = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   if (!canvas) return <aside className="layers" aria-label="Layers" />;
 
@@ -123,6 +125,7 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
           <button
             type="button"
             className="row"
+            aria-pressed={selection.has(o.id)}
             disabled={
               !known || depth > 1 || !o.visible || o.locked || !layer.visible || layer.locked || byFrame.has(o.id)
             }
@@ -224,6 +227,7 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
                     setRenaming(null);
                   }}
                   onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === "Escape") refocus.current = layer.id;
                     if (e.key === "Enter") e.currentTarget.blur();
                     if (e.key === "Escape") {
                       e.stopPropagation();
@@ -236,7 +240,13 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
                   type="button"
                   className="row"
                   aria-current={layer.id === active || undefined}
-                  title="Double-click to rename"
+                  title="Double-click or press F2 to rename"
+                  ref={(el) => {
+                    if (!el || refocus.current !== layer.id) return;
+                    refocus.current = null;
+                    el.focus();
+                  }}
+                  onKeyDown={(e) => e.key === "F2" && !readOnly && setRenaming(layer.id)}
                   onClick={() => editing.setLayer(canvas.id, layer.id)}
                   onDoubleClick={() => !readOnly && setRenaming(layer.id)}
                 >

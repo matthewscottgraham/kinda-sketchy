@@ -1,0 +1,23 @@
+# Shapes and points
+
+## Drawing shapes
+
+Choose {tool.rect}, {tool.ellipse}, {tool.polygon} or {tool.line} and drag on the canvas.
+
+- Hold {key:shift} to keep the sides equal, or to turn a line in steps.
+- Hold {key:alt} to draw from the middle.
+
+Fill, Outline, Width and Sides are in the bar above the canvas. They are used for new shapes, and also change the selected ones.
+
+## Editing points
+
+Choose {tool.point} and click a shape to see its points.
+
+- Drag a point to move it. Drag its handles to change the curve.
+- Hold {key:alt} while dragging a handle to move it apart from the other one.
+- Double-click a point to switch between a corner and a curve.
+- Double-click the outline to add a point.
+- Hold {key:shift} and click, or drag a box, to pick several points.
+- {edit.delete} removes the picked points. The arrow keys move them.
+
+Strokes have no points to edit. Use {tool.width}, or {stroke.outline} first.

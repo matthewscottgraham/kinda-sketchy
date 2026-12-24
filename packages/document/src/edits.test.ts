@@ -13,7 +13,7 @@ import {
   type Canvas,
   type Rectangle,
 } from "./index";
-import { applyEdit, startHistory, type Edit } from "./history";
+import { applyEdit, redoStep, startHistory, undoStep, type Edit } from "./history";
 
 const rect = (id: string, x = 0, y = 0): Rectangle => ({
   type: "rect",
@@ -99,4 +99,39 @@ it("refuses to group objects from different places", () => {
   expect(() => run(groupObjects(["a", "b"], { ...GROUP, id: "h", transform: [1, 0, 0, 1, 0, 0] }))).toThrow(
     "same group",
   );
+});
+
+it("deletes many objects at once, in and out of groups, keeping the order of the rest", () => {
+  const { run, order, get } = canvasWith("a", "b", "c", "d", "e");
+  run(groupObjects(["b", "c"], { ...GROUP, id: "g", transform: [1, 0, 0, 1, 0, 0] }));
+  run(deleteObjects(["e", "b", "a"]));
+  expect(order()).toEqual(["g", "d"]);
+  expect(findObject(get(), "b")).toBeNull();
+  expect(findObject(get(), "c")!.groups.map((g) => g.id)).toEqual(["g"]);
+  expect(() => run(deleteObjects(["d", "gone"]))).toThrow("gone");
+  expect(order()).toEqual(["g", "d"]);
+});
+
+it("finds objects where an earlier part of the same edit left them", () => {
+  const { run, order } = canvasWith("a", "b", "c");
+  const steps = [reorderObject("a", "front"), reorderObject("b", "front"), deleteObjects(["c"])];
+  run({ label: "Together", change: (c) => steps.forEach((s) => s.change(c)) });
+  expect(order()).toEqual(["a", "b"]);
+});
+
+it("keeps a long drag as small as one move, and undoes it to where it began", () => {
+  const { get } = canvasWith("a", "b");
+  const place = { id: "a", parent: [1, 0, 0, 1, 0, 0] as Matrix };
+  let h = startHistory(get());
+  for (let i = 0; i < 50; i++) h = applyEdit(h, moveObjects([place], 1, 2), i, "drag");
+  expect(h.past).toHaveLength(1);
+  const small = applyEdit(startHistory(get()), moveObjects([place], 1, 2), 1).past[0]!;
+  expect(h.past[0]!.patches).toHaveLength(small.patches.length);
+  expect(findObject(h.value, "a")!.matrix.slice(4)).toEqual([50, 100]);
+  const undone = undoStep(h);
+  expect(undone.value).toEqual(get());
+  expect(redoStep(undone).value).toEqual(h.value);
+  // Moving something else in the same gesture still keeps both.
+  const both = applyEdit(h, moveObjects([{ ...place, id: "b" }], 1, 1), 51, "drag");
+  expect(undoStep(both).value).toEqual(get());
 });

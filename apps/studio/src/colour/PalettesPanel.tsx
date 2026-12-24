@@ -75,6 +75,18 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
     setChosen(made.id);
   };
 
+  const renameGroup = ({ id, name }: { id: Id; name: string }) =>
+    !readOnly &&
+    setRenaming({
+      title: "Rename Group",
+      name,
+      save: (next) =>
+        change("Rename Group", (p) => {
+          const g = p.groups.find((x) => x.id === id);
+          if (g) g.name = next;
+        }),
+    });
+
   if (!palette)
     return (
       <div className="palettes empty">
@@ -140,19 +152,9 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
               <button
                 type="button"
                 className="row"
-                title="Double-click to rename"
-                onDoubleClick={() =>
-                  !readOnly &&
-                  setRenaming({
-                    title: "Rename Group",
-                    name: group.name,
-                    save: (name) =>
-                      change("Rename Group", (p) => {
-                        const g = p.groups.find((x) => x.id === group.id);
-                        if (g) g.name = name;
-                      }),
-                  })
-                }
+                title="Double-click or press F2 to rename"
+                onDoubleClick={() => renameGroup(group)}
+                onKeyDown={(e) => e.key === "F2" && renameGroup(group)}
               >
                 {group.name}
               </button>
@@ -177,7 +179,7 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
                     key={index}
                     type="button"
                     className="colour-swatch"
-                    title={`${s.name ? `${s.name} ` : ""}${s.colour}\nShift-click for outlines. Double-click to change.`}
+                    title={`${s.name ? `${s.name} ` : ""}${s.colour}\nShift-click for outlines. Double-click or press F2 to change.`}
                     aria-label={s.name ?? s.colour}
                     onClick={(e) => {
                       if (e.detail > 1) return;
@@ -186,6 +188,9 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
                       colours.remember(s.colour);
                     }}
                     onDoubleClick={(e) => !readOnly && setEditingSwatch({ place, anchor: e.currentTarget })}
+                    onKeyDown={(e) =>
+                      e.key === "F2" && !readOnly && setEditingSwatch({ place, anchor: e.currentTarget })
+                    }
                   >
                     <Chip colour={s.colour} size={20} />
                   </button>

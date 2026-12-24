@@ -16,7 +16,7 @@ export function CommandsDialog({ commands, onClose }: { commands: Commands; onCl
   };
 
   return (
-    <Dialog title="Commands and Shortcuts" onClose={onClose}>
+    <Dialog title="Find a Command" onClose={onClose}>
       <form onSubmit={(e) => (e.preventDefault(), enabled(0) && run(found[0]!.id))}>
         <input
           type="search"

@@ -1,0 +1,35 @@
+# Colour
+
+## Filling line art
+
+Choose {tool.fill}, pick a colour and click inside an area.
+
+- Small gaps between line ends are closed for you. Gap sets the widest one, in pixels.
+- If an area is still open, the app shows where. Close it with a line, or make Gap larger.
+- Clicking an area you filled before changes its colour.
+- The colour goes under the lines, into the layer you are on.
+
+## Picking colours
+
+Press a colour to open the picker. It takes HEX, RGB or HSL values and an opacity, and lists recent colours and the project's palettes.
+
+{tool.eyedropper} picks up a colour from the canvas for fills and brushes. Hold {key:shift} and click to pick it for outlines.
+
+## Gradients
+
+1. Choose {tool.gradient}.
+2. Drag across a filled shape. The gradient runs from where you press to where you let go.
+3. Drag its ends to change it.
+
+The strip above the canvas holds the colours. Press the strip to add one, drag one to move it, and use the Stop colour to change it. With the keyboard, move to a stop and use the arrow keys, or Delete to remove it.
+
+## Palettes
+
+The Palettes tab on the right keeps colours that every canvas in the project shares.
+
+- Click a colour to draw with it. The selected objects take it too.
+- Hold {key:shift} and click to use it for outlines.
+- Double-click a colour to change, name or delete it, or press F2 while it has the focus.
+- The plus button adds the colour you are using now.
+
+Changing a palette colour does not change what you have already drawn.

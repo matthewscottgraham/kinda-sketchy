@@ -395,10 +395,14 @@ export function CanvasPane({
         ref={element}
         className="canvas-surface"
         tabIndex={0}
-        aria-label={canvas ? "Canvas" : "No canvas"}
+        // Arrow keys and letters reach the app here, rather than being taken for reading.
+        role="application"
+        aria-label={project.state.project.canvases.find((c) => c.id === canvasId)?.name ?? "No canvas"}
         style={{ cursor: space ? "grab" : hover ? HOVER_CURSORS[hover] : CURSORS[toolId] }}
         onPointerDown={(e) => {
           editing.focus(index);
+          // A tool shortcut pressed while drawing would otherwise bring up the keyboard focus ring.
+          e.currentTarget.dataset.pressed = "";
           e.currentTarget.focus();
           if (!canvas || dragging.current || (e.button !== 0 && e.button !== 1)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -444,6 +448,7 @@ export function CanvasPane({
           dragging.current = null;
           redraw.current();
         }}
+        onBlur={(e) => delete e.currentTarget.dataset.pressed}
         onKeyDown={(e) => {
           if (e.key === "Escape" && dragging.current) {
             e.preventDefault();

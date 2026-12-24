@@ -4,6 +4,8 @@ interface Props {
   title: string;
   /** Leave out the closing button when the dialog has buttons of its own. Escape still closes it. */
   buttons?: ReactNode;
+  /** Room for two columns, such as a list beside what it shows. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -12,7 +14,7 @@ interface Props {
  * A window over the app. The browser's own dialog keeps focus inside, closes on Escape and gives focus back.
  * Focus starts on the element marked data-autofocus, or the Done button.
  */
-export function Dialog({ title, buttons, onClose, children }: Props) {
+export function Dialog({ title, buttons, wide, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
 
@@ -26,7 +28,7 @@ export function Dialog({ title, buttons, onClose, children }: Props) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={`dialog${wide ? " two-column" : ""}`}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();

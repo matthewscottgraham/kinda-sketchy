@@ -19,7 +19,7 @@ import {
   SelectIcon,
   SplitIcon,
 } from "@kinda-sketchy/ui";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { TOOL_LIST } from "../commands/canvasCommands";
 import { fullTitle, type Commands } from "../commands/commands";
@@ -53,6 +53,16 @@ const ICONS: Record<string, ReactNode> = {
 };
 
 type Field = keyof Style;
+
+/** Arrow keys move between the tools, so Tab passes them in one step. */
+function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
+  const buttons = [...e.currentTarget.querySelectorAll("button")];
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  buttons.at(to % buttons.length)?.focus();
+}
 
 export function ToolBar({
   project,
@@ -155,8 +165,8 @@ export function ToolBar({
   );
 
   return (
-    <div className="tool-bar" role="toolbar" aria-label="Tools">
-      <div className="segmented tools">
+    <div className="tool-bar">
+      <div className="segmented tools" role="toolbar" aria-label="Tools" onKeyDown={moveFocus}>
         {TOOL_LIST.map(({ id, shortcut }) => {
           const command = commands.get(`tool.${id}`);
           return (
@@ -165,6 +175,7 @@ export function ToolBar({
               type="button"
               className={`icon-only${tool === id ? " on" : ""}`}
               aria-pressed={tool === id}
+              tabIndex={tool === id ? 0 : -1}
               aria-label={fullTitle(command)}
               title={`${command.title} (${shortcutLabel(shortcut, IS_MAC)})`}
               onClick={() => commands.run(`tool.${id}`)}
@@ -174,7 +185,7 @@ export function ToolBar({
           );
         })}
       </div>
-      <div className="tool-options">
+      <div className="tool-options" role="group" aria-label="Tool options">
         {tool === "brush" ? (
           <BrushOptions brushes={brushes} />
         ) : tool === "eraser" ? (

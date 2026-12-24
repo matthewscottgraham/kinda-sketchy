@@ -1,10 +1,10 @@
 // Commands for measuring the app while developing it. Only in development builds, and only in the command list.
-import type { Canvas, Edit } from "@kinda-sketchy/document";
+import { addObjects, type SceneObject } from "@kinda-sketchy/document";
 import type { Editing } from "../canvas/editing";
 import type { Workspace } from "../project/workspace";
 import type { Command } from "./commands";
 
-const SHAPES = 5000;
+const COUNT = 5000;
 const FRAMES = 240;
 
 /** Frame times from a run of wheel events, one per frame, sent the way a trackpad sends them. */
@@ -34,37 +34,29 @@ export function devCommands(workspace: Workspace, editing: Editing): Command[] {
     const id = editing.current().canvas;
     return project && id && project.state.canvases[id] && project.readOnly === null ? { project, id } : null;
   };
-  return [
-    {
-      id: "dev.shapes",
-      title: `Add ${SHAPES.toLocaleString()} Test Shapes`,
-      group: "Develop",
-      isEnabled: () => !!focused(),
-      run: async () => {
-        const { project, id } = focused()!;
-        const { shape } = await import("@kinda-sketchy/document/testing");
-        const canvas = project.state.canvases[id]!;
-        const layer = editing.layerOf(canvas)!;
-        const edit: Edit<Canvas> = {
-          label: "Add Test Shapes",
-          change: (c) => {
-            const target = c.layers.find((l) => l.id === layer)!;
-            for (let i = 0; i < SHAPES; i++) {
-              const s = shape(i + 1, `t${Date.now().toString(36)}${i.toString(36)}`);
-              const x = (i * 37) % canvas.width;
-              const y = (i * 53) % canvas.height;
-              target.objects.push({
-                ...s,
-                visible: true,
-                locked: false,
-                transform: [0.3, 0, 0, 0.3, x, y],
-              } as (typeof target.objects)[number]);
-            }
-          },
-        };
-        project.doc.editCanvas(id, edit);
-      },
+  type Make = typeof import("@kinda-sketchy/document/testing");
+  const add = (what: "shapes" | "strokes", object: (make: Make, seed: number, id: string) => SceneObject): Command => ({
+    id: `dev.${what}`,
+    title: `Add ${COUNT.toLocaleString()} Test ${what === "shapes" ? "Shapes" : "Strokes"}`,
+    group: "Develop",
+    isEnabled: () => !!focused(),
+    run: async () => {
+      const { project, id } = focused()!;
+      const make = await import("@kinda-sketchy/document/testing");
+      const canvas = project.state.canvases[id]!;
+      const objects = Array.from({ length: COUNT }, (_, i) => ({
+        ...object(make, i + 1, `t${Date.now().toString(36)}${i.toString(36)}`),
+        visible: true,
+        locked: false,
+        transform: [0.3, 0, 0, 0.3, (i * 37) % canvas.width, (i * 53) % canvas.height],
+      })) as SceneObject[];
+      project.doc.editCanvas(id, addObjects("Add Test Objects", editing.layerOf(canvas)!, objects));
     },
+  });
+  return [
+    add("shapes", (make, seed, id) => make.shape(seed, id)),
+    // Strokes are most of a real drawing, and cost more to draw.
+    add("strokes", (make, seed, id) => ({ ...make.stroke(seed), id })),
     {
       id: "dev.speed",
       title: "Run Speed Test",

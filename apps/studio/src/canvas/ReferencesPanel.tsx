@@ -54,6 +54,7 @@ export function ReferencesPanel({ project, editing, onImport }: Props) {
                   type="button"
                   className="ghost small reference-name"
                   title="Select"
+                  aria-pressed={!!selected}
                   disabled={r.locked || !r.visible}
                   onClick={() => editing.select(focused, [r.id])}
                 >

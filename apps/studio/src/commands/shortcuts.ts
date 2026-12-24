@@ -34,8 +34,14 @@ export function matches(e: KeyPress, text: string, mac: boolean): boolean {
 export const hasModifier = (text: string) => parseShortcut(text).mod;
 
 const ARROWS = { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓" };
-const MAC_KEYS: Record<string, string> = { escape: "⎋", backspace: "⌫", delete: "⌦", ...ARROWS };
-const OTHER_KEYS: Record<string, string> = { escape: "Esc", backspace: "Backspace", delete: "Del", ...ARROWS };
+const MAC_KEYS: Record<string, string> = { enter: "Return", escape: "⎋", backspace: "⌫", delete: "⌦", ...ARROWS };
+const OTHER_KEYS: Record<string, string> = {
+  enter: "Enter",
+  escape: "Esc",
+  backspace: "Backspace",
+  delete: "Del",
+  ...ARROWS,
+};
 
 /** As the system's own menus show it. */
 export function shortcutLabel(text: string, mac: boolean): string {
@@ -43,7 +49,7 @@ export function shortcutLabel(text: string, mac: boolean): string {
   const names = mac ? { alt: "⌥", shift: "⇧", mod: "⌘" } : { mod: "Ctrl", alt: "Alt", shift: "Shift" };
   const held = { mod, shift, alt };
   const shown = (Object.keys(names) as (keyof typeof names)[]).filter((m) => held[m]).map((m) => names[m]);
-  const named = (mac ? MAC_KEYS : OTHER_KEYS)[key] ?? (key.length === 1 ? key.toUpperCase() : key);
+  const named = (mac ? MAC_KEYS : OTHER_KEYS)[key] ?? (/^(.|f\d+)$/.test(key) ? key.toUpperCase() : key);
   return [...shown, named].join(mac ? "" : "+");
 }
 

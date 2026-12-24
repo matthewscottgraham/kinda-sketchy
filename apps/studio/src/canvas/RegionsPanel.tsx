@@ -130,7 +130,12 @@ export function RegionsPanel({ project, editing, commands }: Props) {
           change(r.include ? "Leave Out of Export" : "Include in Export", r.id, (d) => void (d.include = !d.include))
         }
       />
-      <button type="button" className="ghost small region-name" onClick={() => pick(r.id)}>
+      <button
+        type="button"
+        className="ghost small region-name"
+        aria-pressed={r.id === picked?.id}
+        onClick={() => pick(r.id)}
+      >
         {r.name || "Region"}
       </button>
       <span className="region-size">

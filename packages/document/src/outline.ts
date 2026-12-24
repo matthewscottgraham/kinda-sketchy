@@ -15,6 +15,7 @@ import {
   type Path,
   type Rect,
 } from "@kinda-sketchy/geometry";
+import { spotsIn } from "./lookup";
 import { pathOfNodes } from "./paths";
 import type { Canvas, Id, KnownObject, Layer, SceneObject, Stroke } from "./types";
 
@@ -108,21 +109,12 @@ export interface Found {
 }
 
 export function findObject(canvas: Canvas, id: Id): Found | null {
-  const search = (list: readonly SceneObject[], layer: Layer, groups: KnownObject[], parent: Matrix): Found | null => {
-    for (const o of list) {
-      if (o.type === "unknown") continue;
-      const matrix = multiply(parent, o.transform);
-      if (o.id === id) return { object: o, layer, groups, matrix };
-      if (o.type === "group") {
-        const found = search(o.children, layer, [...groups, o], matrix);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
   for (const layer of canvas.layers) {
-    const found = search(layer.objects, layer, [], IDENTITY);
-    if (found) return found;
+    const spot = spotsIn(layer.objects).get(id);
+    if (!spot || spot.object.type === "unknown") continue;
+    const { object, groups } = spot;
+    const matrix = [...groups, object].reduce((m, o) => multiply(m, o.transform), IDENTITY);
+    return { object, layer, groups, matrix };
   }
   return null;
 }

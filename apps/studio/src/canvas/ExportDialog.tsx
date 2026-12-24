@@ -323,20 +323,24 @@ export function ExportDialog({ project, canvas, canvasName, storage, loadKit, on
         </div>
         {status.kind === "working" && (
           <div className="export-progress">
-            <progress value={status.done} max={Math.max(1, status.total)} />
+            <progress aria-label="Export progress" value={status.done} max={Math.max(1, status.total)} />
             <span>
               Writing {Math.min(status.done + 1, status.total)} of {status.total}…
             </span>
           </div>
         )}
         {status.kind === "done" && (
-          <p className="success">
+          <p className="success" role="status">
             Wrote {plural(status.written, "asset")}
             {resolved.atlas ? ` in ${plural(status.pictures, "picture")}` : ""}
             {status.skipped ? `, leaving out ${status.skipped} empty` : ""}.
           </p>
         )}
-        {status.kind === "failed" && <p className="warn">{status.message} The last export was left as it was.</p>}
+        {status.kind === "failed" && (
+          <p className="warn" role="alert">
+            {status.message} The last export was left as it was.
+          </p>
+        )}
       </div>
     </Dialog>
   );

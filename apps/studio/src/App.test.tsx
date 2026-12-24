@@ -3,24 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { createCommands } from "./commands/commands";
-import { appCommands } from "./commands/appCommands";
-import { projectCommands } from "./commands/projectCommands";
-import { createMemoryStorage } from "./project/memoryStorage";
-import { createWorkspace, type Workspace } from "./project/workspace";
-import { createView } from "./view";
-import { createCanvasParts } from "./canvas/parts";
-import { canvasCommands } from "./commands/canvasCommands";
-import { strokeCommands } from "./commands/strokeCommands";
-import { referenceCommands } from "./commands/referenceCommands";
-import { frameCommands } from "./commands/frameCommands";
-import { regionCommands } from "./commands/regionCommands";
-import { objectCommands } from "./commands/objectCommands";
+import { testApp } from "./commands/testing";
 
-const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
 let root: Root;
-let view: ReturnType<typeof createView>;
-let workspace: Workspace;
+type TestApp = ReturnType<typeof testApp>;
+let view: TestApp["view"];
+let appearance: TestApp["appearance"];
 
 /** The button with this name, or else the first whose name starts with it. */
 const button = (name: string) => {
@@ -38,22 +26,11 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
-  view = createView();
-  workspace = createWorkspace(createMemoryStorage());
   // jsdom cannot run WebGL, so the canvas never finishes loading here. The renderer has its own tests.
-  const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
-  const commands = createCommands([
-    ...projectCommands(workspace, view),
-    ...canvasCommands(workspace, view, canvas.editing),
-    ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
-    ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
-    ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
-    ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
-    ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
-    ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
-  ]);
+  const app = testApp();
+  ({ view, appearance } = app);
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(<App commands={commands} view={view} workspace={workspace} canvas={canvas} />));
+  await act(async () => root.render(<App {...app} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -70,19 +47,38 @@ it("runs a command from the menu, which then closes", async () => {
   await press("Menu");
   expect(document.querySelector("[aria-checked=true]")!.textContent).toBe("Dark");
   await press("Light");
+  expect(document.activeElement).toBe(button("Menu"));
   expect(appearance.set).toHaveBeenCalledWith("light");
   expect(document.querySelector(".menu")).toBeNull();
 });
 
 it("opens the command list with the cursor in the search box", async () => {
   await press("Menu");
-  await press("Commands and Shortcuts");
+  await press("Find a Command");
   expect(document.activeElement!.ariaLabel ?? document.activeElement!.getAttribute("aria-label")).toBe(
     "Search commands",
   );
   expect(button("Appearance: Light")).toBeTruthy();
   await press("Done");
   expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("opens help, finds a section and goes back to it next time", async () => {
+  await act(async () => view.setState({ dialog: "help" }));
+  const box = document.activeElement as HTMLInputElement;
+  expect(box.getAttribute("aria-label")).toBe("Search help");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, "onion skin");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => document.querySelector<HTMLButtonElement>(".help-found")!.click());
+  expect(document.querySelector(".help-text h3")!.textContent).toBe("Animation");
+  await press("Done");
+  await act(async () => view.setState({ dialog: "help" }));
+  expect(document.querySelector(".help-text h3")!.textContent).toBe("Animation");
+  await press("Done");
+  await act(async () => view.setState({ dialog: "shortcuts" }));
+  expect(document.querySelector(".help-text")!.textContent).toContain("Bring Forward");
 });
 
 it("makes a project, adds and deletes a canvas, and undoes it", async () => {
@@ -99,6 +95,38 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("Menu");
   await press("Undo Delete Canvas");
   expect(button("Canvas 2")).toBeTruthy();
+});
+
+it("reaches the tools with one Tab stop and arrow keys, and renames a layer with F2", async () => {
+  await press("New Project");
+  const tools = [...document.querySelectorAll<HTMLButtonElement>("[role=toolbar] button")];
+  expect(tools.filter((t) => t.tabIndex === 0)).toHaveLength(1);
+  const key = (name: string) =>
+    act(
+      async () =>
+        void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })),
+    );
+  tools[0]!.focus();
+  await key("ArrowLeft");
+  expect(document.activeElement).toBe(tools.at(-1));
+  await key("ArrowRight");
+  expect(document.activeElement).toBe(tools[0]);
+  document.querySelector<HTMLElement>(".layers [aria-current]")!.focus();
+  await key("F2");
+  expect(document.activeElement!.getAttribute("aria-label")).toBe("Layer name");
+  await key("Enter");
+  expect(document.activeElement!.textContent).toBe("Layer 1");
+});
+
+it("gives every control a name", async () => {
+  await press("New Project");
+  for (const tool of ["Brush", "Eraser", "Fill", "Gradient", "Region", "Select"]) {
+    await press(`Tool: ${tool}`);
+    const unnamed = [...document.querySelectorAll<HTMLInputElement>("button, input, select, [tabindex='0']")].filter(
+      (el) => !el.getAttribute("aria-label") && !el.textContent!.trim() && !el.labels?.length,
+    );
+    expect(unnamed.map((el) => el.outerHTML)).toEqual([]);
+  }
 });
 
 it("offers nothing that needs a project when none is open", async () => {

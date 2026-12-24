@@ -229,7 +229,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 - **Tests:** full run on both systems, update from a previous build, check that no fixtures ship.
 - **Risks:** Windows differences found late. Use it weekly from milestone 3.
 - **Order:** part 1 fixes known gaps, part 2 is help, accessibility, large projects and the icon, part 3 is signing and updates. macOS comes first, and Windows once someone can test it there.
-- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label.
+- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader has not been tried yet, and the first release test with a new user is still to do.
 
 ## 4. After the first release
 

@@ -1,0 +1,35 @@
+// The app's commands as main.tsx makes them, for tests. Nothing is drawn and no pictures load.
+import { vi } from "vitest";
+import { createCanvasParts } from "../canvas/parts";
+import { createMemoryStorage } from "../project/memoryStorage";
+import { createWorkspace } from "../project/workspace";
+import { createView } from "../view";
+import { appCommands } from "./appCommands";
+import { canvasCommands } from "./canvasCommands";
+import { createCommands, type Commands } from "./commands";
+import { frameCommands } from "./frameCommands";
+import { objectCommands } from "./objectCommands";
+import { projectCommands } from "./projectCommands";
+import { referenceCommands } from "./referenceCommands";
+import { regionCommands } from "./regionCommands";
+import { strokeCommands } from "./strokeCommands";
+
+export function testApp() {
+  const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
+  const view = createView();
+  const workspace = createWorkspace(createMemoryStorage());
+  const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
+  const commands = createCommands([
+    ...projectCommands(workspace, view),
+    ...canvasCommands(workspace, view, canvas.editing),
+    ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
+    ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
+    ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
+    ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
+    ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
+    ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
+  ]);
+  return { appearance, view, workspace, canvas, commands };
+}
+
+export const allCommands = (): Commands => testApp().commands;

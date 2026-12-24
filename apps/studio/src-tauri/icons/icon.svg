@@ -3,13 +3,18 @@
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3d44"/><stop offset="1" stop-color="#292225"/></linearGradient>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
-  <path d="M232 700 C300 560 372 560 388 660 S476 760 548 640" fill="none" stroke="#d2c9a5" stroke-width="44" stroke-linecap="round"/>
-  <g transform="translate(548 640) rotate(45)">
-    <path d="M0 0 L-56 -120 H56 Z" fill="#d1b187"/>
-    <path d="M0 0 L-19 -41 H19 Z" fill="#292225"/>
-    <rect x="-56" y="-370" width="112" height="252" fill="#c77b58"/>
-    <rect x="-18" y="-370" width="36" height="252" fill="#ae5d40"/>
-    <rect x="-56" y="-412" width="112" height="44" fill="#8caba1"/>
-    <path d="M-56 -410 V-440 A56 44 0 0 1 56 -440 V-410 Z" fill="#79444a"/>
+  <!-- A square drawn by hand: its sides overshoot the corners, and the last one is still being drawn. -->
+  <g fill="none" stroke="#d2c9a5" stroke-width="42" stroke-linecap="round">
+    <path d="M254 334 C390 312 540 318 700 300"/>
+    <path d="M300 262 C286 420 306 590 290 768"/>
+    <path d="M238 716 C330 734 420 724 508 730"/>
+  </g>
+  <g transform="translate(530 728) rotate(42)">
+    <path d="M0 0 L-66 -136 H66 Z" fill="#d1b187"/>
+    <path d="M0 0 L-24 -50 H24 Z" fill="#292225"/>
+    <path d="M-66 -134 H66 V-340 H-66 Z" fill="#c77b58"/>
+    <path d="M-22 -134 H22 V-340 H-22 Z" fill="#ae5d40"/>
+    <path d="M-66 -338 H66 V-388 H-66 Z" fill="#8caba1"/>
+    <path d="M-66 -386 V-416 A66 50 0 0 1 66 -416 V-386 Z" fill="#79444a"/>
   </g>
 </svg>

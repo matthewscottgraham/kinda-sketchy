@@ -29,15 +29,26 @@ export interface History<T> {
 
 export const startHistory = <T>(value: T): History<T> => ({ value, past: [], future: [] });
 
+const samePath = (a: Patch, b: Patch) => a.path.length === b.path.length && a.path.every((p, i) => p === b.path[i]);
+/** Whether an edit only sets again what the step before it set, as each move of a drag does. */
+const setsAgain = (last: Step, patches: readonly Patch[], inverse: readonly Patch[]) =>
+  patches.length === last.patches.length &&
+  inverse.length === last.inverse.length &&
+  [...patches, ...inverse, ...last.patches, ...last.inverse].every((p) => p.op === "replace") &&
+  patches.every((p, i) => samePath(p, last.patches[i]!));
+
 /** Applies an edit. Edits in a row with the same gesture, such as one drag, make a single step. */
 export function applyEdit<T extends object>(h: History<T>, edit: Edit<T>, order: number, gesture?: string): History<T> {
   const [value, patches, inverse] = produceWithPatches(h.value, edit.change);
   if (!patches.length) return h;
   const last = h.past.at(-1);
   const joins = gesture !== undefined && last?.gesture === gesture;
-  const step: Step = joins
-    ? { ...last, order, patches: [...last.patches, ...patches], inverse: [...inverse, ...last.inverse] }
-    : { label: edit.label, order, patches, inverse, gesture };
+  let step: Step = { label: edit.label, order, patches, inverse, gesture };
+  if (joins)
+    step = setsAgain(last, patches, inverse)
+      ? // Only the newest values matter going forward, and the oldest going back, so a long drag stays small.
+        { ...last, order, patches }
+      : { ...last, order, patches: [...last.patches, ...patches], inverse: [...inverse, ...last.inverse] };
   return { value: value as T, past: [...(joins ? h.past.slice(0, -1) : h.past), step].slice(-MAX_STEPS), future: [] };
 }
 

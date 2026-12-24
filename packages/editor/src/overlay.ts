@@ -81,6 +81,9 @@ function lines(axis: "x" | "y", at: readonly number[], size: { width: number; he
   });
 }
 
+/** With more selected than this, only the box around them all is drawn. Thousands of outlines say no more. */
+const MOST_OUTLINES = 500;
+
 /** Grid lines are never closer than this on screen. Wider steps are used when zoomed out. */
 const GRID_GAP = 8;
 
@@ -195,7 +198,8 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
   if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
   if (tool.points) marks.push(...pointMarks(input));
   else {
-    for (const id of selection) {
+    const many = selection.length > MOST_OUTLINES;
+    for (const id of many ? [] : selection) {
       const found = findObject(canvas, id);
       if (!found) continue;
       const local = localBounds(found.object);
@@ -207,12 +211,12 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
         width: 1,
       });
     }
-    const frame = tool.handles && selection.length ? selectionFrame(canvas, selection) : null;
+    const frame = (tool.handles || many) && selection.length ? selectionFrame(canvas, selection) : null;
     if (frame) {
       const toScreen = multiply(screen, frame.matrix);
       if (selection.length > 1)
         marks.push({ path: transformPath(toScreen, boxPath(frame.box)), stroke: colours.selection, width: 1 });
-      for (const h of visibleHandles(frame, view))
+      for (const h of tool.handles ? visibleHandles(frame, view) : [])
         marks.push({
           path: square(apply(toScreen, handlePoint(frame, h)), HANDLE_SIZE),
           fill: colours.handleFill,

@@ -170,7 +170,11 @@ export const MENUS: MenuGroup[] = [
     ],
   },
   { title: "Window", role: "window", entries: [{ system: "Minimize" }, { system: "Fullscreen" }] },
-  { title: "Help", role: "help", entries: [{ command: "help.commands" }] },
+  {
+    title: "Help",
+    role: "help",
+    entries: [{ command: "help.open" }, { command: "help.shortcuts" }, { command: "help.commands" }],
+  },
 ];
 
 /** Every command in a menu, at any depth. */

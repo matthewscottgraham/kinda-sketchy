@@ -161,14 +161,16 @@
 
 .tool-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 4px 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
 .tool-options {
-  flex: 1;
+  /* Below this the fields after it go on a second row, before the options stack up. */
+  flex: 1 1 280px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -239,6 +241,11 @@
   outline: none;
   touch-action: none;
 }
+/* Only when reached with the keyboard. Inside the edge, as the pane cuts off anything outside it. */
+.canvas-surface:focus-visible:not([data-pressed]) {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
 
 .divider {
   width: 5px;
@@ -296,7 +303,7 @@
   background: var(--raised);
 }
 .object-row.on .row {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .object-row .row {
   font-size: 12px;
@@ -308,12 +315,12 @@
   color: var(--muted);
 }
 .icon-only.small {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
 }
 .faint {
-  opacity: 0.45;
+  opacity: 0.7;
 }
 .row-input {
   flex: 1;
@@ -389,6 +396,114 @@
 .command-list .menu-item {
   width: 100%;
 }
+/* Help */
+.help {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+}
+.help-topics {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.help-topics input {
+  width: 100%;
+}
+.help-topics .hint:empty {
+  display: none;
+}
+.help-topics ul {
+  min-height: 0;
+  overflow-y: auto;
+}
+.help-topics li {
+  display: flex;
+}
+.help-found {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.help-found small {
+  color: var(--muted);
+}
+.help-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.help-text {
+  position: relative;
+  min-height: 0;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.55;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.help-text h3 {
+  margin: 8px 0;
+  font-size: 18px;
+}
+.help-text h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.help-text p {
+  margin: 0 0 8px;
+  color: var(--text);
+  line-height: inherit;
+}
+.help-text ul,
+.help-text ol {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+.help-text li {
+  margin-bottom: 3px;
+}
+.help-text kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  white-space: nowrap;
+}
+.help-text table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.help-text th,
+.help-text td {
+  padding: 3px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+.help-text td {
+  text-align: right;
+}
+.link {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.link:hover:not(:disabled) {
+  background: none;
+}
+
 .licences {
   flex: 1;
   min-height: 0;
@@ -743,7 +858,7 @@
   border-top: 1px solid var(--line);
 }
 .reference-list li.selected .reference-name {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .reference-name {
   overflow: hidden;
@@ -793,7 +908,7 @@
   padding-left: 16px;
 }
 .region-list li.selected .region-name {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .region-name {
   overflow: hidden;
@@ -902,7 +1017,7 @@
 }
 .success {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* The canvas panes with the timeline under them. */
@@ -1014,7 +1129,7 @@
   font-variant-numeric: tabular-nums;
 }
 .timeline-cell.current .timeline-number {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .timeline-grip {
   position: absolute;

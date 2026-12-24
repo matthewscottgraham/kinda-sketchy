@@ -367,7 +367,7 @@ export function selectTool(): Tool {
           drag.now = at;
           const { before } = drag;
           const inside = objectsIn(ctx.canvas(), between(drag.start, at));
-          ctx.select([...before, ...inside.filter((id) => !before.includes(id))]);
+          ctx.select([...new Set([...before, ...inside])]);
           return;
         }
         case "scale": {
@@ -446,7 +446,7 @@ export function lassoTool(): Tool {
       if (!drag) return;
       const { before } = drag;
       const inside = objectsInLasso(ctx.canvas(), drag.points);
-      ctx.select([...before, ...inside.filter((id) => !before.includes(id))]);
+      ctx.select([...new Set([...before, ...inside])]);
       drag = null;
     },
     cancel(ctx) {

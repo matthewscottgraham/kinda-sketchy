@@ -1,8 +1,9 @@
 // The changes that can be made to a project and to a canvas.
-import type { Draft } from "immer";
+import { isDraft, original, type Draft } from "immer";
 import type { Edit } from "./history";
 import { IDENTITY, multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
+import { spotsIn } from "./lookup";
 import type {
   Canvas,
   CanvasEntry,
@@ -102,8 +103,27 @@ export const addObject = (place: Id | Placement, object: SceneObject): Edit<Canv
 
 type DraftList = Draft<SceneObject>[];
 
+/** Where an object was before the edit began, if it is still there. Most edits touch each object once. */
+function homeBefore(c: Draft<Canvas>, id: Id): { list: DraftList; index: number } | null {
+  const before = isDraft(c) ? (original(c) as Canvas | undefined) : undefined;
+  for (const [i, layer] of (before?.layers ?? []).entries()) {
+    const path = spotsIn(layer.objects).get(id)?.path;
+    if (!path) continue;
+    let list = c.layers[i]?.objects as DraftList | undefined;
+    for (const at of path.slice(0, -1)) {
+      const group: Draft<SceneObject> | undefined = list?.[at];
+      list = group?.type === "group" ? (group.children as DraftList) : undefined;
+    }
+    const index = path.at(-1)!;
+    return list?.[index]?.id === id ? { list, index } : null;
+  }
+  return null;
+}
+
 /** The list an object is in, wherever it is in the canvas. */
 function home(c: Draft<Canvas>, id: Id): { list: DraftList; index: number } {
+  const quick = homeBefore(c, id);
+  if (quick) return quick;
   const search = (list: DraftList): { list: DraftList; index: number } | null => {
     for (const [index, o] of list.entries()) {
       if (o.id === id) return { list, index };
@@ -198,9 +218,16 @@ export const addObjects = (label: string, place: Id | Placement, objects: readon
 export const deleteObjects = (ids: readonly Id[]): Edit<Canvas> => ({
   label: "Delete",
   change: (c) => {
+    // All found first, then each list is closed up once, however many objects leave it.
+    const lists = new Map<DraftList, Set<number>>();
     for (const id of ids) {
       const { list, index } = home(c, id);
-      list.splice(index, 1);
+      lists.set(list, (lists.get(list) ?? new Set()).add(index));
+    }
+    for (const [list, gone] of lists) {
+      let to = [...gone].reduce((a, b) => Math.min(a, b));
+      for (let from = to; from < list.length; from++) if (!gone.has(from)) list[to++] = list[from]!;
+      list.length = to;
     }
   },
 });

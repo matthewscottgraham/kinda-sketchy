@@ -1,6 +1,8 @@
 # Kinda Sketchy
 
-A vector illustration app for making game assets, for macOS and Windows. Early days: it makes, opens and saves projects, but it cannot draw yet.
+A vector illustration app for making game assets, for macOS and Windows. It has pressure-sensitive brushes, shapes, layers, gradients, palettes, reference pictures, frame animation, and export to PNG and to packages that games and other tools can read. It works offline, and Help > Kinda Sketchy Help explains all of it.
+
+There is no public release yet. macOS comes first; Windows builds have not been tested.
 
 The [roadmap](docs/ROADMAP.md) has what is planned and the [architecture](docs/ARCHITECTURE.md) has how it fits together. [docs/decisions](docs/decisions) has the measurements behind the main choices.
 
@@ -23,7 +25,7 @@ npm run app -- dev
 | `node scripts/sample-project.mjs <folder> 10 1000` | Makes a project with 10 layers of 1,000 strokes to try the app with |
 | `npm run licences` | Rewrites the licence list after a dependency change |
 | `KS_UPDATE_IMAGES=1 npx vitest run packages/render` | Saves new reference pictures after a change meant to look different. Check them by eye before committing. |
-| `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes, speed test) in the command list |
+| `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes or strokes, speed test) in the command list |
 
 Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
 
@@ -36,9 +38,12 @@ Mac builds are signed for use on your own machine only, so a downloaded one will
 | `packages/geometry` | Matrices, rectangles, outlines and hit tests |
 | `packages/document` | What a project is made of, undo and the file format |
 | `packages/editor` | Views, tools, selection and hit testing, with no React |
+| `packages/brushes` | How strokes become ink, pencil and colour |
+| `packages/fill` | The bucket fill |
+| `packages/exchange` | Export: plans, atlases and packages |
 | `packages/render` | Drawing with CanvasKit, and its picture tests in `test-images` |
 | `packages/ui` | Theme and controls |
-| `packages/asset-package` | The export format other apps read. Nothing there yet. |
+| `packages/asset-package` | The export format other apps read |
 | `tools` | Project rules that run as lint checks and tests |
 
 `tools/boundaries.mjs` lists what each package may import. Anything else fails the lint check, so add an entry there when you add a package.

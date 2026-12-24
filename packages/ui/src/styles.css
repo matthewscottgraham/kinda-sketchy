@@ -256,6 +256,11 @@ kbd {
   flex-direction: column;
   gap: 12px;
 }
+.dialog.two-column .dialog-body {
+  width: min(920px, calc(100vw - 32px));
+  height: min(680px, calc(100vh - 64px));
+  max-height: none;
+}
 .dialog header {
   display: flex;
   align-items: center;
