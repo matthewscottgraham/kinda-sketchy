@@ -8,7 +8,8 @@
 #   npm run screenshots -- drawing   # only the scenes named
 #
 # The canvas is drawn with WebGL, so Chrome runs with SwiftShader rather than this machine's
-# graphics card: slower, but the same pixels everywhere.
+# graphics card: slower, but it does not depend on what card the machine has. Antialiasing still
+# moves by a pixel here and there between runs, so expect a small diff even when nothing changed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

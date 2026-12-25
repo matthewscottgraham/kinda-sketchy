@@ -41,7 +41,7 @@ Mac builds are signed for use on your own machine only, so a downloaded one will
 
 The pictures above come from `npm run screenshots`. It builds the interface in a screenshots mode, opens a demo project built in code (`apps/studio/src/screenshots/demo.ts`), sets up each scene (`apps/studio/src/screenshots/index.ts`), and captures it in the light and dark themes with headless Chrome into `docs/screenshots/<scene>-<light|dark>.png`. The README shows whichever matches your GitHub theme.
 
-Chrome draws the canvas with SwiftShader rather than this machine's graphics card, so the same scene comes out the same on any machine. Run it again after a change to the interface. To add a scene, add it to `SCENES` and a `shot` line to `scripts/screenshots.sh`; `npm run screenshots -- regions export` captures only the scenes named.
+Chrome draws the canvas with SwiftShader rather than this machine's graphics card, so a scene does not depend on what card the machine has. Antialiasing still moves by a pixel here and there, so a rerun can show a small diff with nothing behind it. Run it again after a change to the interface. To add a scene, add it to `SCENES` and a `shot` line to `scripts/screenshots.sh`; `npm run screenshots -- regions export` captures only the scenes named.
 
 ## Layout
 
