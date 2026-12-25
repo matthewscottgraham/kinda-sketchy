@@ -15,7 +15,7 @@ import { installNativeMenu } from "./shell/nativeMenu";
 import { appearanceStorage } from "./shell/storage";
 import { matchWindow } from "./shell/windowTheme";
 import { projectCommands } from "./commands/projectCommands";
-import { createMemoryStorage } from "./project/memoryStorage";
+import { createMemoryStorage, type MemoryStorage } from "./project/memoryStorage";
 import { tauriStorage } from "./project/tauriStorage";
 import { createWorkspace } from "./project/workspace";
 import { createView } from "./view";
@@ -34,7 +34,8 @@ import { installClipboard } from "./canvas/clipboard";
 const root = document.documentElement;
 const appearance = createAppearance(root, appearanceStorage, matchMedia("(prefers-color-scheme: dark)"));
 const view = createView();
-const workspace = createWorkspace(isTauri() ? tauriStorage : createMemoryStorage());
+const storage = isTauri() ? tauriStorage : createMemoryStorage();
+const workspace = createWorkspace(storage);
 const canvas = createCanvasParts(workspace, loadCanvasKit);
 
 /** Every way out of the app comes through here, so nothing is left unsaved. */
@@ -69,11 +70,21 @@ installShortcuts(commands, (id) => {
 });
 
 const render = () =>
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <App commands={commands} view={view} workspace={workspace} canvas={canvas} />
-    </StrictMode>,
+  void staged.then(() =>
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode>
+        <App commands={commands} view={view} workspace={workspace} canvas={canvas} />
+      </StrictMode>,
+    ),
   );
+
+/** Marketing screenshots (scripts/screenshots.sh); left out of every other build. */
+const staged =
+  import.meta.env.MODE === "screenshots"
+    ? import("./screenshots").then((m) =>
+        m.stageScreenshot({ storage: storage as MemoryStorage, workspace, view, canvas, commands, appearance }),
+      )
+    : Promise.resolve();
 
 if (isTauri()) {
   matchWindow(appearance);

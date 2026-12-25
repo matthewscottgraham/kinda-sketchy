@@ -4,6 +4,13 @@ A vector illustration app for making game assets, for macOS and Windows. It has 
 
 There is no public release yet. macOS comes first; Windows builds have not been tested.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/drawing-dark.png"><img alt="A dusk forest background open in Kinda Sketchy, with the brush ready and its layers listed" src="docs/screenshots/drawing-light.png"></picture>
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/layers-dark.png"><img alt="A character portrait built from layers, one of them selected" src="docs/screenshots/layers-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/regions-dark.png"><img alt="A sheet of props cut into named regions, each exporting as its own image" src="docs/screenshots/regions-light.png"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/animation-dark.png"><img alt="A four frame sequence in the timeline, with onion skins showing the arc it travels" src="docs/screenshots/animation-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/export-dark.png"><img alt="The export dialog, turning a canvas into images a game can read" src="docs/screenshots/export-light.png"></picture> |
+
 The [roadmap](docs/ROADMAP.md) has what is planned and the [architecture](docs/ARCHITECTURE.md) has how it fits together. [docs/decisions](docs/decisions) has the measurements behind the main choices.
 
 ## Build and run
@@ -24,10 +31,17 @@ npm run app -- dev
 | `cargo test --workspace` | Tests the saving code, as CI does |
 | `node scripts/sample-project.mjs <folder> 10 1000` | Makes a project with 10 layers of 1,000 strokes to try the app with |
 | `npm run licences` | Rewrites the licence list after a dependency change |
+| `npm run screenshots` | Rewrites the pictures above (needs Google Chrome) |
 | `KS_UPDATE_IMAGES=1 npx vitest run packages/render` | Saves new reference pictures after a change meant to look different. Check them by eye before committing. |
 | `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes or strokes, speed test) in the command list |
 
 Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
+
+## Screenshots
+
+The pictures above come from `npm run screenshots`. It builds the interface in a screenshots mode, opens a demo project built in code (`apps/studio/src/screenshots/demo.ts`), sets up each scene (`apps/studio/src/screenshots/index.ts`), and captures it in the light and dark themes with headless Chrome into `docs/screenshots/<scene>-<light|dark>.png`. The README shows whichever matches your GitHub theme.
+
+Chrome draws the canvas with SwiftShader rather than this machine's graphics card, so the same scene comes out the same on any machine. Run it again after a change to the interface. To add a scene, add it to `SCENES` and a `shot` line to `scripts/screenshots.sh`; `npm run screenshots -- regions export` captures only the scenes named.
 
 ## Layout
 

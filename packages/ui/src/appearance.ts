@@ -19,7 +19,7 @@ export interface AppearanceSetting {
   subscribe(listener: () => void): () => void;
 }
 
-const isAppearance = (v: unknown): v is Appearance => APPEARANCES.includes(v as Appearance);
+export const isAppearance = (v: unknown): v is Appearance => APPEARANCES.includes(v as Appearance);
 
 function applyTokens(root: HTMLElement, tokens: Tokens) {
   for (const [name, value] of Object.entries(tokens))

@@ -9,7 +9,7 @@ export interface Layout {
   split: number;
 }
 
-const USUAL: Layout = { canvases: 200, layers: 240, split: 0.5 };
+const USUAL: Layout = { canvases: 200, layers: 260, split: 0.5 };
 const KEY = "layout";
 export const LIMITS = { canvases: [140, 400], layers: [180, 480], split: [0.15, 0.85] } as const;
 

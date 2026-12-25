@@ -4,3 +4,5 @@ apps/studio/src/about/THIRD-PARTY-LICENCES.txt text eol=lf linguist-generated -d
 packages/document/fixtures/** text eol=lf
 packages/exchange/samples/**/*.json text eol=lf
 packages/exchange/samples/**/*.png binary
+# Marketing screenshots, written by scripts/screenshots.sh.
+docs/screenshots/*.png binary

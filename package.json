@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "licences": "node scripts/third-party-licences.mjs",
+    "screenshots": "bash scripts/screenshots.sh",
     "check": "npm run typecheck && npm run lint && npm test && npm run licences -- --check"
   },
   "devDependencies": {
