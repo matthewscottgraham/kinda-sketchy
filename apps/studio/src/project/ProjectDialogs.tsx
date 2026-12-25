@@ -42,8 +42,8 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
   return (
     <NewCanvasDialog
       suggestedName={`Canvas ${number}`}
-      onCreate={(canvasName, width, height) => {
-        const made = createCanvas(width, height);
+      onCreate={(canvasName, width, height, opaque) => {
+        const made = { ...createCanvas(width, height), background: opaque ? "#ffffff" : null };
         doc.addCanvas(made, canvasName);
         workspace.selectCanvas(made.id);
       }}

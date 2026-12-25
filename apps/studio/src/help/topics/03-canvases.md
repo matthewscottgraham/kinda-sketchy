@@ -4,7 +4,7 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 
 ## Canvases
 
-- {canvas.new} makes one, up to 16,384 pixels a side.
+- {canvas.new} makes one, up to 16,384 pixels a side. Choose what it is for, from a background, portrait, sprite, prop, tile or icon, and it starts at a size to suit: on white for a background or a tile, see-through for the rest. A width and height of your own can be typed in instead.
 - {canvas.rename}, {canvas.up}, {canvas.down} and {canvas.delete} work on the one that is open. They are also under the button beside its name.
 - {canvas.settings} sets the background colour, or makes the background see-through.
 

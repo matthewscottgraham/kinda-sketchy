@@ -40,6 +40,7 @@ export function ProjectScreen({
       min={LIMITS[key][0]}
       max={LIMITS[key][1]}
       direction={direction}
+      tall={key === "canvases"}
       onChange={(v) => parts.layout.store.setState({ [key]: v })}
       onDone={parts.layout.keep}
     />
@@ -84,9 +85,9 @@ export function ProjectScreen({
             )}
           </section>
         )}
-        <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
         <CanvasList project={project} commands={commands} workspace={workspace} />
         {panel("canvases", "Resize canvas list", 1)}
+        <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
         <Stage project={project} workspace={workspace} theme={theme} commands={commands} {...parts} />
         {panel("layers", "Resize layers panel", -1)}
         <div className="side">

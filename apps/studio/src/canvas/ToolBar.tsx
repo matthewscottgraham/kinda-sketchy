@@ -95,7 +95,7 @@ export function ToolBar({
   const shapeOptions = (
     <>
       <span className="swatch-field">
-        <label>
+        <label className="check-field">
           <input
             type="checkbox"
             checked={style.fill !== null}
@@ -115,7 +115,7 @@ export function ToolBar({
         />
       </span>
       <span className="swatch-field">
-        <label>
+        <label className="check-field">
           <input
             type="checkbox"
             checked={style.stroke !== null}

@@ -58,6 +58,10 @@ button.icon-only {
   height: 28px;
   padding: 0;
 }
+/* The button rule above would otherwise show buttons the markup hides, such as a form's submit. */
+button[hidden] {
+  display: none;
+}
 button.ghost {
   background: transparent;
   border-color: transparent;
@@ -120,7 +124,8 @@ button.primary:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 input[type="text"],
-input[type="search"] {
+input[type="search"],
+input[type="number"] {
   font: inherit;
   color: var(--text);
   background: var(--bg);
@@ -130,21 +135,89 @@ input[type="search"] {
   user-select: text;
   -webkit-user-select: text;
 }
+/* A menu of choices, drawn to match the buttons. The arrow is two triangles, so it follows the text colour. */
+select {
+  font: inherit;
+  color: var(--text);
+  background-color: var(--raised);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 10px center,
+    right 6px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 19px 4px 7px;
+  appearance: none;
+  cursor: pointer;
+}
+select:hover {
+  background-color: var(--hover);
+}
 input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
 input[type="text"]:focus,
-input[type="search"]:focus {
+input[type="search"]:focus,
+input[type="number"]:focus,
+select:focus {
   border-color: var(--accent);
   outline: none;
 }
 input[aria-invalid="true"] {
   border-color: var(--danger-text);
 }
+/* Drawn here rather than by the browser, so the empty box matches the other fields in both themes. */
 input[type="checkbox"] {
-  accent-color: var(--accent);
+  appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
   margin: 0;
+  display: inline-grid;
+  place-content: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--accent-ink);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+  transform: scale(0);
+}
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+input[type="checkbox"]:indeterminate::before {
+  clip-path: inset(42% 8%);
+  transform: scale(1);
+}
+input[type="checkbox"]:hover:not(:checked, :indeterminate, :disabled) {
+  border-color: var(--accent);
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* A checkbox and its words, with one gap between them whatever the markup's spacing. */
+.check-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 input[type="range"] {
   appearance: none;

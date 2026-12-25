@@ -1,11 +1,71 @@
-import { Dialog, Segmented } from "@kinda-sketchy/ui";
+import { Dialog } from "@kinda-sketchy/ui";
 import { useState } from "react";
 
-const SIZES = [
-  { label: "Full HD", width: 1920, height: 1080 },
-  { label: "Square", width: 1024, height: 1024 },
-  { label: "Sprite", width: 512, height: 512 },
+/**
+ * The kinds of picture a game needs, each with a size and a background to start from.
+ * The size and the background can still be changed afterwards.
+ */
+export interface CanvasKind {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  /** A scene or a tile starts on white. Anything meant to sit over the game starts see-through. */
+  opaque: boolean;
+  note: string;
+}
+
+export const CANVAS_KINDS: readonly CanvasKind[] = [
+  {
+    id: "background",
+    label: "Background",
+    width: 1920,
+    height: 1080,
+    opaque: true,
+    note: "A whole scene for the game to play out in front of.",
+  },
+  {
+    id: "portrait",
+    label: "Portrait",
+    width: 768,
+    height: 1024,
+    opaque: false,
+    note: "A character, head and shoulders or head to toe.",
+  },
+  {
+    id: "sprite",
+    label: "Sprite",
+    width: 512,
+    height: 512,
+    opaque: false,
+    note: "A character or an effect, usually drawn as frames to animate.",
+  },
+  {
+    id: "prop",
+    label: "Prop",
+    width: 512,
+    height: 512,
+    opaque: false,
+    note: "An object in the world, such as a crate, a tree or a weapon.",
+  },
+  {
+    id: "tile",
+    label: "Tile",
+    width: 256,
+    height: 256,
+    opaque: true,
+    note: "A piece of ground or wall meant to sit beside copies of itself.",
+  },
+  {
+    id: "icon",
+    label: "Icon",
+    width: 128,
+    height: 128,
+    opaque: false,
+    note: "A small picture for the interface, such as an item or a button.",
+  },
 ];
+
 /** The largest image graphics cards can be relied on to hold. */
 const MAX = 16384;
 
@@ -16,22 +76,28 @@ const parse = (text: string) => {
 
 interface Props {
   suggestedName: string;
-  onCreate: (name: string, width: number, height: number) => void;
+  onCreate: (name: string, width: number, height: number, opaque: boolean) => void;
   onClose: () => void;
 }
 
 export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
+  const first = CANVAS_KINDS[0]!;
   const [name, setName] = useState(suggestedName);
-  const [width, setWidth] = useState(String(SIZES[0]!.width));
-  const [height, setHeight] = useState(String(SIZES[0]!.height));
+  const [kind, setKind] = useState<CanvasKind | null>(first);
+  const [width, setWidth] = useState(String(first.width));
+  const [height, setHeight] = useState(String(first.height));
   const [w, h] = [parse(width), parse(height)];
   const ready = name.trim() !== "" && w !== null && h !== null;
   const create = () => {
     if (!ready) return;
-    onCreate(name.trim(), w, h);
+    onCreate(name.trim(), w, h, kind?.opaque ?? true);
     onClose();
   };
-  const preset = SIZES.findIndex((s) => s.width === w && s.height === h);
+  // Typing a size of your own leaves the kind behind, so the choices never say something untrue.
+  const resize = (set: (v: string) => void) => (value: string) => {
+    set(value);
+    setKind(null);
+  };
 
   return (
     <Dialog
@@ -57,16 +123,35 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <Segmented
-          label="Common sizes"
-          value={String(preset)}
-          options={SIZES.map((s, i) => ({ value: String(i), label: s.label }))}
-          onChange={(i) => {
-            const size = SIZES[Number(i)]!;
-            setWidth(String(size.width));
-            setHeight(String(size.height));
-          }}
-        />
+        <fieldset className="plain-fieldset kinds">
+          <legend>What is it for?</legend>
+          <div className="kind-choices">
+            {CANVAS_KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                className={`kind${k === kind ? " on" : ""}`}
+                aria-pressed={k === kind}
+                title={k.note}
+                onClick={() => {
+                  setKind(k);
+                  setWidth(String(k.width));
+                  setHeight(String(k.height));
+                }}
+              >
+                <strong>{k.label}</strong>
+                <small>
+                  {k.width} × {k.height}
+                </small>
+              </button>
+            ))}
+          </div>
+          <p className="hint" aria-live="polite">
+            {kind
+              ? `${kind.note} It starts ${kind.opaque ? "on white" : "see-through"}.`
+              : "A size of your own. It starts on white."}
+          </p>
+        </fieldset>
         <div className="pair">
           <label>
             Width
@@ -75,7 +160,7 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
               inputMode="numeric"
               aria-invalid={w === null}
               value={width}
-              onChange={(e) => setWidth(e.target.value)}
+              onChange={(e) => resize(setWidth)(e.target.value)}
             />
           </label>
           <label>
@@ -85,7 +170,7 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
               inputMode="numeric"
               aria-invalid={h === null}
               value={height}
-              onChange={(e) => setHeight(e.target.value)}
+              onChange={(e) => resize(setHeight)(e.target.value)}
             />
           </label>
         </div>

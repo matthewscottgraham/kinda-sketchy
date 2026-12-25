@@ -9,17 +9,19 @@ interface Props {
   max: number;
   /** 1 when dragging right makes the size bigger, -1 when it makes it smaller. */
   direction: 1 | -1;
+  /** Runs up past the tool bar, for the panel beside it. */
+  tall?: boolean;
   onChange: (value: number) => void;
   /** Called once the drag ends, to keep the size. */
   onDone: () => void;
 }
 
-export function Divider({ label, value, min, max, direction, onChange, onDone }: Props) {
+export function Divider({ label, value, min, max, direction, tall, onChange, onDone }: Props) {
   const start = useRef<{ x: number; value: number } | null>(null);
   const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)));
   return (
     <div
-      className="divider"
+      className={`divider${tall ? " tall" : ""}`}
       role="separator"
       aria-label={label}
       aria-orientation="vertical"

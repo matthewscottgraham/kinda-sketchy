@@ -1,5 +1,5 @@
 // Small line icons on a 16-unit grid, so they sit level with 13 px text. They take the current text colour.
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 interface Props {
   size?: number;
@@ -49,13 +49,11 @@ export const SelectIcon = (p: Props) => (
     <path d="M4 2.5v10l3-2.8 2 4.3 1.8-.8-2-4.2h4.2z" />
   </Icon>
 );
-/** A curve through two points, one picked, with a handle. */
+/** A curve with a point picked on it. Two big marks, so it still reads at 14 px. */
 export const PointIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M3 13C4 7 8 4 13 3" />
-    <rect x="1.5" y="11.5" width="3" height="3" />
-    <path d="M9 2.5l4.5 4.5" />
-    <rect x="10" y="1.5" width="3" height="3" fill="currentColor" />
+    <path d="M1.8 12.8C4.9 12.8 6 9.2 8 8c2-1.2 3.1-4.8 6.2-4.8" />
+    <rect x="6" y="6" width="4" height="4" fill="currentColor" />
   </Icon>
 );
 export const LassoIcon = (p: Props) => (
@@ -66,8 +64,8 @@ export const LassoIcon = (p: Props) => (
 );
 export const BrushIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M13.5 2.5 7.5 9" />
-    <path d="M7.5 9c-1.2-.6-2.6 0-3 1.3-.4 1.4-.9 2.4-2.5 3.2 2.6.6 5 .1 5.9-1.4.6-1 .5-2.2-.4-3.1z" />
+    <path d="M13.5 2.5 9 7" />
+    <path d="M7.8 5.8 4 9.6a1.7 1.7 0 0 0 2.4 2.4l3.8-3.8z" />
   </Icon>
 );
 export const EraserIcon = (p: Props) => (
@@ -77,33 +75,41 @@ export const EraserIcon = (p: Props) => (
     <path d="M7.5 13.5H14" />
   </Icon>
 );
+/** A stroke that tapers from a point to its widest, which is what the tool changes. */
 export const WidthIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M2 11c3-1 4-6 6-6s3 5 6 6" />
-    <path d="M8 2.5v1.5M8 8.5v5M6.5 12l1.5 1.5L9.5 12" />
+    <path d="M2.2 14C5.5 11.4 8.9 7 11.5 1.9l2.8 2.8C11.5 9.2 7.2 12.3 2.2 14z" fill="currentColor" stroke="none" />
   </Icon>
 );
 export const EyedropperIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M10 3.5l2.5 2.5" />
-    <path d="M11 2.2a1.6 1.6 0 0 1 2.8 2.8L12.2 6.6 9.4 3.8z" />
-    <path d="M10.6 5 4 11.6 3.2 14l-.7-.5.5-.7L5.4 12" />
+    <path d="M13.6 2.4a1.9 1.9 0 0 0-2.7 0L9.5 3.8l2.7 2.7 1.4-1.4a1.9 1.9 0 0 0 0-2.7z" />
+    <path d="M10.3 4.6 2.2 13.8 11.4 5.7z" />
   </Icon>
 );
 export const FillIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M7 2.5 12.5 8 7.5 13 2 7.5z" />
-    <path d="M2 7.5h10.5" />
-    <path d="M13.5 10.5c.8 1.1 1 1.7 1 2.1a1 1 0 0 1-2 0c0-.4.2-1 1-2.1z" />
+    <path d="M6.6 2.1 12 7.5 7 12.5 1.6 7.1z" />
+    <path d="M3.3 5.4a1.5 1.5 0 0 1 2.1-2.1" />
+    <path d="M13.3 10.3c.9 1.2 1.2 1.9 1.2 2.4a1.2 1.2 0 0 1-2.4 0c0-.5.3-1.2 1.2-2.4z" />
   </Icon>
 );
-export const GradientIcon = (p: Props) => (
-  <Icon {...p}>
-    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
-    <path d="M5 5.5v5M7.5 5.5v5" />
-    <path d="M10 5.5v.01M10 8v.01M10 10.5v.01M12 6.7v.01M12 9.3v.01" />
-  </Icon>
-);
+/** A square fading out, so the ramp itself shows what the tool makes. */
+export const GradientIcon = (p: Props) => {
+  const id = useId();
+  return (
+    <Icon {...p}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.85" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+      <rect x="4" y="4" width="8" height="8" rx="0.5" fill={`url(#${id})`} stroke="none" />
+    </Icon>
+  );
+};
 export const RegionIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
