@@ -562,7 +562,8 @@ describe("exports", () => {
       }
     }
     r.dispose();
-  });
+    // Twenty four exports of random artwork: comfortable here, close to the usual five seconds on a CI machine.
+  }, 30_000);
 
   // Skia may smooth an edge a little differently when a shape crosses the edge of the surface, so the seams between
   // tiles can differ by a few levels in a few pixels. Only images larger than one tile are drawn in tiles.
@@ -586,7 +587,7 @@ describe("exports", () => {
     const b = r.exportPixels(canvas, { scale: 1.5, tile: 300 })!;
     expect(a.pixels).toEqual(b.pixels);
     r.dispose();
-  });
+  }, 30_000);
 
   it("keep the colour of soft edges against see-through, without a dark fringe", () => {
     const r = renderer();
