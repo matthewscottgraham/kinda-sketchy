@@ -1,6 +1,6 @@
 # Kinda Sketchy
 
-A vector illustration app for making game assets, for macOS and Windows. It has pressure-sensitive brushes, shapes, layers, gradients, palettes, reference pictures, frame animation, and export to PNG and to packages that games and other tools can read. It works offline, and Help > Kinda Sketchy Help explains all of it.
+A vector illustration app for making game assets, for macOS and Windows. It has pressure-sensitive brushes, shapes, layers, gradients, palettes, reference pictures, grid, guides and snapping, perspective and symmetry, frame animation, and export to PNG and to packages that games and other tools can read. It works offline, and Help > Kinda Sketchy Help explains all of it.
 
 There is no public release yet. macOS comes first; Windows builds have not been tested.
 
