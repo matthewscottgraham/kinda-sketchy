@@ -68,13 +68,13 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
 ];
 
 /** The largest image graphics cards can be relied on to hold. */
-const MAX = 16384;
+export const MAX_CANVAS = 16384;
 /** More regions than this on one sheet is almost always a mistake, and the canvas would be enormous. */
 const MOST_REGIONS = 64;
 
 const parse = (text: string) => {
   const n = Number(text);
-  return Number.isInteger(n) && n >= 1 && n <= MAX ? n : null;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_CANVAS ? n : null;
 };
 
 interface Props {
@@ -102,7 +102,7 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
   const count = Number.isInteger(n) && n >= 1 && n <= MOST_REGIONS ? n : null;
   // A sheet of regions is a canvas of its own size, which still has to fit on a graphics card.
   const sheet = w !== null && h !== null && count !== null && count > 1 ? sheetOf(count, w, h) : null;
-  const tooBig = !!sheet && (sheet.width > MAX || sheet.height > MAX);
+  const tooBig = !!sheet && (sheet.width > MAX_CANVAS || sheet.height > MAX_CANVAS);
   const ready = name.trim() !== "" && w !== null && h !== null && count !== null && !tooBig;
   const create = () => {
     if (!ready) return;
@@ -209,12 +209,12 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
               : "One region, so the canvas is just the size above."}
         </p>
         {(w === null || h === null) && (
-          <p role="alert">Width and height are whole numbers from 1 to {MAX.toLocaleString()} pixels.</p>
+          <p role="alert">Width and height are whole numbers from 1 to {MAX_CANVAS.toLocaleString()} pixels.</p>
         )}
         {tooBig && (
           <p role="alert">
-            That many regions at that size makes a canvas larger than {MAX.toLocaleString()} pixels. Use fewer regions
-            or a smaller size.
+            That many regions at that size makes a canvas larger than {MAX_CANVAS.toLocaleString()} pixels. Use fewer
+            regions or a smaller size.
           </p>
         )}
         {/* Lets Enter create the canvas from any field. */}

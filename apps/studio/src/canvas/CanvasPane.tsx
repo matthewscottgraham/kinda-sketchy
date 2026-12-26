@@ -29,6 +29,7 @@ import type { ReferencePictures } from "./references";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
 import { canvasMenu } from "./canvasMenu";
+import { RegionNames } from "./RegionNames";
 import { onionSkins, shownCanvas } from "./frames";
 import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
@@ -150,6 +151,8 @@ export function CanvasPane({
   const lastPress = useRef({ time: 0, x: 0, y: 0, clicks: 0 });
   /** Where the canvas menu was asked for, in the window, or null while it is closed. */
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  /** The pane's size, for the marks drawn as elements over the canvas rather than on it. */
+  const [paneSize, setPaneSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     tool.current.cancel(context());
@@ -314,6 +317,7 @@ export function CanvasPane({
         });
       size.current = { width, height };
       editing.sizes.set(index, size.current);
+      setPaneSize(size.current);
       const [w, h] = [Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio))];
       if (gpu.current && el.width === w && el.height === h && gpu.current.ratio === ratio) return;
       el.width = w;
@@ -380,6 +384,10 @@ export function CanvasPane({
 
   // Anything on screen changed.
   useEffect(() => void redraw.current(), [project.state, pane, prefs, theme, canvas, onion]);
+
+  // Region names follow the view, so they are drawn as elements over the canvas rather than as paths on it.
+  const regionNames =
+    canvas && (toolId === "region" || prefs.regions) && canvasId ? (pane?.views[canvasId] ?? null) : null;
 
   const pointer = (e: React.PointerEvent, withEarlier = false): Pointer => {
     const rect = element.current!.getBoundingClientRect();
@@ -491,6 +499,7 @@ export function CanvasPane({
           }
         }}
       />
+      {regionNames && <RegionNames canvas={canvas!} view={regionNames} size={paneSize} picked={pane?.region ?? null} />}
       {menuAt && element.current && (
         <Popover anchor={element.current} at={menuAt} onClose={() => setMenuAt(null)}>
           <Menu entries={canvasMenu(commands, !!pane?.selection.length)} onClose={() => setMenuAt(null)} />

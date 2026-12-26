@@ -1,29 +1,11 @@
-// The tools, and the style new shapes are drawn with. Changing the style also changes the selected shapes.
+// What the current tool is set to, and the style new shapes are drawn with. Changing the style also changes the
+// selected shapes. The tools themselves are in the strip down the canvas area.
 import { newId } from "@kinda-sketchy/document";
 import type { Style } from "@kinda-sketchy/editor";
-import {
-  BrushIcon,
-  EllipseIcon,
-  EraserIcon,
-  EyedropperIcon,
-  FillIcon,
-  GradientIcon,
-  WidthIcon,
-  HandIcon,
-  LassoIcon,
-  LineIcon,
-  NudgeIcon,
-  PointIcon,
-  PolygonIcon,
-  RectangleIcon,
-  RegionIcon,
-  SelectIcon,
-  SplitIcon,
-} from "@kinda-sketchy/ui";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { SplitIcon } from "@kinda-sketchy/ui";
+import { useRef, useState } from "react";
 import { useStore } from "zustand";
-import { TOOL_LIST } from "../commands/canvasCommands";
-import { fullTitle, type Commands } from "../commands/commands";
+import type { Commands } from "../commands/commands";
 import { shortcutLabel } from "../commands/shortcuts";
 import type { OpenProject } from "../project/workspace";
 import { IS_MAC } from "../shell/platform";
@@ -35,36 +17,7 @@ import { BrushOptions, EraserOptions, NudgeOptions } from "./BrushOptions";
 import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
 
-const ICONS: Record<string, ReactNode> = {
-  select: <SelectIcon />,
-  point: <PointIcon />,
-  lasso: <LassoIcon />,
-  brush: <BrushIcon />,
-  eraser: <EraserIcon />,
-  width: <WidthIcon />,
-  nudge: <NudgeIcon />,
-  eyedropper: <EyedropperIcon />,
-  gradient: <GradientIcon />,
-  fill: <FillIcon />,
-  region: <RegionIcon />,
-  rect: <RectangleIcon />,
-  ellipse: <EllipseIcon />,
-  polygon: <PolygonIcon />,
-  line: <LineIcon />,
-  hand: <HandIcon />,
-};
-
 type Field = keyof Style;
-
-/** Arrow keys move between the tools, so Tab passes them in one step. */
-function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
-  const buttons = [...e.currentTarget.querySelectorAll("button")];
-  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  buttons.at(to % buttons.length)?.focus();
-}
 
 export function ToolBar({
   project,
@@ -168,25 +121,6 @@ export function ToolBar({
 
   return (
     <div className="tool-bar">
-      <div className="segmented tools" role="toolbar" aria-label="Tools" onKeyDown={moveFocus}>
-        {TOOL_LIST.map(({ id, shortcut }) => {
-          const command = commands.get(`tool.${id}`);
-          return (
-            <button
-              key={id}
-              type="button"
-              className={`icon-only${tool === id ? " on" : ""}`}
-              aria-pressed={tool === id}
-              tabIndex={tool === id ? 0 : -1}
-              aria-label={fullTitle(command)}
-              title={`${command.title} (${shortcutLabel(shortcut, IS_MAC)})`}
-              onClick={() => commands.run(`tool.${id}`)}
-            >
-              {ICONS[id]}
-            </button>
-          );
-        })}
-      </div>
       <div className="tool-options" role="group" aria-label="Tool options">
         {tool === "brush" ? (
           <BrushOptions brushes={brushes} />

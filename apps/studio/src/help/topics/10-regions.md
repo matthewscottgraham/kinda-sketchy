@@ -19,8 +19,12 @@ The Regions tab on the right lists them. Pick one to change:
 - **Trim.** Cuts away see-through edges.
 - **Everything or Chosen Layers.** Whether it draws all it covers, or only the layers and groups you tick.
 
-The box beside each name says whether it is exported.
+The box beside each name says whether it is exported. Unticking it takes the region off the canvas as well, so what
+is outlined is what will be exported. The one you have picked stays drawn either way, so it can still be moved.
 
 ## Seeing them
 
-{view.regions} keeps the outlines on screen with every tool.
+Each region is named on the canvas, above its box, with the picked one marked out from the rest. A region too small
+on screen for its name to fit is left unnamed until you zoom in.
+
+{view.regions} keeps the outlines and names on screen with every tool.

@@ -1,5 +1,5 @@
 // The marks drawn over the artwork while editing, in screen pixels. Never exported.
-import { findObject, localBounds, pathOfNodes, type Canvas, type Id } from "@kinda-sketchy/document";
+import { findObject, localBounds, pathOfNodes, type Canvas, type Id, type Region } from "@kinda-sketchy/document";
 import {
   apply,
   ellipsePath,
@@ -194,7 +194,12 @@ function symmetryMarks({ canvas, view, size, colours, guidesLocked }: OverlayInp
   return marks;
 }
 
-/** Every region's outline, and the picked one's handles and pivot when the region tool is in use. */
+/** The regions whose names and outlines are drawn: those in the export, and the picked one whether or not it is. */
+export function shownRegions(canvas: Canvas, picked: Id | null): readonly Region[] {
+  return canvas.regions.filter((r) => r.include || r.id === picked);
+}
+
+/** Every shown region's outline, and the picked one's handles and pivot when the region tool is in use. */
 function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: boolean): OverlayMark[] {
   const screen = viewMatrix(view);
   const marks: OverlayMark[] = [];
@@ -204,9 +209,10 @@ function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: b
     const [x, y] = [Math.round(a.x) + 0.5, Math.round(a.y) + 0.5];
     return boxPath({ x, y, width: Math.round(b.x) - Math.round(a.x), height: Math.round(b.y) - Math.round(a.y) });
   };
-  for (const r of canvas.regions) {
+  // A region left out of the export is left off the canvas as well, so only what will be exported is outlined.
+  for (const r of shownRegions(canvas, region)) {
     if (r.id === region) continue;
-    marks.push({ path: crisp(r), stroke: colours.region, width: 1, dash: r.include ? [6, 3] : [2, 3] });
+    marks.push({ path: crisp(r), stroke: colours.region, width: 1, dash: [6, 3] });
   }
   const picked = canvas.regions.find((r) => r.id === region);
   if (!picked) return marks;

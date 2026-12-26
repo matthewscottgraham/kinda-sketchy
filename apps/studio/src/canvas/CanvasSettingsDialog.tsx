@@ -1,9 +1,11 @@
-// The canvas background, which is part of the project, and the checkerboard, which belongs to the app.
-import { setBackground, type Canvas } from "@kinda-sketchy/document";
+// The canvas size and background, which are part of the project, and the checkerboard, which belongs to the app.
+import { resizeCanvas, setBackground, type Canvas } from "@kinda-sketchy/document";
 import { Dialog, Segmented } from "@kinda-sketchy/ui";
+import { useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject } from "../project/workspace";
+import { MAX_CANVAS } from "../project/NewCanvasDialog";
 import { CHECKER_SIZES, GRID_MAX, GRID_MIN, type CanvasPreferences } from "./preferences";
 
 interface Props {
@@ -13,10 +15,49 @@ interface Props {
   onClose: () => void;
 }
 
+/** A whole number of pixels a canvas can be, or null for anything else typed in. */
+const size = (text: string) => {
+  const n = Number(text);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_CANVAS ? n : null;
+};
+
 export function CanvasSettingsDialog({ project, canvas, preferences, onClose }: Props) {
   const { checker, grid } = useStore(preferences);
   const readOnly = project.readOnly !== null;
   const background = canvas.background;
+  // Held as text while it is typed, so a half-typed number is not read as a size.
+  const [width, setWidth] = useState(String(canvas.width));
+  const [height, setHeight] = useState(String(canvas.height));
+  const [w, h] = [size(width), size(height)];
+  /** Resizing as it is typed is one undo step, named for this canvas so it never joins another's. */
+  const resize = (next: { width?: number; height?: number }) =>
+    project.doc.editCanvas(
+      canvas.id,
+      resizeCanvas(next.width ?? canvas.width, next.height ?? canvas.height),
+      `size-${canvas.id}`,
+    );
+  const sizeField = (
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    valid: number | null,
+    axis: "width" | "height",
+  ) => (
+    <label>
+      {label}
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-invalid={valid === null}
+        value={value}
+        onChange={(e) => {
+          set(e.target.value);
+          const n = size(e.target.value);
+          if (n !== null) resize({ [axis]: n });
+        }}
+      />
+    </label>
+  );
   const set = (value: string | null) =>
     project.doc.editCanvas(canvas.id, setBackground(value), value === null ? undefined : `background-${canvas.id}`);
   const setChecker = (change: Partial<CanvasPreferences["checker"]>) =>
@@ -33,6 +74,21 @@ export function CanvasSettingsDialog({ project, canvas, preferences, onClose }: 
       }
     >
       <div className="form">
+        <fieldset className="plain-fieldset" disabled={readOnly}>
+          <legend>Size</legend>
+          <div className="pair">
+            {sizeField("Width", width, setWidth, w, "width")}
+            {sizeField("Height", height, setHeight, h, "height")}
+          </div>
+          {w === null || h === null ? (
+            <p role="alert">Width and height are whole numbers from 1 to {MAX_CANVAS.toLocaleString()} pixels.</p>
+          ) : (
+            <p className="hint">
+              In pixels. Artwork, guides and regions keep where they are, so a smaller canvas cuts off what falls
+              outside it rather than moving anything.
+            </p>
+          )}
+        </fieldset>
         <fieldset className="plain-fieldset" disabled={readOnly}>
           <legend>Background</legend>
           <Segmented

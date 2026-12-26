@@ -218,7 +218,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The tools down the side and the panes beside them. */
+.stage.working {
+  display: flex;
+  place-items: stretch;
+  min-width: 0;
+}
+/* Shown in place of the panes while the canvas is starting, or when there is nothing to draw on. */
+.stage-message {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.tool-palette {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 2px;
+  padding: 4px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.tool-palette button {
+  flex: none;
+}
 .panes {
+  flex: 1;
   display: grid;
   place-items: stretch;
   grid-template-rows: minmax(0, 1fr);
@@ -244,6 +271,30 @@
   outline: none;
   touch-action: none;
 }
+/* Region names, written over the canvas as text so they stay sharp at any zoom. */
+.region-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.region-name-mark {
+  position: absolute;
+  display: block;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #0009;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.region-name-mark.picked {
+  background: var(--accent);
+}
+
 /* Only when reached with the keyboard. Inside the edge, as the pane cuts off anything outside it. */
 .canvas-surface:focus-visible:not([data-pressed]) {
   outline: 2px solid var(--accent);

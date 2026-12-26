@@ -10,6 +10,7 @@ import {
   moveObject,
   moveObjects,
   reorderObject,
+  resizeCanvas,
   ungroup,
   type Canvas,
   type Group,
@@ -40,6 +41,13 @@ function canvasWith(...ids: string[]) {
   const order = () => canvas.layers[0]!.objects.map((o) => o.id);
   return { run, order, get: () => canvas };
 }
+
+it("resizes the canvas and leaves the artwork where it is", () => {
+  const { run, get } = canvasWith("a", "b");
+  run(resizeCanvas(640, 480));
+  expect(get()).toMatchObject({ width: 640, height: 480 });
+  expect(findObject(get(), "b")!.object.transform).toEqual([1, 0, 0, 1, 20, 0]);
+});
 
 it("names each drawing step after its shape", () => {
   expect(addObject("l", rect("a")).label).toBe("Draw Rectangle");

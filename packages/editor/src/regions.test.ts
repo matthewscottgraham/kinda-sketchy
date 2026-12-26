@@ -1,5 +1,6 @@
-import { addRegion, createRegion } from "@kinda-sketchy/document";
+import { addRegion, changeRegion, createRegion } from "@kinda-sketchy/document";
 import { describe, expect, it } from "vitest";
+import { shownRegions } from "./overlay";
 import { at, setup } from "./testing";
 import { createTool } from "./tools";
 import { regionAt } from "./regions";
@@ -83,6 +84,20 @@ describe("the region tool", () => {
     expect(ctx.canvas().regions[0]!.x).toBe(40);
     tool.cancel(ctx);
     expect(ctx.canvas().regions[0]).toMatchObject({ x: 10, y: 10 });
+  });
+
+  it("leaves a region switched out of the export off the canvas, unless it is the picked one", () => {
+    const { ctx, doc, id } = setup();
+    const shown = createRegion("Shown", { x: 0, y: 0, width: 40, height: 40 });
+    const hidden = createRegion("Hidden", { x: 50, y: 0, width: 40, height: 40 });
+    doc.editCanvas(id, addRegion(shown));
+    doc.editCanvas(id, addRegion(hidden));
+    doc.editCanvas(
+      id,
+      changeRegion("Leave Out", hidden.id, (r) => void (r.include = false)),
+    );
+    expect(shownRegions(ctx.canvas(), null).map((r) => r.name)).toEqual(["Shown"]);
+    expect(shownRegions(ctx.canvas(), hidden.id).map((r) => r.name)).toEqual(["Shown", "Hidden"]);
   });
 
   it("picks the smallest region under the pointer unless the picked one is there", () => {

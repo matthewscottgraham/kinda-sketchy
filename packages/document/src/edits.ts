@@ -315,6 +315,12 @@ export const setBackground = (background: string | null): Edit<Canvas> => ({
   change: (c) => void (c.background = background),
 });
 
+/** The canvas's size in pixels. Artwork, guides and regions keep the places they have, so nothing moves under it. */
+export const resizeCanvas = (width: number, height: number): Edit<Canvas> => ({
+  label: "Resize Canvas",
+  change: (c) => void ((c.width = width), (c.height = height)),
+});
+
 export const addGuide = (guide: Guide): Edit<Canvas> => ({
   label: "Add Guide",
   change: (c) => void c.guides.push(guide),
