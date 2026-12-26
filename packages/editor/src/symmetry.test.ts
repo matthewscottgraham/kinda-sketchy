@@ -1,15 +1,22 @@
-import { createCanvas, setSymmetry, type Stroke, type Symmetry } from "@kinda-sketchy/document";
-import { apply, translation } from "@kinda-sketchy/geometry";
-import { describe, expect, it } from "vitest";
 import {
-  createSymmetry,
-  symmetryAt,
-  symmetryCount,
-  symmetryLines,
+  boundsOf,
+  changeObject,
+  createCanvas,
+  deleteObjects,
+  moveObjects,
+  moveSymmetry,
+  replaceObject,
+  setSymmetry,
   symmetryMatrices,
-  symmetryPreview,
-  withSymmetry,
-} from "./symmetry";
+  toPathShape,
+  type Editable,
+  type KnownObject,
+  type Stroke,
+  type Symmetry,
+} from "@kinda-sketchy/document";
+import { apply, multiply, translation, IDENTITY } from "@kinda-sketchy/geometry";
+import { describe, expect, it } from "vitest";
+import { createSymmetry, symmetryAt, symmetryCount, symmetryLines, symmetryPreview, withSymmetry } from "./symmetry";
 import { createTool } from "./tools";
 import { at as pointerAt, setup } from "./testing";
 
@@ -147,5 +154,104 @@ describe("drawing a shape with symmetry on", () => {
     tool.up(ctx, pointerAt(80, 60, { time: 32 }));
     expect(objects()).toHaveLength(4);
     expect(objects().every((o) => o.type === "stroke")).toBe(true);
+  });
+});
+
+describe("editing one copy of a set", () => {
+  const vertical = createSymmetry("vertical", { width: 400, height: 300 });
+  /** A rectangle and its mirror image, drawn with the vertical symmetry on. */
+  const drawn = () => {
+    const parts = setup();
+    parts.ctx.edit(setSymmetry(vertical));
+    const tool = createTool("rect");
+    tool.down(parts.ctx, pointerAt(20, 20));
+    tool.move(parts.ctx, pointerAt(80, 60));
+    tool.up(parts.ctx, pointerAt(80, 60));
+    return parts;
+  };
+  const pair = (objects: () => KnownObject[]) => [objects()[0]!, objects()[1]!] as const;
+  const mirrors = (objects: () => KnownObject[]) => {
+    const [a, b] = pair(objects);
+    expect(b.transform).toEqual(multiply(symmetryMatrices(vertical)[0]!, a.transform));
+  };
+
+  it("moves the other copy the other way", () => {
+    const { ctx, objects } = drawn();
+    const [a, b] = pair(objects);
+    const was = boundsOf(b, IDENTITY);
+    ctx.edit(moveObjects([{ id: a.id, parent: IDENTITY }], 12, 5));
+    mirrors(objects);
+    const now = boundsOf(objects()[1]!, IDENTITY);
+    expect(now.x - was.x).toBeCloseTo(-12);
+    expect(now.y - was.y).toBeCloseTo(5);
+  });
+
+  it("makes the same change to the artwork itself", () => {
+    const { ctx, objects } = drawn();
+    const [a] = pair(objects);
+    ctx.edit(changeObject("Colour", a.id, (o) => void ("fill" in o && (o.fill = "#00ff00"))));
+    const [, b] = pair(objects);
+    expect(b.type === "rect" && b.fill).toBe("#00ff00");
+  });
+
+  it("undoes as one step", () => {
+    const { ctx, objects, doc, id } = drawn();
+    const [a] = pair(objects);
+    ctx.edit(moveObjects([{ id: a.id, parent: IDENTITY }], 12, 5));
+    const was = boundsOf(objects()[1]!, IDENTITY);
+    doc.undo(id);
+    expect(boundsOf(objects()[1]!, IDENTITY).x - was.x).toBeCloseTo(12);
+  });
+
+  it("leaves each copy its own name and whether it is hidden", () => {
+    const { ctx, objects } = drawn();
+    const [a, b] = pair(objects);
+    ctx.edit(changeObject("Rename", b.id, (o) => void (o.name = "Left")));
+    ctx.edit(changeObject("Hide", b.id, (o) => void (o.visible = false)));
+    ctx.edit(moveObjects([{ id: a.id, parent: IDENTITY }], 12, 5));
+    const after = objects()[1]!;
+    expect([after.name, after.visible, objects()[0]!.visible]).toEqual(["Left", false, true]);
+  });
+
+  it("stops following once the symmetry has moved", () => {
+    const { ctx, objects } = drawn();
+    ctx.edit(moveSymmetry(120, 90));
+    const [a] = pair(objects);
+    const was = boundsOf(objects()[1]!, IDENTITY);
+    ctx.edit(moveObjects([{ id: a.id, parent: IDENTITY }], 12, 5));
+    expect(boundsOf(objects()[1]!, IDENTITY)).toEqual(was);
+  });
+
+  it("leaves a set alone when the whole of it is edited at once", () => {
+    const { ctx, objects } = drawn();
+    const [a, b] = pair(objects);
+    const was = boundsOf(b, IDENTITY);
+    ctx.edit(
+      moveObjects(
+        [a, b].map((o) => ({ id: o.id, parent: IDENTITY })),
+        12,
+        5,
+      ),
+    );
+    expect(boundsOf(objects()[1]!, IDENTITY).x - was.x).toBeCloseTo(12);
+  });
+
+  it("follows a copy that has become an outline", () => {
+    const { ctx, objects } = drawn();
+    const [a] = pair(objects);
+    const outline = toPathShape(a as Editable);
+    ctx.edit(replaceObject("Edit Points", { ...outline, nodes: outline.nodes.slice(0, 3) }));
+    const [first, second] = pair(objects);
+    expect([first.type, second.type]).toEqual(["path", "path"]);
+    expect(second.type === "path" && second.nodes).toHaveLength(3);
+    mirrors(objects);
+  });
+
+  it("carries on with what is left after one copy is deleted", () => {
+    const { ctx, objects } = drawn();
+    const [a, b] = pair(objects);
+    ctx.edit(deleteObjects([b.id]));
+    ctx.edit(moveObjects([{ id: a.id, parent: IDENTITY }], 12, 5));
+    expect(objects()).toHaveLength(1);
   });
 });

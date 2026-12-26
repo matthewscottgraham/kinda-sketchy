@@ -3,6 +3,8 @@ import { isId } from "../ids";
 import type {
   BrushSettings,
   Extra,
+  Id,
+  Mirror,
   Fill,
   Gradient,
   Group,
@@ -17,7 +19,7 @@ import { compositingFrom, compositingTo, exact, extraOf, field, fine, is, px, Sh
 
 type Base = Pick<
   KnownObject,
-  "id" | "name" | "transform" | "opacity" | "visible" | "locked" | "blend" | "clip" | "extra"
+  "id" | "name" | "mirror" | "transform" | "opacity" | "visible" | "locked" | "blend" | "clip" | "extra"
 >;
 
 interface Kind<T extends KnownObject> {
@@ -27,7 +29,12 @@ interface Kind<T extends KnownObject> {
   read(json: Json, base: Base): T;
 }
 
-const BASE = ["id", "type", "in", "name", "transform", "opacity", "visible", "locked", "blend", "clip"];
+const BASE = ["id", "type", "in", "name", "mirror", "transform", "opacity", "visible", "locked", "blend", "clip"];
+
+/** A copy made by symmetry is written as the set it belongs to and its place in it. */
+const mirrorTo = (m: Mirror | undefined) => (m ? [m.set, m.at] : undefined);
+const isMirror = (v: unknown): v is [Id, number] =>
+  is.list(v) && v.length === 2 && isId(v[0]) && is.number(v[1]) && Number.isInteger(v[1]) && v[1] >= 0;
 
 const PAINT = ["fill", "stroke", "strokeWidth"];
 /** A gradient is written as its kind, two points and a list of [place, colour] stops. */
@@ -239,6 +246,7 @@ export function objectTo(o: SceneObject, parent?: string): Json {
     type: o.type,
     in: parent,
     name: o.name,
+    mirror: mirrorTo(o.mirror),
     transform: o.transform.every((v, i) => v === IDENTITY[i]) ? undefined : o.transform.map(exact),
     opacity: o.opacity === 1 ? undefined : fine(o.opacity),
     visible: o.visible ? undefined : false,
@@ -248,6 +256,8 @@ export function objectTo(o: SceneObject, parent?: string): Json {
     ...o.extra,
   };
 }
+
+const mirrorFrom = ([set, at]: [Id, number]): Mirror => ({ set, at });
 
 export function objectFrom(json: Json): SceneObject {
   const type = field(json, "type", is.text);
@@ -259,6 +269,7 @@ export function objectFrom(json: Json): SceneObject {
   const base: Base = {
     id: field(json, "id", isId),
     ...(json.name === undefined ? {} : { name: field(json, "name", is.text) }),
+    ...(json.mirror === undefined ? {} : { mirror: mirrorFrom(field(json, "mirror", isMirror)) }),
     transform: field(json, "transform", is.matrix, IDENTITY),
     opacity: field(json, "opacity", is.share, 1),
     visible: field(json, "visible", is.flag, true),

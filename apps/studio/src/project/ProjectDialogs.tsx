@@ -44,9 +44,9 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
   return (
     <NewCanvasDialog
       suggestedName={`Canvas ${number}`}
-      onCreate={(canvasName, width, height, opaque, frames) => {
-        // More than one frame lays the canvas out as a sheet: a region for each, and one sequence over them all.
-        const sheet = frames > 1 ? frameSheet("Animation", frames, width, height) : null;
+      onCreate={(canvasName, width, height, opaque, regions) => {
+        // More than one region lays the canvas out as a sheet, with one sequence over them all.
+        const sheet = regions > 1 ? frameSheet("Animation", regions, width, height) : null;
         const blank = createCanvas(sheet?.width ?? width, sheet?.height ?? height);
         const made = {
           ...blank,
@@ -55,7 +55,7 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
         };
         doc.addCanvas(made, canvasName);
         workspace.selectCanvas(made.id);
-        // A canvas made with frames opens on its sequence, so the timeline is ready to animate.
+        // A canvas made with regions opens on its sequence, so the timeline is ready to animate.
         if (sheet?.sequence.frames[0])
           editing.showFrame(editing.store.getState().focused, {
             sequence: sheet.sequence.id,

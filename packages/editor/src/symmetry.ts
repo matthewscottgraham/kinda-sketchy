@@ -1,6 +1,8 @@
 // Mirrored and turned copies of new artwork. The copies are real, separate objects added in the same undo
 // step as the original, so they can be edited, moved and deleted on their own afterwards.
 import {
+  newId,
+  symmetryMatrices,
   withNewIds,
   DEFAULT_WAYS,
   type Canvas,
@@ -9,7 +11,7 @@ import {
   type Symmetry,
   type SymmetryKind,
 } from "@kinda-sketchy/document";
-import { IDENTITY, multiply, rotationAround, scalingAround, type Matrix, type Point } from "@kinda-sketchy/geometry";
+import { IDENTITY, multiply, type Matrix, type Point } from "@kinda-sketchy/geometry";
 import { toScreen, type View } from "./view";
 
 /** Symmetry to start from, centred on the canvas. */
@@ -22,40 +24,24 @@ export const createSymmetry = (kind: SymmetryKind, canvas: { width: number; heig
 
 const centreOf = (s: Symmetry): Point => ({ x: s.x, y: s.y });
 
-/**
- * The transforms the copies take, on the canvas, not counting the original. A mirror flips about the centre,
- * a quadrant does both and the diagonal between them, and radial turns evenly all the way round.
- */
-export function symmetryMatrices(s: Symmetry): Matrix[] {
-  const at = centreOf(s);
-  switch (s.kind) {
-    case "vertical":
-      return [scalingAround(-1, 1, at)];
-    case "horizontal":
-      return [scalingAround(1, -1, at)];
-    case "quadrant":
-      return [scalingAround(-1, 1, at), scalingAround(1, -1, at), scalingAround(-1, -1, at)];
-    case "radial": {
-      const ways = Math.max(2, Math.round(s.ways));
-      return Array.from({ length: ways - 1 }, (_, i) => rotationAround((Math.PI * 2 * (i + 1)) / ways, at));
-    }
-  }
-}
-
 /** How many objects one drawn object becomes, counting itself. */
 export const symmetryCount = (s: Symmetry | null) => (s ? symmetryMatrices(s).length + 1 : 1);
 
 /**
  * The object as drawn, followed by its copies. Each copy is the same artwork with new ids, carrying the
  * mirror or turn in its own transform, so nothing about the stroke itself changes.
+ *
+ * They all carry the same mark, so an edit to any one of them is mirrored onto the rest for as long as the
+ * canvas keeps this symmetry.
  */
 export function withSymmetry<T extends KnownObject>(object: T, s: Symmetry | null): KnownObject[] {
   if (!s) return [object];
+  const set = newId();
   return [
-    object,
-    ...symmetryMatrices(s).map((m) => {
+    { ...object, mirror: { set, at: 0 } },
+    ...symmetryMatrices(s).map((m, i) => {
       const copy = withNewIds(object);
-      return { ...copy, transform: multiply(m, copy.transform) };
+      return { ...copy, mirror: { set, at: i + 1 }, transform: multiply(m, copy.transform) };
     }),
   ];
 }

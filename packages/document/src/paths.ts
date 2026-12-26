@@ -74,10 +74,15 @@ export function toPathShape(o: Editable): PathShape {
   return { type: "path", ...base, ...paint, nodes, closed, holes: [], ...(extra ? { extra } : {}) };
 }
 
-/** A copy with new IDs throughout, so it can sit beside the original. The copy is the same type as the original. */
+/**
+ * A copy with new IDs throughout, so it can sit beside the original. The copy is the same type as the original,
+ * and stands on its own: it is not one of the symmetry copies the original belonged to.
+ */
 export function withNewIds<T extends SceneObject>(o: T): T {
-  if (o.type === "group") return { ...o, id: newId(), children: o.children.map(withNewIds) };
-  return { ...o, id: newId() };
+  const copy: Record<string, unknown> = { ...o, id: newId() };
+  delete copy.mirror;
+  if (o.type === "group") copy.children = o.children.map(withNewIds);
+  return copy as unknown as T;
 }
 
 /** Whether a point's two handles point in opposite directions, so the curve passes through smoothly. */

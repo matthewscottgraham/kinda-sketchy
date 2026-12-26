@@ -3,6 +3,7 @@ import type { CanvasKit } from "canvaskit-wasm";
 import { Fragment, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { Commands } from "../commands/commands";
 import type { OpenProject, Workspace } from "../project/workspace";
 import { CanvasPane } from "./CanvasPane";
 import { Divider } from "./Divider";
@@ -18,6 +19,7 @@ interface Props {
   kit: CanvasKit | null;
   /** Why it could not start, if it could not. */
   failed: string | null;
+  commands: Commands;
   project: OpenProject;
   workspace: Workspace;
   editing: Editing;
@@ -32,6 +34,7 @@ interface Props {
 export function Stage({
   kit,
   failed,
+  commands,
   project,
   workspace,
   editing,
@@ -77,6 +80,7 @@ export function Stage({
           <CanvasPane
             index={i}
             kit={kit}
+            commands={commands}
             project={project}
             workspace={workspace}
             editing={editing}

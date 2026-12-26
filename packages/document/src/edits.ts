@@ -4,6 +4,7 @@ import type { Edit } from "./history";
 import { IDENTITY, multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
 import { SHAPE_NAMES } from "./create";
 import { spotsIn } from "./lookup";
+import { clearMirrors } from "./mirror";
 import type {
   Canvas,
   CanvasEntry,
@@ -246,6 +247,19 @@ export const reorderObject = (id: Id, where: "forward" | "backward" | "front" | 
   },
 });
 
+/**
+ * Puts an object at a place among the objects beside it, for dragging a row in the layers panel.
+ * The place is counted in its own list, bottom first, as the document holds it.
+ */
+export const moveObject = (id: Id, to: number): Edit<Canvas> => ({
+  label: "Move Object",
+  change: (c) => {
+    const { list, index } = home(c, id);
+    if (to < 0 || to >= list.length || to === index) return;
+    list.splice(to, 0, list.splice(index, 1)[0]!);
+  },
+});
+
 /** Puts objects that sit side by side into a new group, where the topmost of them was. */
 export const groupObjects = (ids: readonly Id[], group: Omit<Group, "children">): Edit<Canvas> => ({
   label: "Group",
@@ -346,10 +360,13 @@ export const moveHorizon = (at: number): Edit<Canvas> => ({
   change: (c) => void (c.perspective && (c.perspective.horizon = at)),
 });
 
-/** Gives the canvas symmetry, changes it, or takes it away. */
+/** Gives the canvas symmetry, changes it, or takes it away. Copies made with the old one stop following it. */
 export const setSymmetry = (symmetry: Symmetry | null): Edit<Canvas> => ({
   label: symmetry ? "Symmetry" : "Clear Symmetry",
-  change: (c) => void (c.symmetry = symmetry as Draft<Symmetry> | null),
+  change: (c) => {
+    c.symmetry = symmetry as Draft<Symmetry> | null;
+    clearMirrors(c);
+  },
 });
 
 export const moveSymmetry = (x: number, y: number): Edit<Canvas> => ({
@@ -358,6 +375,7 @@ export const moveSymmetry = (x: number, y: number): Edit<Canvas> => ({
     if (!c.symmetry) return;
     c.symmetry.x = x;
     c.symmetry.y = y;
+    clearMirrors(c);
   },
 });
 

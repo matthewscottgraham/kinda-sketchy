@@ -2,8 +2,11 @@
 import {
   createTool,
   fitView,
+  hitTest,
   overlayMarks,
   panBy,
+  REACH,
+  toCanvas,
   viewMatrix,
   zoomAt,
   type Cursor,
@@ -15,14 +18,17 @@ import {
 } from "@kinda-sketchy/editor";
 import { multiply, scaling, transformPath } from "@kinda-sketchy/geometry";
 import { createRenderer, type Renderer } from "@kinda-sketchy/render";
+import { Menu, Popover } from "@kinda-sketchy/ui";
 import type { CanvasKit, GrDirectContext, Surface } from "canvaskit-wasm";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { Commands } from "../commands/commands";
 import type { OpenProject, Workspace } from "../project/workspace";
 import type { ReferencePictures } from "./references";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
+import { canvasMenu } from "./canvasMenu";
 import { onionSkins, shownCanvas } from "./frames";
 import { layerProblem } from "./layerProblem";
 import { lookOf } from "./look";
@@ -36,6 +42,7 @@ import { spaceHeld } from "./spaceHeld";
 interface Props {
   index: number;
   kit: CanvasKit;
+  commands: Commands;
   project: OpenProject;
   workspace: Workspace;
   editing: Editing;
@@ -105,6 +112,7 @@ const snapKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaK
 export function CanvasPane({
   index,
   kit,
+  commands,
   project,
   workspace,
   editing,
@@ -140,6 +148,8 @@ export function CanvasPane({
   const [hover, setHover] = useState<Cursor | null>(null);
   /** The last press, for telling a double click. */
   const lastPress = useRef({ time: 0, x: 0, y: 0, clicks: 0 });
+  /** Where the canvas menu was asked for, in the window, or null while it is closed. */
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     tool.current.cancel(context());
@@ -410,7 +420,8 @@ export function CanvasPane({
           // A tool shortcut pressed while drawing would otherwise bring up the keyboard focus ring.
           e.currentTarget.dataset.pressed = "";
           e.currentTarget.focus();
-          if (!canvas || dragging.current || (e.button !== 0 && e.button !== 1)) return;
+          // Holding Control and pressing is how a Mac asks for the menu, so no tool takes it.
+          if (!canvas || dragging.current || (e.button !== 0 && e.button !== 1) || (IS_MAC && e.ctrlKey)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const last = lastPress.current;
           const again =
@@ -454,6 +465,21 @@ export function CanvasPane({
           dragging.current = null;
           redraw.current();
         }}
+        onContextMenu={(e) => {
+          // The web view's own menu is refused everywhere (shell/webViewMenu.ts). This one takes its place.
+          e.preventDefault();
+          if (!canvas || dragging.current) return;
+          editing.focus(index);
+          e.currentTarget.focus();
+          const view = viewNow();
+          const ctx = context();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const at = view ? toCanvas(view, { x: e.clientX - rect.left, y: e.clientY - rect.top }) : null;
+          const hit = view && at ? hitTest(ctx.canvas(), at, REACH / view.zoom) : null;
+          // A press on artwork that is not selected picks it, so the menu is about what was pressed.
+          if (hit && !ctx.selection().includes(hit)) editing.select(index, [hit]);
+          setMenuAt({ x: e.clientX, y: e.clientY });
+        }}
         onBlur={(e) => delete e.currentTarget.dataset.pressed}
         onKeyDown={(e) => {
           if (e.key === "Escape" && dragging.current) {
@@ -465,6 +491,11 @@ export function CanvasPane({
           }
         }}
       />
+      {menuAt && element.current && (
+        <Popover anchor={element.current} at={menuAt} onClose={() => setMenuAt(null)}>
+          <Menu entries={canvasMenu(commands, !!pane?.selection.length)} onClose={() => setMenuAt(null)} />
+        </Popover>
+      )}
     </div>
   );
 }

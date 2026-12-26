@@ -7,10 +7,12 @@ import {
   deleteObjects,
   findObject,
   groupObjects,
+  moveObject,
   moveObjects,
   reorderObject,
   ungroup,
   type Canvas,
+  type Group,
   type Rectangle,
 } from "./index";
 import { applyEdit, redoStep, startHistory, undoStep, type Edit } from "./history";
@@ -91,6 +93,23 @@ it("reorders within the same list and deletes from anywhere", () => {
   run(groupObjects(["b"], { ...GROUP, id: "g", transform: [1, 0, 0, 1, 0, 0] }));
   run(deleteObjects(["b"]));
   expect(order()).toEqual(["c", "g", "a"]);
+});
+
+it("moves an object to a place in its own list, and nowhere else", () => {
+  const { run, order, get } = canvasWith("a", "b", "c", "d");
+  run(moveObject("d", 1));
+  expect(order()).toEqual(["a", "d", "b", "c"]);
+  run(moveObject("a", 3));
+  expect(order()).toEqual(["d", "b", "c", "a"]);
+  // A place outside the list leaves the order alone.
+  run(moveObject("a", 4));
+  run(moveObject("a", -1));
+  expect(order()).toEqual(["d", "b", "c", "a"]);
+  // Inside a group, the places are the group's own.
+  run(groupObjects(["b", "c"], { ...GROUP, id: "g", transform: [1, 0, 0, 1, 0, 0] }));
+  run(moveObject("c", 0));
+  expect(order()).toEqual(["d", "g", "a"]);
+  expect((findObject(get(), "g")!.object as Group).children.map((o) => o.id)).toEqual(["c", "b"]);
 });
 
 it("refuses to group objects from different places", () => {

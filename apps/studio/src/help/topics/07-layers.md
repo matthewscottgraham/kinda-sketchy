@@ -7,8 +7,8 @@ Layers are listed on the right, with the top one first. New artwork goes into th
 - The plus button adds a layer above the one you are on.
 - Double-click a name to rename it, or press F2 while it has the focus.
 - The eye hides a layer and the padlock locks it. You cannot draw on a hidden or locked layer.
-- The arrows under the list move a layer up or down.
-- The arrow beside a name lists the objects in the layer. Each can be hidden or locked too.
+- The arrows under the list move a layer up or down. Dragging a row does the same.
+- The arrow beside a name lists the objects in the layer. Each can be hidden or locked too, and dragging a row moves an object up or down the drawing order. A row only drops among the rows beside it, so an object stays in its own layer or group.
 
 ## Blending and opacity
 

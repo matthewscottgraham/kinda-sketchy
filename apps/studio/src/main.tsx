@@ -29,6 +29,7 @@ import { frameCommands } from "./commands/frameCommands";
 import { regionCommands } from "./commands/regionCommands";
 import { listenForPen } from "./canvas/penPressure";
 import { refuseFileDrops } from "./shell/fileDrop";
+import { refuseWebViewMenu } from "./shell/webViewMenu";
 import { objectCommands } from "./commands/objectCommands";
 import { installClipboard } from "./canvas/clipboard";
 
@@ -64,6 +65,7 @@ window.addEventListener("focus", () => void workspace.checkOutside());
 installClipboard(workspace, view, canvas.editing);
 listenForPen();
 refuseFileDrops();
+refuseWebViewMenu();
 
 const inMenus = new Set(menuCommands(MENUS));
 installShortcuts(commands, (id) => {

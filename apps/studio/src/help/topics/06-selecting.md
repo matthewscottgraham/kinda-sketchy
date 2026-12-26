@@ -9,6 +9,8 @@
 
 You can also select objects by name in the Layers panel. Press the arrow beside a layer to list them.
 
+Right-click the canvas for a menu of what can be done with the selection, or with the canvas when nothing is selected. Right-clicking artwork selects it first.
+
 ## Moving, resizing and turning
 
 - Drag to move. Hold {key:shift} to keep to one direction, or {key:alt} to move a copy.

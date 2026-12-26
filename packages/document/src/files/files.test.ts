@@ -47,6 +47,27 @@ describe("project files", () => {
     expect(changes[0]!.text!.slice(was.length).match(/\n/g)).toHaveLength(1);
   });
 
+  it("keep the mark that links the copies symmetry made", () => {
+    const state = randomState(3);
+    const canvas = Object.values(state.canvases)[0]!;
+    const marked = { ...stroke(99), mirror: { set: "ab12cd34", at: 2 } };
+    const layer = canvas.layers[0]!;
+    const with1 = {
+      ...state,
+      canvases: {
+        ...state.canvases,
+        [canvas.id]: {
+          ...canvas,
+          layers: [{ ...layer, objects: [...layer.objects, marked] }, ...canvas.layers.slice(1)],
+        },
+      },
+    };
+    const read = readProject(writeProject(with1).files);
+    expect(read.problems).toEqual([]);
+    expect(read.state).toEqual(with1);
+    expect([...writeProject(with1).files.values()].join("")).toContain('"mirror":["ab12cd34",2]');
+  });
+
   it("keep fields and object types this version does not know", () => {
     const { files } = writeProject(randomState(3));
     let odd = edit(files, "project.json", (t) => t.replace('"colorSpace"', '"zebra": {"a": 1},\n  "colorSpace"'));

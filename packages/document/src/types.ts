@@ -33,9 +33,20 @@ export interface Compositing {
   readonly clip?: boolean;
 }
 
+/**
+ * A copy made by symmetry: which set of copies it belongs to, and which of the mirrors made it, 0 being the one
+ * that was drawn. While the canvas still has that symmetry, an edit to one copy is mirrored onto the rest.
+ */
+export interface Mirror {
+  readonly set: Id;
+  readonly at: number;
+}
+
 interface ObjectBase extends Compositing {
   readonly id: Id;
   readonly name?: string;
+  /** Set only on artwork made with symmetry on, and taken off again as soon as the symmetry moves or goes. */
+  readonly mirror?: Mirror;
   readonly transform: Matrix;
   /** 0 to 1. */
   readonly opacity: number;

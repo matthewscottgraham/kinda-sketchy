@@ -205,9 +205,13 @@ interface Sequence {
   eye line and carries it when it moves, which is what makes one, two and three point perspective one shape rather
   than three. `symmetry` is a kind (vertical, horizontal, quadrant or radial), a centre and, for radial, how many
   ways round. Symmetry is on whenever a canvas has one: a brush stroke or shape arrives as real, separate objects,
-  one for each copy, added in the same undo step, so each can be edited or deleted on its own afterwards. While a
-  stroke is still being drawn the copies are shown as one throwaway group on the live overlay, which is the only
-  place a group of strokes reaches the renderer that way. Whether the perspective is drawn, and whether any guide's
+  one for each copy, added in the same undo step. Each of them carries a `mirror` mark, the set it belongs to and
+  which mirror made it, and `withMirroring` in `packages/document/src/mirror.ts` wraps every canvas edit: when one
+  copy of a set changes, the others are rewritten from it, mirrored, in the same step, so an edit of any kind is
+  made to the whole set. Name, hidden and locked stay each copy's own, a set whose copies all changed at once is
+  left alone, and the marks come off the moment the symmetry moves, changes or goes, so a copy only ever follows a
+  mirror that is on the canvas. While a stroke is still being drawn the copies are shown as one throwaway group on
+  the live overlay, which is the only place a group of strokes reaches the renderer that way. Whether the perspective is drawn, and whether any guide's
   handles can be taken hold of, belong to the app rather than the project, as the grid does. A new canvas can also
   be laid out as a sheet of frames: `frameSheet` sizes it for a count of frames at the chosen size, as close to
   square as the count allows, and gives each frame a region with no scope and one sequence over them all.

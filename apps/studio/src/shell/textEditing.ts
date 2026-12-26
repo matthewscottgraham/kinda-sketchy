@@ -10,13 +10,14 @@ export const undoTyping = {
 
 const NOT_TYPING = /^(checkbox|radio|color|range|button|submit|reset|file)$/;
 
+/** Whether something is a field text can be typed into, such as what a press landed on. */
+export function isTextField(el: EventTarget | null): boolean {
+  if (el instanceof HTMLInputElement) return !NOT_TYPING.test(el.type);
+  return el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable === true;
+}
+
 /** Keys go to a text field, so single-key shortcuts and Backspace must leave them alone. */
 export function isTyping(): boolean {
   const el = document.activeElement;
-  if (el instanceof HTMLInputElement) return !NOT_TYPING.test(el.type);
-  return (
-    el instanceof HTMLTextAreaElement ||
-    el instanceof HTMLSelectElement ||
-    (el as HTMLElement | null)?.isContentEditable === true
-  );
+  return el instanceof HTMLSelectElement || isTextField(el);
 }

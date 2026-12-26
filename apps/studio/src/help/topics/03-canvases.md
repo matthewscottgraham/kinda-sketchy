@@ -5,7 +5,7 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 ## Canvases
 
 - {canvas.new} makes one, up to 16,384 pixels a side. Choose what it is for, from a background, portrait, sprite, prop, tile or icon, and it starts at a size to suit: on white for a background or a tile, see-through for the rest. A width and height of your own can be typed in instead.
-- Frames says how many frames the canvas is laid out for. Leave it at one for a plain canvas. Above one, the size chosen is the size of each frame: the canvas is made large enough to hold them all side by side, as close to square as the count allows, with a region for each frame and one sequence over them all, ready to animate. The frames abut, so what is drawn inside a box is exactly what it exports.
+- Regions says how many regions the canvas is laid out for. Leave it at one for a plain canvas. Above one, the size chosen is the size of each region: the canvas is made large enough to hold them all side by side, as close to square as the count allows, with one sequence over them all, ready to animate. The regions abut, so what is drawn inside a box is exactly what it exports.
 - {canvas.rename}, {canvas.up}, {canvas.down} and {canvas.delete} work on the one that is open. They are also under the button beside its name.
 - {canvas.settings} sets the background colour, or makes the background see-through.
 
@@ -58,7 +58,9 @@ While snapping is on, a line drawn with the Line tool that is already close to a
 
 ## Symmetry
 
-With symmetry on, everything drawn with a brush or a shape tool arrives as several copies at once, mirrored or turned about a centre. The copies are real, separate objects added in one undo step, so each can be moved, edited or deleted on its own afterwards.
+With symmetry on, everything drawn with a brush or a shape tool arrives as several copies at once, mirrored or turned about a centre. The copies are real, separate objects added in one undo step.
+
+Editing one of them edits the rest, mirrored: moving, resizing, turning, editing points, erasing, and changes to colour and the rest of the appearance. Each copy keeps its own name, and hiding or locking one leaves the others alone. Editing them all at once, such as moving the whole set, does exactly what it says instead. Deleting one copy leaves the rest where they are.
 
 - {view.symmetry-vertical} mirrors left to right, about a line down the canvas.
 - {view.symmetry-horizontal} mirrors top to bottom.
@@ -66,4 +68,4 @@ With symmetry on, everything drawn with a brush or a shape tool arrives as sever
 - {view.symmetry-radial} turns the copies evenly all the way round. The Guides panel sets how many ways.
 - {view.clear-symmetry} turns it off. Picking the kind already in use turns it off as well.
 
-Drag the centre with the Select tool to move it. {view.lock-guides} stops that happening by accident. A canvas keeps its symmetry with the rest of the drawing, so it is still set up next time the project is opened.
+Drag the centre with the Select tool to move it. {view.lock-guides} stops that happening by accident. Moving the centre, changing the kind of symmetry, or turning it off, leaves the copies already drawn as ordinary separate objects: they stop following each other, because the mirror they were made with is no longer the one on the canvas. A canvas keeps its symmetry with the rest of the drawing, so it is still set up next time the project is opened.

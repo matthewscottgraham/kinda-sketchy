@@ -3,6 +3,7 @@
 // or the canvas you are looking at, and never touches another canvas.
 import { listCanvas } from "./edits";
 import { applyEdit, redoStep, startHistory, undoStep, type Edit, type History } from "./history";
+import { withMirroring } from "./mirror";
 import type { Canvas, DocumentState, Id, Project } from "./types";
 
 export interface SketchDocument {
@@ -106,7 +107,8 @@ export function createDocument(initial: DocumentState, readOnly = false): Sketch
     editCanvas(id, edit, gesture) {
       guard();
       const before = canvasHistory(id);
-      const next = applyEdit(before, edit, ++order, gesture);
+      // Copies made with symmetry follow each other, so one edit reaches all of them in the same step.
+      const next = applyEdit(before, withMirroring(before.value, edit), ++order, gesture);
       if (next === before) return;
       canvases.set(id, next);
       dropRedo();

@@ -155,6 +155,7 @@ export function ProjectScreen({
           <Stage
             kit={kit}
             failed={failed}
+            commands={commands}
             project={project}
             workspace={workspace}
             theme={theme}

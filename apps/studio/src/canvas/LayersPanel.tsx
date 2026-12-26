@@ -7,6 +7,7 @@ import {
   deleteLayer,
   hiddenByFrame,
   moveLayer,
+  moveObject,
   OBJECT_NAMES,
   type Canvas,
   type Id,
@@ -31,6 +32,12 @@ import type { Editing } from "./editing";
 
 /** Rows past this in one list are summed up, so a huge layer does not slow the panel. */
 const MOST_ROWS = 300;
+
+/** A row a drag can start on: an object, with the layer or group holding it, or a layer, which has no holder. */
+interface Row {
+  id: Id;
+  parent: Id | null;
+}
 
 const nameOf = (o: SceneObject) =>
   o.type === "unknown" ? `Unknown (${o.originalType})` : (o.name ?? OBJECT_NAMES[o.type]);
@@ -112,6 +119,9 @@ export function LayersPanel({
   useStore(editing.store, (s) => s.layers);
   const [open, setOpen] = useState<ReadonlySet<Id>>(new Set());
   const [renaming, setRenaming] = useState<Id | null>(null);
+  /** The row being dragged, and the row it is over, so the drop shows before the button is let go. */
+  const [dragging, setDragging] = useState<Row | null>(null);
+  const [over, setOver] = useState<Id | null>(null);
   /** The layer whose name gets the focus back after renaming with the keyboard. */
   const refocus = useRef<Id | null>(null);
   const canvas: Canvas | undefined = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
@@ -126,21 +136,62 @@ export function LayersPanel({
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  /**
+   * What a row needs to be dragged and dropped. A row drops only among the rows beside it: the objects of one
+   * layer or group, or the layers themselves. Dropping on a row puts the dragged one in its place.
+   */
+  const rowDrag = (row: Row, name: string, drop: () => void) => ({
+    draggable: !readOnly,
+    "aria-grabbed": dragging?.id === row.id || undefined,
+    title: readOnly ? undefined : `Drag to reorder ${name}`,
+    onDragStart: (e: React.DragEvent) => {
+      e.stopPropagation();
+      setDragging(row);
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", name);
+    },
+    onDragEnd: (e: React.DragEvent) => {
+      e.stopPropagation();
+      setDragging(null);
+      setOver(null);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragging || dragging.parent !== row.parent || dragging.id === row.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      if (over !== row.id) setOver(row.id);
+    },
+    onDragLeave: () => void (over === row.id && setOver(null)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (dragging && dragging.parent === row.parent && dragging.id !== row.id) drop();
+      setDragging(null);
+      setOver(null);
+    },
+  });
+  const dragClass = (id: Id) => `${dragging?.id === id ? " dragging" : ""}${over === id ? " drop-over" : ""}`;
+
   const selection = new Set(pane!.selection);
   // Other frames of the sequence open in the timeline are hidden on the canvas, though not in the document.
   const sequence = canvas.sequences.find((s) => s.id === pane!.frame?.sequence);
   const byFrame = sequence ? hiddenByFrame(canvas, sequence, pane!.frame!.frame) : new Set<Id>();
 
-  const objectRows = (list: readonly SceneObject[], depth: number, layer: Layer): React.ReactNode[] => {
+  const objectRows = (list: readonly SceneObject[], depth: number, layer: Layer, parent: Id): React.ReactNode[] => {
     const shown = [...list].reverse();
-    const rows = shown.slice(0, MOST_ROWS).flatMap((o) => {
+    const rows = shown.slice(0, MOST_ROWS).flatMap((o, i) => {
       const name = nameOf(o);
       const known = o.type !== "unknown";
       const row = (
         <li
           key={o.id}
-          className={`object-row${selection.has(o.id) ? " on" : ""}${byFrame.has(o.id) ? " frame-hidden" : ""}`}
+          className={`object-row${selection.has(o.id) ? " on" : ""}${byFrame.has(o.id) ? " frame-hidden" : ""}${dragClass(o.id)}`}
           style={{ paddingLeft: depth * 12 }}
+          {...rowDrag({ id: o.id, parent }, name, () =>
+            // The list runs bottom first, so a row's place in it counts back from the end.
+            edit(moveObject(dragging!.id, list.length - 1 - i)),
+          )}
         >
           {o.type === "group" ? (
             <button
@@ -198,7 +249,7 @@ export function LayersPanel({
           )}
         </li>
       );
-      return o.type === "group" && open.has(o.id) ? [row, ...objectRows(o.children, depth + 1, layer)] : [row];
+      return o.type === "group" && open.has(o.id) ? [row, ...objectRows(o.children, depth + 1, layer, o.id)] : [row];
     });
     if (shown.length > MOST_ROWS)
       rows.push(
@@ -223,7 +274,19 @@ export function LayersPanel({
       <ul className="plain-list layer-list">
         {layers.map((layer) => (
           <li key={layer.id}>
-            <div className={`layer-row${layer.id === active ? " on" : ""}`}>
+            <div
+              className={`layer-row${layer.id === active ? " on" : ""}${dragClass(layer.id)}`}
+              {...rowDrag({ id: layer.id, parent: null }, layer.name, () =>
+                edit(
+                  moveLayer(
+                    dragging!.id,
+                    canvas.layers.findIndex((l) => l.id === layer.id),
+                  ),
+                ),
+              )}
+              /* Dragging a row would stop the name being selected while it is being typed. */
+              draggable={!readOnly && renaming !== layer.id}
+            >
               <button
                 type="button"
                 className="icon-only ghost small disclosure"
@@ -301,7 +364,11 @@ export function LayersPanel({
             </div>
             {open.has(layer.id) && (
               <ul className="plain-list">
-                {layer.objects.length ? objectRows(layer.objects, 1, layer) : <li className="more-rows">Empty</li>}
+                {layer.objects.length ? (
+                  objectRows(layer.objects, 1, layer, layer.id)
+                ) : (
+                  <li className="more-rows">Empty</li>
+                )}
               </ul>
             )}
           </li>

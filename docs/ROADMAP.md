@@ -248,9 +248,11 @@ These are planned in less detail on purpose. Each gets a full plan when it is ne
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
 
 **Milestone 14, part built:** perspective and symmetry are in, along with the Guides panel that sets them up.
-A canvas carries one perspective and one symmetry, saved with it and undone with it. A line drawn with the Line
-tool while snapping is on is pulled onto a receding line it is already close to; that is the only snap they add,
-which keeps the "too many snaps at once" risk down. Still to do in 14: diagonal guides and live measurements.
+A canvas carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real,
+separate strokes, and they now stay in step: the copies of one set are marked, and editing any of them mirrors the
+edit onto the rest until the symmetry moves or goes. A line drawn with the Line tool while snapping is on is pulled
+onto a receding line it is already close to; that is the only snap they add, which keeps the "too many snaps at
+once" risk down. Still to do in 14: diagonal guides and live measurements.
 
 **Milestone 17, part built:** the panels are dockable. Three docks, dragged by a panel's header, each dock
 resizable and each panel foldable, with the arrangement kept on this computer and Reset Panel Layout to forget
