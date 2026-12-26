@@ -1,20 +1,20 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { CanvasKit } from "canvaskit-wasm";
 import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { PalettesPanel } from "../colour/PalettesPanel";
-import { SidePanels } from "../canvas/SidePanels";
 import { GuidesPanel } from "../canvas/GuidesPanel";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
 import { RegionsPanel } from "../canvas/RegionsPanel";
-import { Divider } from "../canvas/Divider";
-import { LayersPanel } from "../canvas/LayersPanel";
-import { LIMITS } from "../canvas/layout";
+import { LayersPanel, NewLayerButton } from "../canvas/LayersPanel";
+import { PanelDocks, type Panel } from "../canvas/PanelDocks";
 import type { CanvasParts } from "../canvas/parts";
 import { Stage } from "../canvas/Stage";
+import { Timeline } from "../canvas/Timeline";
 import { useThemeKey } from "../canvas/theme";
 import { ToolBar } from "../canvas/ToolBar";
 import type { Commands } from "../commands/commands";
-import { CanvasList } from "./CanvasList";
+import { CanvasList, NewCanvasButton } from "./CanvasList";
 import { SaveStatus } from "./SaveStatus";
 import type { OpenProject, Workspace } from "./workspace";
 
@@ -32,20 +32,21 @@ export function ProjectScreen({
   parts: CanvasParts;
 }) {
   const { problems, readOnly } = project;
-  const sizes = useStore(parts.layout.store);
   const theme = useThemeKey();
-  const panel = (key: "canvases" | "layers", label: string, direction: 1 | -1) => (
-    <Divider
-      label={label}
-      value={sizes[key]}
-      min={LIMITS[key][0]}
-      max={LIMITS[key][1]}
-      direction={direction}
-      tall={key === "canvases"}
-      onChange={(v) => parts.layout.store.setState({ [key]: v })}
-      onDone={parts.layout.keep}
-    />
-  );
+  const timelineOpen = useStore(parts.preferences, (s) => s.timeline);
+  const [kit, setKit] = useState<CanvasKit | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const { loadKit } = parts;
+
+  useEffect(() => {
+    let live = true;
+    loadKit().then(
+      (k) => live && setKit(k),
+      (e: unknown) => live && setFailed(e instanceof Error ? e.message : String(e)),
+    );
+    return () => void (live = false);
+  }, [loadKit]);
+
   const palettes = project.state.project.palettes;
   const colours = useMemo(
     () => ({
@@ -60,9 +61,72 @@ export function ProjectScreen({
     }),
     [parts.colours, palettes],
   );
+
+  const panels: readonly (Panel | false)[] = [
+    {
+      id: "canvases",
+      title: "Canvases",
+      home: "left",
+      fill: true,
+      action: <NewCanvasButton project={project} commands={commands} />,
+      content: <CanvasList project={project} commands={commands} workspace={workspace} heading={false} />,
+    },
+    {
+      id: "layers",
+      title: "Layers",
+      home: "right",
+      fill: true,
+      action: <NewLayerButton project={project} editing={parts.editing} />,
+      content: <LayersPanel project={project} editing={parts.editing} heading={false} />,
+    },
+    {
+      id: "palettes",
+      title: "Palettes",
+      home: "right",
+      content: (
+        <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
+      ),
+    },
+    {
+      id: "references",
+      startFolded: true,
+      title: "References",
+      home: "right",
+      content: (
+        <ReferencesPanel
+          project={project}
+          editing={parts.editing}
+          onImport={() => commands.run("canvas.import-reference")}
+        />
+      ),
+    },
+    {
+      id: "regions",
+      startFolded: true,
+      title: "Regions",
+      home: "right",
+      content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
+    },
+    {
+      id: "guides",
+      startFolded: true,
+      title: "Guides",
+      home: "right",
+      content: <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} />,
+    },
+    !!kit && {
+      id: "timeline",
+      title: "Timeline",
+      home: "bottom",
+      open: timelineOpen,
+      onToggle: () => parts.preferences.setState({ timeline: !timelineOpen }),
+      content: <Timeline kit={kit} project={project} editing={parts.editing} commands={commands} />,
+    },
+  ];
+
   return (
     <ColourSourcesContext.Provider value={colours}>
-      <div className="project" style={{ gridTemplateColumns: `${sizes.canvases}px auto 1fr auto ${sizes.layers}px` }}>
+      <div className="project">
         <div className="project-bar">
           <strong>{project.state.project.name}</strong>
           <SaveStatus project={project} workspace={workspace} />
@@ -86,51 +150,22 @@ export function ProjectScreen({
             )}
           </section>
         )}
-        <CanvasList project={project} commands={commands} workspace={workspace} />
-        {panel("canvases", "Resize canvas list", 1)}
         <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
-        <Stage project={project} workspace={workspace} theme={theme} commands={commands} {...parts} />
-        {panel("layers", "Resize layers panel", -1)}
-        <div className="side">
-          <LayersPanel project={project} editing={parts.editing} />
-          <SidePanels
-            panels={[
-              {
-                key: "palettes",
-                label: "Palettes",
-                content: (
-                  <PalettesPanel
-                    project={project}
-                    editing={parts.editing}
-                    brushes={parts.brushes}
-                    colours={parts.colours}
-                  />
-                ),
-              },
-              {
-                key: "references",
-                label: "References",
-                content: (
-                  <ReferencesPanel
-                    project={project}
-                    editing={parts.editing}
-                    onImport={() => commands.run("canvas.import-reference")}
-                  />
-                ),
-              },
-              {
-                key: "regions",
-                label: "Regions",
-                content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
-              },
-              {
-                key: "guides",
-                label: "Guides",
-                content: <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} />,
-              },
-            ]}
+        <PanelDocks panels={panels} docks={parts.docks} layout={parts.layout}>
+          <Stage
+            kit={kit}
+            failed={failed}
+            project={project}
+            workspace={workspace}
+            theme={theme}
+            editing={parts.editing}
+            brushes={parts.brushes}
+            colours={parts.colours}
+            pictures={parts.pictures}
+            preferences={parts.preferences}
+            layout={parts.layout}
           />
-        </div>
+        </PanelDocks>
       </div>
     </ColourSourcesContext.Provider>
   );

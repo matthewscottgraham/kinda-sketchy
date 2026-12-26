@@ -199,21 +199,18 @@ interface Sequence {
 
 - **Built in milestone 9 (Atlas):** `export.json` is now version 2, as [decision 0007](decisions/0007-asset-package.md) describes, and is the whole package. A canvas's export settings name a profile and keep only what was changed from it, so the file stays small and a later change to a profile reaches every canvas that left that setting alone. Profiles live in `packages/exchange` as plain settings. An export runs in three steps: draw and trim each asset, then write each one or pack them all, then build the manifest and check it against what was written. The packer is MaxRects with best short side fit over a fixed order, so the same assets land in the same places; the atlas pictures copy each asset's edge outward and leave padding see-through. The validator checks what JSON Schema cannot, such as overlaps and files in the folder, and every export passes it or is thrown away. The schema and the samples sit in `packages/exchange`, and a test fails if the exporter would write the samples differently, so a format change is always deliberate.
 - **Built in milestone 10, part 1 (Fixes):** each backup now holds the project's reference pictures. A picture's name and size stand for its contents, and copies share its space on the disk with hard links where they can, so ten backups do not take ten times the room. A picture that cannot be read is named in a warning and never stops the rest. File > Clean Up References moves pictures nothing uses into a Removed References folder beside the backups, and deletes nothing. A picture counts as used if any canvas file on the disk names it, or if undo or redo in this session could bring it back, and pictures the app did not copy in are left alone. The Regions tab lists a sequence's frames under the sequence, folded until opened or picked. New Sequence from Regions asks which tag to use when any included region has one.
-- **Built after the first release (Found):** a canvas carries `perspective`, an eye line, one to three vanishing
-  points and how many lines each draws, saved with it and undone through its own history. A point without a `y` of
-  its own sits on the eye line and carries it when it moves, which is what makes one, two and three point
-  perspective one shape rather than three. It is drawn to work against and never exported. Whether it is drawn,
-  and whether any guide's handles can be taken hold of, belong to the app rather than the project, as the grid does.
-- **Built after the first release (Found):** a canvas also carries `symmetry`: a kind (vertical, horizontal,
-  quadrant or radial), a centre and, for radial, how many ways round. Symmetry is on whenever a canvas has one,
-  so there is no second switch. A brush stroke or shape arrives as real, separate objects, one for each copy,
-  added in the same undo step, so each can be edited or deleted on its own afterwards. While a stroke is still
-  being drawn the copies are shown as one throwaway group on the live overlay, which is the only place a group
-  of strokes reaches the renderer that way.
-- **Built after the first release (Found):** a new canvas can be laid out as a sheet of frames. `frameSheet`
-  sizes it for a count of frames at the chosen size, as close to square as the count allows, preferring a grid
-  with no empty cells when the count divides more than one way, and gives each frame a region with no scope and
-  one sequence over them all. No scope is what makes it a sheet rather than frames drawn in place.
+- **Built after the first release (Found):** a canvas carries two more sets of lines that are drawn to work
+  against and never exported, both saved with it and both undone through its own history. `perspective` is an eye
+  line, one to three vanishing points and how many lines each draws; a point without a `y` of its own sits on the
+  eye line and carries it when it moves, which is what makes one, two and three point perspective one shape rather
+  than three. `symmetry` is a kind (vertical, horizontal, quadrant or radial), a centre and, for radial, how many
+  ways round. Symmetry is on whenever a canvas has one: a brush stroke or shape arrives as real, separate objects,
+  one for each copy, added in the same undo step, so each can be edited or deleted on its own afterwards. While a
+  stroke is still being drawn the copies are shown as one throwaway group on the live overlay, which is the only
+  place a group of strokes reaches the renderer that way. Whether the perspective is drawn, and whether any guide's
+  handles can be taken hold of, belong to the app rather than the project, as the grid does. A new canvas can also
+  be laid out as a sheet of frames: `frameSheet` sizes it for a count of frames at the chosen size, as close to
+  square as the count allows, and gives each frame a region with no scope and one sequence over them all.
 - **Built in milestone 10, part 2 (Found):** help is Markdown in `apps/studio/src/help/topics`, bundled with the app. Topics name commands by ID, so menu places and shortcuts in the text come from the commands, and a test fails if one is missing. The shortcut list is made the same way.
 - **Large projects (Found):** objects are found through an index kept for each layer's list, so work on a large selection grows with the drawing and no longer with its square. One move of 20,000 selected strokes went from 46 s to about 80 ms. A drag keeps one set of patches however long it lasts. Over 500 selected objects show one box in place of an outline each. The renderer compares the last canvas with the new one and redraws only the area that differs, falling back to the whole view for changes to layer settings, clipped lists, onion skins and previews. With 20,000 strokes on screen, showing a finished stroke went from about 890 ms to 50 ms. What is built for a stroke is shared by every copy with the same points and kept while it is off screen. A full redraw at that size takes about 0.4 s, and the first one is slower because every outline is built then: about 1.8 s for each 5,000 strokes of 20 points.
 
@@ -297,6 +294,17 @@ Other decisions:
 | Storage | File layout, journal, conflict check | The interface. Uses a small file system interface. |
 | UI kit | Theme, buttons, popovers, icons | Artwork |
 | App | Workspace, panels, menus, shortcuts, shell connection | Nothing is off limits. It wires everything together. |
+
+**Panels and docks (Found):** a screen says what its panels are and where each one starts; `panelLayout.ts` says
+where they are now, after any dragging. There are three docks, a column each side and a strip across the work
+alone, and `resolveDocks` reads the stored arrangement against what the screen declares: an id the screen no
+longer has is dropped, and one nobody placed is added to the end of its home dock, so a panel added later shows
+up without the arrangement being thrown away. Where the panels sit, their folds and each dock's size are kept on
+this computer, never in a project. Dragging is HTML5 drag and drop with a MIME type of its own, so a panel never
+lands on a list of rows; that only works because the window sets `dragDropEnabled: false`, and with Tauri's own
+handler on a drag inside the page fires dragstart and dragend and nothing in between. No test can show that: it
+only happens in the shell. With it off, a file dropped on the window would navigate the web view, so
+`shell/fileDrop.ts` refuses every drop that is not the app's own.
 
 How they talk:
 

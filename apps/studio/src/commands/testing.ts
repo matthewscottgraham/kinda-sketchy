@@ -21,7 +21,7 @@ export function testApp() {
   const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
   const commands = createCommands([
     ...projectCommands(workspace, view),
-    ...canvasCommands(workspace, view, canvas.editing),
+    ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
     ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
     ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
     ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),

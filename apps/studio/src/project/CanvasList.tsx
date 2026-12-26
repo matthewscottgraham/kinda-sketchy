@@ -7,9 +7,26 @@ interface Props {
   project: OpenProject;
   commands: Commands;
   workspace: Workspace;
+  /** Draws the panel's own title and add button. A dock draws its own, so it passes false. */
+  heading?: boolean;
 }
 
-export function CanvasList({ project, commands, workspace }: Props) {
+/** Makes a canvas. Shown in the panel's header. */
+export function NewCanvasButton({ project, commands }: { project: OpenProject; commands: Commands }) {
+  return (
+    <button
+      className="icon-only ghost"
+      aria-label="New Canvas"
+      title="New Canvas"
+      disabled={project.readOnly !== null}
+      onClick={() => commands.run("canvas.new")}
+    >
+      <PlusIcon />
+    </button>
+  );
+}
+
+export function CanvasList({ project, commands, workspace, heading = true }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
   const item = (id: string, label: string, danger = false) => ({
@@ -20,19 +37,13 @@ export function CanvasList({ project, commands, workspace }: Props) {
   });
 
   return (
-    <nav className="sidebar" aria-labelledby="canvases">
-      <header>
-        <h2 id="canvases">Canvases</h2>
-        <button
-          className="icon-only ghost"
-          aria-label="New Canvas"
-          title="New Canvas"
-          disabled={project.readOnly !== null}
-          onClick={() => commands.run("canvas.new")}
-        >
-          <PlusIcon />
-        </button>
-      </header>
+    <nav className="sidebar" aria-label="Canvases">
+      {heading && (
+        <header>
+          <h2>Canvases</h2>
+          <NewCanvasButton project={project} commands={commands} />
+        </header>
+      )}
       <ul className="plain-list">
         {project.state.project.canvases.map(({ id, name }) => {
           const chosen = id === project.canvas;

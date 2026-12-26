@@ -7,8 +7,10 @@ interface Props {
   value: number;
   min: number;
   max: number;
-  /** 1 when dragging right makes the size bigger, -1 when it makes it smaller. */
+  /** 1 when dragging right, or down, makes the size bigger, -1 when it makes it smaller. */
   direction: 1 | -1;
+  /** "x" for a bar between columns, "y" for one between rows. */
+  axis?: "x" | "y";
   /** Runs up past the tool bar, for the panel beside it. */
   tall?: boolean;
   onChange: (value: number) => void;
@@ -16,25 +18,27 @@ interface Props {
   onDone: () => void;
 }
 
-export function Divider({ label, value, min, max, direction, tall, onChange, onDone }: Props) {
-  const start = useRef<{ x: number; value: number } | null>(null);
+export function Divider({ label, value, min, max, direction, axis = "x", tall, onChange, onDone }: Props) {
+  const start = useRef<{ at: number; value: number } | null>(null);
   const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)));
+  const along = (e: { clientX: number; clientY: number }) => (axis === "x" ? e.clientX : e.clientY);
+  const keys = axis === "x" ? (["ArrowRight", "ArrowLeft"] as const) : (["ArrowDown", "ArrowUp"] as const);
   return (
     <div
-      className={`divider${tall ? " tall" : ""}`}
+      className={`divider${axis === "y" ? " across" : ""}${tall ? " tall" : ""}`}
       role="separator"
       aria-label={label}
-      aria-orientation="vertical"
+      aria-orientation={axis === "x" ? "vertical" : "horizontal"}
       aria-valuenow={Math.round(value)}
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
-        start.current = { x: e.clientX, value };
+        start.current = { at: along(e), value };
       }}
       onPointerMove={(e) => {
-        if (start.current) onChange(clamp(start.current.value + (e.clientX - start.current.x) * direction));
+        if (start.current) onChange(clamp(start.current.value + (along(e) - start.current.at) * direction));
       }}
       onPointerUp={() => {
         start.current = null;
@@ -42,7 +46,7 @@ export function Divider({ label, value, min, max, direction, tall, onChange, onD
       }}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 40 : 10;
-        const by = e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0;
+        const by = e.key === keys[0] ? step : e.key === keys[1] ? -step : 0;
         if (!by) return;
         e.preventDefault();
         onChange(clamp(value + by * direction));

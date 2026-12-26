@@ -16,6 +16,16 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 - {view.zoom-in} and {view.zoom-out} zoom at the middle.
 - {view.fit-canvas} shows the whole canvas. {view.actual-size} shows one canvas pixel for each point on screen.
 
+## Panels
+
+The panels sit in three docks around the work: a column down each side and a strip along the foot. Drag a panel by its header to move it to another dock, or to reorder it within one. A line shows where it will land.
+
+- Click a panel's title to fold it away and open it again, where it has a fold arrow.
+- Drag the bar between a dock and the work to resize that dock. Each dock keeps its own size whatever is in it.
+- {view.reset-panels} puts every panel back where it started. It is greyed out until something has been moved.
+
+Where the panels sit is kept on this computer rather than in the project, so it stays the same whichever project is opened, and sharing a project never moves anybody else's panels.
+
 ## Two views at once
 
 {view.split} shows two views side by side, of the same canvas or of two. Click one to work in it. It has a coloured edge.

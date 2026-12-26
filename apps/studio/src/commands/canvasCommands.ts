@@ -1,4 +1,4 @@
-// Commands for what is on the canvas: tools, zoom, the selection and split view.
+// Commands for what is on the canvas: tools, zoom, the selection, split view and where the panels sit.
 import {
   deleteObjects,
   deleteRegions,
@@ -21,6 +21,7 @@ import {
 } from "@kinda-sketchy/editor";
 import { IDENTITY } from "@kinda-sketchy/geometry";
 import type { StoreApi } from "zustand/vanilla";
+import type { PanelDocksStore } from "../canvas/docksStore";
 import type { Editing } from "../canvas/editing";
 import type { Workspace } from "../project/workspace";
 import { IS_MAC } from "../shell/platform";
@@ -50,7 +51,12 @@ export const TOOL_LIST = TOOLS;
 
 type Size = { width: number; height: number };
 
-export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editing: Editing): Command[] {
+export function canvasCommands(
+  workspace: Workspace,
+  view: StoreApi<View>,
+  editing: Editing,
+  docks: PanelDocksStore,
+): Command[] {
   const { free, project, focused, editableFocus, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
     workspace,
     view,
@@ -120,6 +126,14 @@ export function canvasCommands(workspace: Workspace, view: StoreApi<View>, editi
       isEnabled: () => !!project(),
       isChecked: () => editing.store.getState().panes.length > 1,
       run: () => editing.toggleSplit(),
+    },
+    {
+      id: "view.reset-panels",
+      title: "Reset Panel Layout",
+      group: "View",
+      // Nothing to forget until a panel has been dragged somewhere.
+      isEnabled: () => !!docks.store.getState().docks,
+      run: () => docks.reset(),
     },
     {
       id: "edit.select-all",

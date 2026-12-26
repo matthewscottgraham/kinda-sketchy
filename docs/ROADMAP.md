@@ -241,16 +241,20 @@ These are planned in less detail on purpose. Each gets a full plan when it is ne
 | 12 | Text | Text boxes, system fonts, missing font warning, convert to outlines | Text on a path | 10 | Text exports the same on Mac and Windows | Image comparison, missing fonts | Font access on iOS | M |
 | 13 | Effects and masks | Blur, shadow, glow, outline, colour adjustments, vector masks, palette remap, palette import and export, Display P3 | Saved effect styles | 10 | Effects stay editable and match in export | Image comparison at several scales | Speed with many effects | L |
 | 14 | Drawing aids | Symmetry, perspective and diagonal guides, live measurements | Shape recognition | 10 | Symmetry makes real, separate strokes | Snapping maths, replay | Too many snaps at once | M |
+
 | 15 | Components | Linked instances, nesting, overrides, properties for variants and states | Animation, sharing across projects | 10 | Editing a source updates every instance, and loops are refused | Dependency and undo tests | Override rules | L |
 | 16 | Library and templates | Asset browser, folders, tags, search, linked canvases, templates | Marketplace | 15 | 500 assets search instantly | Large project run | Duplicating the canvas list | M |
 | 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
 
-**Milestone 14, part built:** perspective and symmetry are in, with the Guides panel that sets them up. A canvas
-carries one of each, saved with it and undone with it. A line drawn with the Line tool while snapping is on is
-pulled onto a receding line it is already close to; that is the only snap they add, which keeps the "too many
-snaps at once" risk down. Symmetry makes real, separate strokes, as the milestone asks. Still to do in 14:
-diagonal guides and live measurements.
+**Milestone 14, part built:** perspective and symmetry are in, along with the Guides panel that sets them up.
+A canvas carries one perspective and one symmetry, saved with it and undone with it. A line drawn with the Line
+tool while snapping is on is pulled onto a receding line it is already close to; that is the only snap they add,
+which keeps the "too many snaps at once" risk down. Still to do in 14: diagonal guides and live measurements.
+
+**Milestone 17, part built:** the panels are dockable. Three docks, dragged by a panel's header, each dock
+resizable and each panel foldable, with the arrangement kept on this computer and Reset Panel Layout to forget
+it. Floating panels, configurable shortcuts, full-screen preview, backgrounds and safe areas are still to do.
 
 **Added outside the milestones:** New Canvas can lay a canvas out as a sheet of frames at the size chosen, with
 a region for each frame and one sequence over them all, so an animation can be started in one step.

@@ -1,5 +1,5 @@
-// The timeline along the bottom of the canvas area: the focused pane's open sequence, a strip of its frames, and a
-// preview that plays it. See decision 0006.
+// The timeline: the focused pane's open sequence, a strip of its frames, and a preview that plays it.
+// It sits in the foot dock by default, and the dock draws its title and opens and folds it. See decision 0006.
 import {
   changeSequence,
   deleteSequence,
@@ -15,8 +15,6 @@ import {
 } from "@kinda-sketchy/document";
 import { createRenderer, type Renderer } from "@kinda-sketchy/render";
 import {
-  ChevronDownIcon,
-  ChevronUpIcon,
   DuplicateIcon,
   PauseIcon,
   PlayIcon,
@@ -28,18 +26,15 @@ import {
 import type { CanvasKit } from "canvaskit-wasm";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 import type { Commands } from "../commands/commands";
 import type { OpenProject } from "../project/workspace";
 import type { Editing } from "./editing";
 import { drawSequencePictures, type FramePicture, type SequencePictures } from "./framePictures";
-import type { CanvasPreferences } from "./preferences";
 
 interface Props {
   kit: CanvasKit;
   project: OpenProject;
   editing: Editing;
-  preferences: StoreApi<CanvasPreferences>;
   commands: Commands;
 }
 
@@ -110,12 +105,11 @@ function usePictures(kit: CanvasKit, canvas: Canvas | undefined, sequence: Seque
   return sequence ? pictures : null;
 }
 
-export function Timeline({ kit, project, editing, preferences, commands }: Props) {
+export function Timeline({ kit, project, editing, commands }: Props) {
   const index = useStore(editing.store, (s) => s.focused);
   const pane = useStore(editing.store, (s) => s.panes[s.focused]);
   const playing = useStore(editing.store, (s) => s.playing);
   const onion = useStore(editing.store, (s) => s.onion);
-  const open = useStore(preferences, (s) => s.timeline);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const sequence = canvas?.sequences.find((s) => s.id === pane?.frame?.sequence);
   const at = sequence ? sequence.frames.findIndex((f) => f.id === pane?.frame?.frame) : -1;
@@ -174,15 +168,6 @@ export function Timeline({ kit, project, editing, preferences, commands }: Props
 
   const head = (
     <div className="timeline-head">
-      <button
-        type="button"
-        className="icon-only ghost small"
-        aria-label={open ? "Fold timeline away" : "Open timeline"}
-        aria-expanded={open}
-        onClick={() => preferences.setState({ timeline: !open })}
-      >
-        {open ? <ChevronDownIcon /> : <ChevronUpIcon />}
-      </button>
       <label className="timeline-sequence">
         <select
           aria-label="Sequence"
@@ -211,7 +196,7 @@ export function Timeline({ kit, project, editing, preferences, commands }: Props
       >
         <PlusIcon />
       </button>
-      {sequence && open && (
+      {sequence && (
         <>
           <label className="timeline-field">
             Name
@@ -337,13 +322,6 @@ export function Timeline({ kit, project, editing, preferences, commands }: Props
       )}
     </div>
   );
-
-  if (!open)
-    return (
-      <section className="timeline folded" aria-label="Timeline">
-        {head}
-      </section>
-    );
 
   if (!sequence)
     return (

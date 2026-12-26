@@ -73,7 +73,40 @@ function RowToggles({ visible, locked, name, disabled, onVisible, onLocked }: To
   );
 }
 
-export function LayersPanel({ project, editing }: { project: OpenProject; editing: Editing }) {
+/** Adds a layer above the one chosen, which is where people expect it. Shown in the panel's header. */
+export function NewLayerButton({ project, editing }: { project: OpenProject; editing: Editing }) {
+  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const canvas: Canvas | undefined = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
+  return (
+    <button
+      type="button"
+      className="icon-only ghost"
+      aria-label="New Layer"
+      title="New Layer"
+      disabled={!canvas || project.readOnly !== null}
+      onClick={() => {
+        if (!canvas) return;
+        const layer = createLayer(`Layer ${canvas.layers.length + 1}`);
+        const at = canvas.layers.findIndex((l) => l.id === editing.layerOf(canvas));
+        project.doc.editCanvas(canvas.id, addLayer(layer, at + 1));
+        editing.setLayer(canvas.id, layer.id);
+      }}
+    >
+      <PlusIcon />
+    </button>
+  );
+}
+
+/** `heading` draws the panel's own title and add button. A dock draws its own, so it passes false. */
+export function LayersPanel({
+  project,
+  editing,
+  heading = true,
+}: {
+  project: OpenProject;
+  editing: Editing;
+  heading?: boolean;
+}) {
   const pane = useStore(editing.store, (s) => s.panes[s.focused]);
   const focused = useStore(editing.store, (s) => s.focused);
   useStore(editing.store, (s) => s.layers);
@@ -180,25 +213,13 @@ export function LayersPanel({ project, editing }: { project: OpenProject; editin
   const at = canvas.layers.findIndex((l) => l.id === active);
 
   return (
-    <aside className="layers" aria-labelledby="layers-title">
-      <header>
-        <h2 id="layers-title">Layers</h2>
-        <button
-          type="button"
-          className="icon-only ghost"
-          aria-label="New Layer"
-          title="New Layer"
-          disabled={readOnly}
-          onClick={() => {
-            const layer = createLayer(`Layer ${canvas.layers.length + 1}`);
-            // New layers go above the one chosen, which is where people expect them.
-            edit(addLayer(layer, at + 1));
-            editing.setLayer(canvas.id, layer.id);
-          }}
-        >
-          <PlusIcon />
-        </button>
-      </header>
+    <aside className="layers" aria-label="Layers">
+      {heading && (
+        <header>
+          <h2>Layers</h2>
+          <NewLayerButton project={project} editing={editing} />
+        </header>
+      )}
       <ul className="plain-list layer-list">
         {layers.map((layer) => (
           <li key={layer.id}>

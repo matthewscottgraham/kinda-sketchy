@@ -28,6 +28,7 @@ import { referenceCommands } from "./commands/referenceCommands";
 import { frameCommands } from "./commands/frameCommands";
 import { regionCommands } from "./commands/regionCommands";
 import { listenForPen } from "./canvas/penPressure";
+import { refuseFileDrops } from "./shell/fileDrop";
 import { objectCommands } from "./commands/objectCommands";
 import { installClipboard } from "./canvas/clipboard";
 
@@ -45,7 +46,7 @@ const quit = async () => {
 
 const commands = createCommands([
   ...projectCommands(workspace, view),
-  ...canvasCommands(workspace, view, canvas.editing),
+  ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
   ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
   ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
   ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
@@ -62,6 +63,7 @@ window.addEventListener("focus", () => void workspace.checkOutside());
 
 installClipboard(workspace, view, canvas.editing);
 listenForPen();
+refuseFileDrops();
 
 const inMenus = new Set(menuCommands(MENUS));
 installShortcuts(commands, (id) => {
