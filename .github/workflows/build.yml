@@ -1,10 +1,9 @@
-# Builds the Mac and Windows apps weekly, on a version tag, or by hand. The results are attached to the run.
+# Builds the Mac and Windows apps weekly or by hand. The results are attached to the run.
 # They are for testing: the Mac app is signed for local use only, and the Windows one is not signed.
+# A version tag goes to the Release workflow instead, which drafts a release from the same bundles.
 name: Build
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
   schedule:
     - cron: "0 6 * * 1"
 permissions:

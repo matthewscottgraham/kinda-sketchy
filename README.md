@@ -37,6 +37,21 @@ npm run app -- dev
 
 Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
 
+## Releases
+
+CI checks every push and pull request. The Build workflow makes test bundles for both platforms weekly, or whenever you run it, and attaches them to its own run.
+
+A release comes from a version tag on a commit that CI has already passed. Put the same version in `package.json`, `apps/studio/package.json`, `apps/studio/src-tauri/tauri.conf.json` and `apps/studio/src-tauri/Cargo.toml`, commit that, then:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The Release workflow refuses a tag that disagrees with those four versions. It then builds one Mac app for Apple silicon and Intel together and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. Read it over, write what changed, and publish it yourself: nothing is public until you do. Running the workflow by hand against a tag that already has a draft rebuilds and replaces what it attached before.
+
+Neither build is signed for anyone else's machine, so both warn the first time they are opened. Signing and notarising needs an Apple developer account and a Windows certificate, and is not set up.
+
 ## Screenshots
 
 The pictures above come from `npm run screenshots`. It builds the interface in a screenshots mode, opens a demo project built in code (`apps/studio/src/screenshots/demo.ts`), sets up each scene (`apps/studio/src/screenshots/index.ts`), and captures it in the light and dark themes with headless Chrome into `docs/screenshots/<scene>-<light|dark>.png`. The README shows whichever matches your GitHub theme.
