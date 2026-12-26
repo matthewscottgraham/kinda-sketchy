@@ -81,6 +81,14 @@ export const WidthIcon = (p: Props) => (
     <path d="M2.2 14C5.5 11.4 8.9 7 11.5 1.9l2.8 2.8C11.5 9.2 7.2 12.3 2.2 14z" fill="currentColor" stroke="none" />
   </Icon>
 );
+/** A line bent aside by what is pushing it, which is what the tool does. */
+export const NudgeIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M12.8 2.2c-2.6 2-2.6 9.6 0 11.6" />
+    <path d="M2.2 8h5.6" />
+    <path d="m5.8 5.6 2.4 2.4-2.4 2.4" />
+  </Icon>
+);
 export const EyedropperIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M13.6 2.4a1.9 1.9 0 0 0-2.7 0L9.5 3.8l2.7 2.7 1.4-1.4a1.9 1.9 0 0 0 0-2.7z" />

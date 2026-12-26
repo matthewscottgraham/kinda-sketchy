@@ -63,6 +63,7 @@ const CURSORS: Record<ToolId, string> = {
   line: "crosshair",
   brush: "crosshair",
   eraser: "crosshair",
+  nudge: "crosshair",
   width: "default",
   eyedropper: "crosshair",
   gradient: "crosshair",
@@ -194,6 +195,7 @@ export function CanvasPane({
       style: () => editing.store.getState().style,
       brush: () => brushes.choice(),
       eraser: () => brushes.eraser(),
+      nudge: () => brushes.nudge(),
       gradient: () => editing.store.getState().gradient,
       tell: (message) => {
         told.current = message;

@@ -1,9 +1,10 @@
-// The brush the next stroke is drawn with: preset, colour, size and smoothing. Also the eraser's options.
+// The brush the next stroke is drawn with: preset, colour, size and smoothing.
+// Also the options of the eraser and the nudge brush.
 import { BRUSH_SIZE_MAX, BRUSH_SIZE_MIN } from "@kinda-sketchy/brushes";
 import { Segmented, StarIcon } from "@kinda-sketchy/ui";
 import { useStore } from "zustand";
 import { ColourField } from "../colour/ColourPicker";
-import { orderedPresets, type Brushes } from "./brushes";
+import { NUDGE_STRENGTH_MIN, orderedPresets, type Brushes } from "./brushes";
 
 export function BrushOptions({ brushes }: { brushes: Brushes }) {
   const state = useStore(brushes.store);
@@ -95,6 +96,39 @@ export function EraserOptions({ brushes }: { brushes: Brushes }) {
           onChange={(e) => e.target.valueAsNumber > 0 && brushes.setEraser({ size: e.target.valueAsNumber })}
         />
       </label>
+    </>
+  );
+}
+
+export function NudgeOptions({ brushes }: { brushes: Brushes }) {
+  const { size, strength } = useStore(brushes.store, (s) => s.nudge);
+  return (
+    <>
+      <label className="number-field">
+        Size
+        <input
+          type="number"
+          min={BRUSH_SIZE_MIN}
+          max={BRUSH_SIZE_MAX}
+          step={1}
+          value={Math.round(size * 10) / 10}
+          onChange={(e) => e.target.valueAsNumber > 0 && brushes.setNudge({ size: e.target.valueAsNumber })}
+        />
+      </label>
+      <label className="number-field" title="How far the lines follow the pointer">
+        Push
+        <input
+          type="range"
+          className="compact-range"
+          min={NUDGE_STRENGTH_MIN}
+          max={1}
+          step={0.05}
+          value={strength}
+          onChange={(e) => brushes.setNudge({ strength: e.target.valueAsNumber })}
+          style={{ "--filled": `${strength * 100}%` } as React.CSSProperties}
+        />
+      </label>
+      <span className="tool-hint">Drag across lines to push them about.</span>
     </>
   );
 }

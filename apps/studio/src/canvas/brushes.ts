@@ -1,7 +1,7 @@
 // The brush the next stroke is drawn with. Kept between runs of the app, not in the project.
 import { isColour } from "@kinda-sketchy/geometry";
 import { BRUSH_SIZE_MAX, BRUSH_SIZE_MIN, PRESETS, presetById } from "@kinda-sketchy/brushes";
-import type { BrushChoice, EraserChoice, EraserMode } from "@kinda-sketchy/editor";
+import type { BrushChoice, EraserChoice, EraserMode, NudgeChoice } from "@kinda-sketchy/editor";
 import { createStore } from "zustand/vanilla";
 import { loadRemembered, saveRemembered } from "../shell/remembered";
 
@@ -16,6 +16,7 @@ export interface BrushState {
   /** Presets marked as favourites, listed first. */
   favourites: string[];
   eraser: EraserChoice;
+  nudge: NudgeChoice;
 }
 
 const USUAL: BrushState = {
@@ -25,8 +26,13 @@ const USUAL: BrushState = {
   smoothing: 0.4,
   favourites: [],
   eraser: { mode: "cut", size: 20 },
+  nudge: { size: 120, strength: 1 },
 };
 const KEY = "brushes";
+/** A nudge brush weaker than this would move nothing worth seeing. */
+export const NUDGE_STRENGTH_MIN = 0.05;
+
+const validStrength = (v: unknown) => typeof v === "number" && v >= NUDGE_STRENGTH_MIN && v <= 1;
 
 const validSize = (v: unknown) => typeof v === "number" && v >= BRUSH_SIZE_MIN && v <= BRUSH_SIZE_MAX;
 
@@ -55,6 +61,8 @@ function load(): BrushState {
       saved.eraser && (saved.eraser.mode === "cut" || saved.eraser.mode === "object") && validSize(saved.eraser.size)
         ? saved.eraser
         : USUAL.eraser,
+    nudge:
+      saved.nudge && validSize(saved.nudge.size) && validStrength(saved.nudge.strength) ? saved.nudge : USUAL.nudge,
   };
 }
 
@@ -79,6 +87,17 @@ export function createBrushes() {
       change((s) => {
         const next = { ...s.eraser, ...to };
         return { eraser: { ...next, size: Math.min(BRUSH_SIZE_MAX, Math.max(BRUSH_SIZE_MIN, next.size)) } };
+      }),
+    nudge: (): NudgeChoice => store.getState().nudge,
+    setNudge: (to: Partial<NudgeChoice>) =>
+      change((s) => {
+        const next = { ...s.nudge, ...to };
+        return {
+          nudge: {
+            size: Math.min(BRUSH_SIZE_MAX, Math.max(BRUSH_SIZE_MIN, next.size)),
+            strength: Math.min(1, Math.max(NUDGE_STRENGTH_MIN, next.strength)),
+          },
+        };
       }),
     setPreset: (preset: string) => presetById(preset) && store.setState({ preset }),
     setSize: (size: number) =>

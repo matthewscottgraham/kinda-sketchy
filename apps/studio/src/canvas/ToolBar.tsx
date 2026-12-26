@@ -12,6 +12,7 @@ import {
   HandIcon,
   LassoIcon,
   LineIcon,
+  NudgeIcon,
   PointIcon,
   PolygonIcon,
   RectangleIcon,
@@ -30,7 +31,7 @@ import { ColourField } from "../colour/ColourPicker";
 import { GradientOptions } from "../colour/GradientOptions";
 import { ArrangeFields } from "./ArrangeFields";
 import { applyStyle } from "./style";
-import { BrushOptions, EraserOptions } from "./BrushOptions";
+import { BrushOptions, EraserOptions, NudgeOptions } from "./BrushOptions";
 import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
 
@@ -41,6 +42,7 @@ const ICONS: Record<string, ReactNode> = {
   brush: <BrushIcon />,
   eraser: <EraserIcon />,
   width: <WidthIcon />,
+  nudge: <NudgeIcon />,
   eyedropper: <EyedropperIcon />,
   gradient: <GradientIcon />,
   fill: <FillIcon />,
@@ -190,6 +192,8 @@ export function ToolBar({
           <BrushOptions brushes={brushes} />
         ) : tool === "eraser" ? (
           <EraserOptions brushes={brushes} />
+        ) : tool === "nudge" ? (
+          <NudgeOptions brushes={brushes} />
         ) : tool === "fill" ? (
           <>
             <span className="swatch-field">

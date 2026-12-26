@@ -37,6 +37,7 @@ const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
   { id: "brush", title: "Brush", shortcut: "B" },
   { id: "eraser", title: "Eraser", shortcut: "E" },
   { id: "width", title: "Width", shortcut: "W" },
+  { id: "nudge", title: "Nudge", shortcut: "N" },
   { id: "fill", title: "Fill", shortcut: "K" },
   { id: "gradient", title: "Gradient", shortcut: "G" },
   { id: "eyedropper", title: "Eyedropper", shortcut: "I" },

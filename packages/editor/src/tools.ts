@@ -39,6 +39,7 @@ import {
 } from "@kinda-sketchy/geometry";
 import { brushTool, type BrushChoice } from "./brush";
 import { eraserTool, type EraserChoice } from "./eraser";
+import { nudgeTool, type NudgeChoice } from "./nudge";
 import { widthTool } from "./width";
 import { eyedropperTool } from "./eyedropper";
 import { gradientTool, type GradientChoice } from "./gradient";
@@ -121,6 +122,7 @@ export interface ToolContext {
   style(): Style;
   brush(): BrushChoice;
   eraser(): EraserChoice;
+  nudge(): NudgeChoice;
   gradient(): GradientChoice;
   snapping(): SnapSettings;
   /** Whether the canvas's perspective is shown, and whether every guide's handles are locked. */
@@ -202,6 +204,7 @@ export type ToolId =
   | "hand"
   | "brush"
   | "eraser"
+  | "nudge"
   | "width"
   | "eyedropper"
   | "gradient"
@@ -658,6 +661,7 @@ export function createTool(id: ToolId): Tool {
   if (id === "hand") return handTool();
   if (id === "brush") return brushTool();
   if (id === "eraser") return eraserTool();
+  if (id === "nudge") return nudgeTool();
   if (id === "width") return widthTool();
   if (id === "eyedropper") return eyedropperTool();
   if (id === "gradient") return gradientTool();

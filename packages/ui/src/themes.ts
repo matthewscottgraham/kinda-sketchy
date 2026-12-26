@@ -61,7 +61,9 @@ export function buildTokens(spec: ThemeSpec, mode: ThemeMode): Tokens {
   const inks = [byLight[0]!, byLight.at(-1)!, "#000000", "#ffffff"];
 
   const popover = dark ? mix(panel, spec.text, 0.035) : raised;
-  const surfaces = [bg, panel, raised, popover];
+  // Panel headers stand apart from their bodies, so it is plain where each panel starts.
+  const panelHead = mix(panel, spec.text, 0.1);
+  const surfaces = [bg, panel, raised, popover, panelHead];
   const text = ensureContrast(spec.text, surfaces, [extreme], 7);
   const muted = ensureContrast(spec.muted, surfaces, [text, extreme]);
   const washed = [panel, raised, popover].map((c) => mix(c, accent, 0.16));
@@ -70,6 +72,7 @@ export function buildTokens(spec: ThemeSpec, mode: ThemeMode): Tokens {
     "color-scheme": mode,
     bg,
     panel,
+    "panel-head": panelHead,
     raised,
     hover: mix(raised, text, 0.08),
     line: mix(panel, text, 0.14),

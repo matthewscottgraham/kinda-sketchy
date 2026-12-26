@@ -29,6 +29,14 @@ The eraser works on the layer you are on, so other layers are safe.
 
 Choose {tool.width}. Press on a stroke and drag away from it to widen it there, or towards it to narrow it.
 
+## Nudging lines about
+
+Choose {tool.nudge}, then drag across your lines. Points under the ring follow the pointer, hardest in the middle and not at all at the edge, so lines bend rather than jump.
+
+Size sets how wide the ring is and Push sets how closely the lines follow. Keep dragging and the brush carries the line with it.
+
+Pushing adds points to a line where it needs them to bend. Use {stroke.simplify} afterwards for fewer points. The brush works on the layer you are on, and leaves locked and hidden objects alone.
+
 ## Tidying lines
 
 Select strokes first, then use:

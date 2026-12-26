@@ -137,10 +137,10 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 5. Brushes (L)
 
-**Status:** built and checked in the browser preview with replayed mouse and pen input. Wacom pressure works through a native bridge. Feel will be tuned over later rounds of feedback, as planned. Tools: Brush (B), Eraser (E, parts of strokes or whole objects), Width (W). Ellipse moved from E to O. Object menu: Smooth Strokes, Simplify Strokes, Convert to Outline. Brush size with [ and ]. Presets: Ink, Fine Liner, Brush Pen, Sketch, Soft Shading, Marker, Flat Colour, with favourites. Not yet: the toothy pencil preset, saving your own presets, editing the points of holes after Convert to Outline.
+**Status:** built and checked in the browser preview with replayed mouse and pen input. Wacom pressure works through a native bridge. Feel will be tuned over later rounds of feedback, as planned. Tools: Brush (B), Eraser (E, parts of strokes or whole objects), Width (W), Nudge (N, pushes drawn lines about). Ellipse moved from E to O. Object menu: Smooth Strokes, Simplify Strokes, Convert to Outline. Brush size with [ and ]. Presets: Ink, Fine Liner, Brush Pen, Sketch, Soft Shading, Marker, Flat Colour, with favourites. Not yet: the toothy pencil preset, saving your own presets, editing the points of holes after Convert to Outline.
 
 - **Objective:** drawing that feels good.
-- **Includes:** ink, sketch and colour brushes, stabilising, speed and pressure width, presets and favourites, object and cut eraser, smooth, simplify, width editing, convert to outline.
+- **Includes:** ink, sketch and colour brushes, stabilising, speed and pressure width, presets and favourites, object and cut eraser, smooth, simplify, width editing, nudging lines about, convert to outline.
 - **Excludes:** custom texture import, tilt.
 - **Prerequisites:** S2 and S4.
 - **Tasks:** stroke fitting, outline builder, texture stamping, live overlay, cut tool, preset panel.

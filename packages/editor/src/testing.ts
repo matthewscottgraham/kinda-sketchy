@@ -17,6 +17,7 @@ function setup() {
   let view: View = { x: 0, y: 0, zoom: 2 };
   const told: string[] = [];
   const eraser = { mode: "cut" as "cut" | "object", size: 10 };
+  const nudge = { size: 20, strength: 1 };
   const gradient: GradientChoice = {
     kind: "linear",
     stops: [
@@ -47,6 +48,7 @@ function setup() {
     style: () => ({ fill: "#336699", stroke: null, strokeWidth: 2, sides: 6 }),
     brush: () => ({ settings: PRESETS[0]!.settings, color: "#222222", smoothing: 0.4 }),
     eraser: () => eraser,
+    nudge: () => nudge,
     gradient: () => gradient,
     tell: (m) => told.push(m),
     untell: () => void told.push(""),
@@ -56,7 +58,7 @@ function setup() {
     pickColour: (colour, use) => picked.push({ colour, use }),
   };
   const objects = () => ctx.canvas().layers[0]!.objects as KnownObject[];
-  return { doc, ctx, objects, told, snap, eraser, sample, picked, gradient, id: canvas.id, view: () => view };
+  return { doc, ctx, objects, told, snap, eraser, nudge, sample, picked, gradient, id: canvas.id, view: () => view };
 }
 
 export const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer => ({

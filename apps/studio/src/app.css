@@ -1231,12 +1231,18 @@ button.kind.on small {
 .dock-bottom > .panel.before {
   box-shadow: inset 2px 0 0 var(--accent);
 }
+/* A header is tinted, so it is clear at a glance where each panel starts. */
 .panel > header {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 5px 6px 4px 8px;
   cursor: grab;
+  background: var(--panel-head);
+  border-bottom: 1px solid var(--line-soft);
+}
+.panel.folded > header {
+  border-bottom: none;
 }
 .panel > header:active {
   cursor: grabbing;

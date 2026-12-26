@@ -3,7 +3,7 @@ import { contrast, mix } from "./color";
 import { THEMES } from "./themes";
 
 describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
-  const surfaces = ["bg", "panel", "raised", "popover"] as const;
+  const surfaces = ["bg", "panel", "panel-head", "raised", "popover"] as const;
   const ratio = (fg: string, bg: string) => contrast(t[fg]!, bg);
 
   it.each(["text", "muted", "accent-text", "danger-text"])("%s is readable on every surface", (fg) => {
