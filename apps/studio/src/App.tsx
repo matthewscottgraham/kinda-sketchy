@@ -15,6 +15,7 @@ import { QuestionDialog } from "./project/QuestionDialog";
 import { StartScreen } from "./project/StartScreen";
 import type { Workspace } from "./project/workspace";
 import { MenuButton } from "./shell/MenuButton";
+import { VersionTag, VERSION } from "./shell/version";
 import type { View } from "./view";
 
 const ControlsPage = import.meta.env.DEV ? lazy(() => import("./controls/ControlsPage")) : null;
@@ -37,6 +38,7 @@ export function App({ commands, view, workspace, canvas }: Props) {
         <header className="top-bar">
           <MenuButton commands={commands} />
           <strong>Kinda Sketchy</strong>
+          <VersionTag />
         </header>
       )}
       {error !== null && (
@@ -52,10 +54,11 @@ export function App({ commands, view, workspace, canvas }: Props) {
           </Suspense>
         </main>
       ) : project ? (
-        <ProjectScreen project={project} parts={canvas} {...parts} />
+        // With the system menu bar there is no bar above, so the project bar carries the version instead.
+        <ProjectScreen project={project} parts={canvas} version={nativeMenu ? VERSION : null} {...parts} />
       ) : (
         <main className="stage">
-          <StartScreen recent={recent} {...parts} />
+          <StartScreen recent={recent} version={nativeMenu ? VERSION : null} {...parts} />
         </main>
       )}
       {project && (

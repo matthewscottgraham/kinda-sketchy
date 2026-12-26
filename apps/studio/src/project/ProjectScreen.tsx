@@ -14,6 +14,7 @@ import { Timeline } from "../canvas/Timeline";
 import { useThemeKey } from "../canvas/theme";
 import { ToolBar } from "../canvas/ToolBar";
 import type { Commands } from "../commands/commands";
+import { VersionTag } from "../shell/version";
 import { CanvasList, NewCanvasButton } from "./CanvasList";
 import { SaveStatus } from "./SaveStatus";
 import type { OpenProject, Workspace } from "./workspace";
@@ -25,11 +26,14 @@ export function ProjectScreen({
   commands,
   workspace,
   parts,
+  version,
 }: {
   project: OpenProject;
   commands: Commands;
   workspace: Workspace;
   parts: CanvasParts;
+  /** The app's version, when there is no bar above this one to show it. */
+  version?: string | null;
 }) {
   const { problems, readOnly } = project;
   const theme = useThemeKey();
@@ -129,7 +133,10 @@ export function ProjectScreen({
       <div className="project">
         <div className="project-bar">
           <strong>{project.state.project.name}</strong>
-          <SaveStatus project={project} workspace={workspace} />
+          <div className="bar-end">
+            <SaveStatus project={project} workspace={workspace} />
+            <VersionTag version={version} />
+          </div>
         </div>
         {readOnly !== null && (
           <section className="notice" aria-label="Why this project is read-only">

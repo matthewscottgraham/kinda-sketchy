@@ -97,6 +97,12 @@
 .start h2 {
   padding: 0 10px 6px;
 }
+.start-version {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
 .recent-row .row {
   flex-direction: column;
   align-items: flex-start;
@@ -125,6 +131,15 @@
   padding: 4px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+.version {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .save-status {
   margin: 0;

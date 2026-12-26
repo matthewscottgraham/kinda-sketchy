@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { testApp } from "./commands/testing";
+import { VERSION } from "./shell/version";
 
 let root: Root;
 type TestApp = ReturnType<typeof testApp>;
@@ -41,6 +42,22 @@ it("offers its own menu only when there is no system menu bar", async () => {
   expect(button("Menu")).toBeTruthy();
   await act(async () => view.setState({ nativeMenu: true }));
   expect(button("Menu")).toBeUndefined();
+});
+
+it("shows the version once, in whichever part of the window can show it", async () => {
+  const shown = () => [...document.querySelectorAll(".version, .start-version")].map((e) => e.textContent);
+  expect(VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  // The bar above the start screen.
+  expect(shown()).toEqual([VERSION]);
+  // The system menu bar takes that bar away, so the start screen says it instead.
+  await act(async () => view.setState({ nativeMenu: true }));
+  expect(shown()).toEqual([`Kinda Sketchy ${VERSION}`]);
+  await press("New Project");
+  expect(shown()).toEqual([VERSION]);
+  expect(document.querySelector(".project-bar .version")).toBeTruthy();
+  await act(async () => view.setState({ nativeMenu: false }));
+  expect(document.querySelector(".top-bar .version")).toBeTruthy();
+  expect(shown()).toEqual([VERSION]);
 });
 
 it("runs a command from the menu, which then closes", async () => {
