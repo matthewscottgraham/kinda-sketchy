@@ -48,6 +48,7 @@ describe("the app's commands", () => {
   it("tick the appearance in use", () => {
     const ticked = commands.all.filter((c) => c.isChecked?.()).map((c) => c.id);
     expect(ticked.sort()).toEqual([
+      "app.automatic-updates",
       "appearance.dark",
       "tool.select",
       "view.onion",

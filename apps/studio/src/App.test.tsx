@@ -62,7 +62,8 @@ it("shows the version once, in whichever part of the window can show it", async 
 
 it("runs a command from the menu, which then closes", async () => {
   await press("Menu");
-  expect(document.querySelector("[aria-checked=true]")!.textContent).toBe("Dark");
+  const ticked = [...document.querySelectorAll("[aria-checked=true]")].map((e) => e.textContent);
+  expect(ticked).toContain("Dark");
   await press("Light");
   expect(document.activeElement).toBe(button("Menu"));
   expect(appearance.set).toHaveBeenCalledWith("light");

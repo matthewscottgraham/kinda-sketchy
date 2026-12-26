@@ -41,6 +41,25 @@ Mac builds are signed for use on your own machine only, so a downloaded one will
 
 CI checks every push and pull request. The Build workflow makes test bundles for both platforms weekly, or whenever you run it, and attaches them to its own run.
 
+### Update key
+
+Installed copies look for `latest.json` on this repository's latest release and install what it names, so every
+update has to be signed with the app's own key. Make the key once:
+
+```bash
+npx tauri signer generate -w ~/.kinda-sketchy-updater.key
+```
+
+Keep the private key and its password somewhere safe and off this repository: losing them means no installed copy can
+ever be updated again, and a new key reaches nobody. Put them in the repository's Actions secrets as
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and paste the public key into
+`plugins.updater.pubkey` in `apps/studio/src-tauri/tauri.conf.json`.
+
+Until that is done the Release workflow still builds installers, the release has no `latest.json`, and the app greys
+out Check for Updates… because the build cannot update itself.
+
+### Making a release
+
 A release comes from a version tag on a commit that CI has already passed. Put the same version in `package.json`, `apps/studio/package.json`, `apps/studio/src-tauri/tauri.conf.json` and `apps/studio/src-tauri/Cargo.toml`, commit that, tag it, then run the Release workflow against the tag:
 
 ```bash
@@ -51,7 +70,7 @@ gh workflow run Release -f tag=v0.2.0
 
 It only runs when you start it, from the Actions tab or the line above, so a tag on its own builds nothing.
 
-The workflow refuses a tag that disagrees with those four versions. It then builds the Mac app for Apple silicon and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. Read it over, write what changed, and publish it yourself: nothing is public until you do. Running it again against the same tag rebuilds and replaces what it attached before.
+The workflow refuses a tag that disagrees with those four versions. It then builds the Mac app for Apple silicon and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. With the signing key set it also attaches the signed update bundles and a `latest.json` naming them. Read it over, write what changed, and publish it yourself: nothing is public until you do, and publishing is what offers the update to everyone running an older copy. Running it again against the same tag rebuilds and replaces what it attached before.
 
 Neither build is signed for anyone else's machine, so both warn the first time they are opened. Signing and notarising needs an Apple developer account and a Windows certificate, and is not set up.
 

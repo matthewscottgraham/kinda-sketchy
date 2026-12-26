@@ -6,11 +6,14 @@ mod pen;
 mod project;
 mod recent;
 mod references;
+mod updates;
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(project::Projects::default())
+        .manage(updates::Pending::default())
         .manage(exports::Exports::default())
         .setup(|app| {
             pen::install(app.handle());
@@ -38,6 +41,9 @@ fn main() {
             exports::finish_export,
             exports::cancel_export,
             exports::show_export,
+            updates::update_support,
+            updates::check_update,
+            updates::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("the app could not start");

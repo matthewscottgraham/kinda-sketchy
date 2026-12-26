@@ -16,6 +16,8 @@ import { StartScreen } from "./project/StartScreen";
 import type { Workspace } from "./project/workspace";
 import { MenuButton } from "./shell/MenuButton";
 import { VersionTag, VERSION } from "./shell/version";
+import { UpdateNotice } from "./updates/UpdateNotice";
+import type { UpdateChecks } from "./updates/updates";
 import type { View } from "./view";
 
 const ControlsPage = import.meta.env.DEV ? lazy(() => import("./controls/ControlsPage")) : null;
@@ -25,9 +27,10 @@ interface Props {
   view: StoreApi<View>;
   workspace: Workspace;
   canvas: CanvasParts;
+  updates: UpdateChecks;
 }
 
-export function App({ commands, view, workspace, canvas }: Props) {
+export function App({ commands, view, workspace, canvas, updates }: Props) {
   const { dialog, nativeMenu } = useStore(view);
   const { project, recent, question, error } = useStore(workspace.store);
   const closeDialog = () => view.setState({ dialog: null });
@@ -109,6 +112,7 @@ export function App({ commands, view, workspace, canvas }: Props) {
       {dialog === "commands" && <CommandsDialog commands={commands} onClose={closeDialog} />}
       {dialog === "acknowledgements" && <Acknowledgements onClose={closeDialog} />}
       {question && <QuestionDialog key={question.title} question={question} onAnswer={workspace.answer} />}
+      <UpdateNotice checks={updates} />
     </div>
   );
 }

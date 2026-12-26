@@ -5,6 +5,8 @@ import { createMemoryStorage } from "../project/memoryStorage";
 import { createWorkspace } from "../project/workspace";
 import { createView } from "../view";
 import { appCommands } from "./appCommands";
+import { noUpdates } from "../updates/api";
+import { createUpdateChecks } from "../updates/updates";
 import { canvasCommands } from "./canvasCommands";
 import { createCommands, type Commands } from "./commands";
 import { frameCommands } from "./frameCommands";
@@ -19,6 +21,8 @@ export function testApp() {
   const view = createView();
   const workspace = createWorkspace(createMemoryStorage());
   const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
+  // No updater in tests: noUpdates reports that this build cannot update itself.
+  const updates = createUpdateChecks({ api: noUpdates, settle: async () => true });
   const commands = createCommands([
     ...projectCommands(workspace, view),
     ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
@@ -27,9 +31,9 @@ export function testApp() {
     ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
     ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
     ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
-    ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn() }),
+    ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn(), updates }),
   ]);
-  return { appearance, view, workspace, canvas, commands };
+  return { appearance, view, workspace, canvas, commands, updates };
 }
 
 export const allCommands = (): Commands => testApp().commands;

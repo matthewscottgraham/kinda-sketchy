@@ -55,6 +55,121 @@
 .warn {
   color: var(--danger-text);
 }
+
+/* The update notice (updates/UpdateNotice.tsx): over the work, in the middle, with no scrim behind
+   it, so the app carries on while it is up. */
+.update-notice {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 150;
+  transform: translate(-50%, -50%);
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--popover);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 20px 60px #0000005c;
+}
+.update-notice p {
+  margin: 0;
+}
+.update-title {
+  font-weight: 600;
+}
+.update-detail {
+  color: var(--muted);
+  line-height: 1.4;
+}
+.update-detail.warn {
+  overflow-wrap: anywhere;
+}
+.update-notes summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.update-notes[open] summary {
+  margin-bottom: 2px;
+}
+.update-notes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.update-notes-heading {
+  font-weight: 600;
+}
+.update-notes-body ul,
+.update-notes-body ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.update-notes-body li + li {
+  margin-top: 2px;
+}
+.update-notes-body code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--raised);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.update-notes-body pre {
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  white-space: pre-wrap;
+}
+.update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.update-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.update-progress > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms linear;
+}
+/* A server that sends no total gets a block that slides instead of a length. */
+.update-progress > .unknown {
+  width: 30%;
+  animation: update-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes update-slide {
+  from {
+    transform: translateX(-10%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-progress > .unknown {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
 .plain-list {
   list-style: none;
   margin: 0;

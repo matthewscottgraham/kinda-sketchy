@@ -32,6 +32,7 @@ import { refuseFileDrops } from "./shell/fileDrop";
 import { refuseWebViewMenu } from "./shell/webViewMenu";
 import { objectCommands } from "./commands/objectCommands";
 import { installClipboard } from "./canvas/clipboard";
+import { createUpdateChecks } from "./updates/updates";
 
 const root = document.documentElement;
 const appearance = createAppearance(root, appearanceStorage, matchMedia("(prefers-color-scheme: dark)"));
@@ -45,6 +46,9 @@ const quit = async () => {
   if (isTauri() && (await workspace.closeProject())) await getCurrentWindow().destroy();
 };
 
+// An update settles the open project the same way quitting does, since installing restarts the app.
+const updates = createUpdateChecks({ settle: () => workspace.closeProject() });
+
 const commands = createCommands([
   ...projectCommands(workspace, view),
   ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
@@ -55,7 +59,7 @@ const commands = createCommands([
   ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
   // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === "1" ? devCommands(workspace, canvas.editing) : []),
-  ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit() }),
+  ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: () => void quit(), updates }),
 ]);
 
 // Other programs change files while the user is elsewhere, so save on the way out and look on the way back.
@@ -63,6 +67,7 @@ window.addEventListener("blur", () => void workspace.saveNow());
 window.addEventListener("focus", () => void workspace.checkOutside());
 
 installClipboard(workspace, view, canvas.editing);
+updates.start();
 listenForPen();
 refuseFileDrops();
 refuseWebViewMenu();
@@ -77,7 +82,7 @@ const render = () =>
   void staged.then(() =>
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
-        <App commands={commands} view={view} workspace={workspace} canvas={canvas} />
+        <App commands={commands} view={view} workspace={workspace} canvas={canvas} updates={updates} />
       </StrictMode>,
     ),
   );
@@ -103,6 +108,7 @@ if (isTauri()) {
         view.setState({ nativeMenu: true });
         const updateMenu = () => void update();
         appearance.subscribe(updateMenu);
+        updates.store.subscribe(updateMenu);
         workspace.store.subscribe(updateMenu);
         canvas.editing.store.subscribe(updateMenu);
         canvas.preferences.subscribe(updateMenu);
