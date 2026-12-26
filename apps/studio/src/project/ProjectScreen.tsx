@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { PalettesPanel } from "../colour/PalettesPanel";
 import { SidePanels } from "../canvas/SidePanels";
+import { GuidesPanel } from "../canvas/GuidesPanel";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
 import { RegionsPanel } from "../canvas/RegionsPanel";
 import { Divider } from "../canvas/Divider";
@@ -121,6 +122,11 @@ export function ProjectScreen({
                 key: "regions",
                 label: "Regions",
                 content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
+              },
+              {
+                key: "guides",
+                label: "Guides",
+                content: <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} />,
               },
             ]}
           />

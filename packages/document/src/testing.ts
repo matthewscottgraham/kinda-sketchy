@@ -238,6 +238,9 @@ export function randomState(seed: number): DocumentState {
     background: r() < 0.7 ? "#ffffff" : r() < 0.5 ? null : hex(r),
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
     guides: r() < 0.5 ? [] : [{ id: id("u"), axis: r() < 0.5 ? "x" : "y", at: round(r() * 1000) }],
+    // Left out of the generated projects on purpose: the saved sample of version 1 has none, and adding
+    // one here would shift every id after it. Perspective has round-trip tests of its own in files.test.ts.
+    perspective: null,
     regions: Array.from({ length: Math.floor(r() * 3) }, (_, i): Region => {
       const x = Math.floor(r() * 1000);
       const y = Math.floor(r() * 600);

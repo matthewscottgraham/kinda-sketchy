@@ -1,7 +1,17 @@
 // Commands that arrange the selection, and the grid, guides and snapping that help with it.
-import { addAbove, addGuide, deleteGuides, findObject, moveObjects, newId, withNewIds } from "@kinda-sketchy/document";
+import {
+  addAbove,
+  addGuide,
+  deleteGuides,
+  findObject,
+  moveObjects,
+  newId,
+  setPerspective,
+  withNewIds,
+} from "@kinda-sketchy/document";
 import {
   alignEdit,
+  createPerspective,
   distributeEdit,
   flipChange,
   frameCentre,
@@ -126,11 +136,30 @@ export function objectCommands(
     },
   });
 
-  const toggle = (id: string, title: string, shortcut: string, on: () => boolean, change: () => void): Command => ({
+  const addPerspective = (kind: 1 | 2 | 3, title: string): Command => ({
+    id: `view.perspective-${kind}`,
+    title,
+    group: "View",
+    isEnabled: () => !!editableFocus(),
+    run: () => {
+      const f = editableFocus()!;
+      // Adding one always shows it, so nothing appears to happen while it is hidden.
+      preferences.setState({ perspective: true });
+      edit(setPerspective(createPerspective(kind, f.canvas)));
+    },
+  });
+
+  const toggle = (
+    id: string,
+    title: string,
+    shortcut: string | undefined,
+    on: () => boolean,
+    change: () => void,
+  ): Command => ({
     id,
     title,
     group: "View",
-    shortcut,
+    ...(shortcut ? { shortcut } : {}),
     isChecked: on,
     run: change,
   });
@@ -201,6 +230,30 @@ export function objectCommands(
       group: "View",
       isEnabled: () => !!editableFocus()?.canvas.guides.length,
       run: () => edit(deleteGuides(editableFocus()!.canvas.guides.map((g) => g.id))),
+    },
+    addPerspective(1, "One-Point Perspective"),
+    addPerspective(2, "Two-Point Perspective"),
+    addPerspective(3, "Three-Point Perspective"),
+    toggle(
+      "view.perspective",
+      "Show Perspective",
+      undefined,
+      () => preferences.getState().perspective,
+      () => preferences.setState((s) => ({ perspective: !s.perspective })),
+    ),
+    toggle(
+      "view.lock-guides",
+      "Lock Guides",
+      undefined,
+      () => preferences.getState().guidesLocked,
+      () => preferences.setState((s) => ({ guidesLocked: !s.guidesLocked })),
+    ),
+    {
+      id: "view.clear-perspective",
+      title: "Clear Perspective",
+      group: "View",
+      isEnabled: () => !!editableFocus()?.canvas.perspective,
+      run: () => edit(setPerspective(null)),
     },
   ];
 }

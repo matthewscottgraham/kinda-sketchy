@@ -216,8 +216,11 @@ describe("tools", () => {
         grid: "#eee",
         ring: "#000",
         region: "#0f0",
+        perspective: "#0a0",
       },
       grid: null,
+      perspective: false,
+      guidesLocked: false,
       region: null,
       showRegions: false,
     });

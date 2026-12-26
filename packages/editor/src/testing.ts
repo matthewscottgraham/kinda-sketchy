@@ -25,6 +25,7 @@ function setup() {
     ],
   };
   const snap = { enabled: false, grid: null as number | null };
+  const guides = { perspective: true, locked: false };
   /** What the eyedropper finds anywhere on the canvas, and what it picked. */
   const sample = { colour: "#aa5500" as string | null };
   const picked: { colour: string; use: "fill" | "outline" }[] = [];
@@ -40,6 +41,7 @@ function setup() {
     region: () => region,
     selectRegion: (id) => (region = id),
     snapping: () => snap,
+    guides: () => guides,
     edit: (edit, gesture) => doc.editCanvas(canvas.id, edit, gesture),
     targetLayer: () => ({ id: doc.state.canvases[canvas.id]!.layers[0]!.id }),
     style: () => ({ fill: "#336699", stroke: null, strokeWidth: 2, sides: 6 }),

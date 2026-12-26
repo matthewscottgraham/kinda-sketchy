@@ -223,6 +223,33 @@ export interface Guide {
   readonly at: number;
 }
 
+/** A point that receding lines run towards. One sitting on the horizon has no `y` and follows it. */
+export interface VanishingPoint {
+  readonly id: Id;
+  readonly x: number;
+  /** Left out when it sits on the horizon. */
+  readonly y?: number;
+}
+
+/**
+ * Lines receding towards one, two or three vanishing points, with an eye line across the canvas.
+ * Drawn to line artwork up against and to snap to, and never exported.
+ */
+export interface Perspective {
+  /** The eye line, in canvas pixels down. */
+  readonly horizon: number;
+  /** One to three. */
+  readonly points: readonly VanishingPoint[];
+  /** How many lines each point draws out across the canvas. */
+  readonly rays: number;
+  readonly extra?: Extra;
+}
+
+/** How many lines a new perspective draws from each vanishing point. */
+export const DEFAULT_RAYS = 12;
+export const RAYS_MIN = 3;
+export const RAYS_MAX = 72;
+
 /** A point measured from a region's top left, in canvas pixels. */
 export interface RegionPoint {
   readonly x: number;
@@ -320,6 +347,8 @@ export interface Canvas {
   readonly layers: readonly Layer[];
   /** Straight lines to line things up against. Not drawn in exports. */
   readonly guides: readonly Guide[];
+  /** Receding lines to line things up against, or null when the canvas has none. Not drawn in exports. */
+  readonly perspective: Perspective | null;
   /** In the order they are listed and exported. */
   readonly regions: readonly Region[];
   readonly sequences: readonly Sequence[];

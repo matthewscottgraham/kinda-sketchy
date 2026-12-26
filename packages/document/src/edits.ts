@@ -14,6 +14,7 @@ import type {
   KnownObject,
   Layer,
   Palette,
+  Perspective,
   Project,
   Region,
   SceneObject,
@@ -313,6 +314,39 @@ export const deleteGuides = (ids: readonly Id[]): Edit<Canvas> => ({
   change: (c) => {
     c.guides = c.guides.filter((g) => !ids.includes(g.id));
   },
+});
+
+/** Gives the canvas a perspective, replaces the one it has, or takes it away. */
+export const setPerspective = (perspective: Perspective | null): Edit<Canvas> => ({
+  label: perspective ? "Perspective" : "Clear Perspective",
+  change: (c) => void (c.perspective = perspective as Draft<Perspective> | null),
+});
+
+/**
+ * Moves one vanishing point. A point sitting on the horizon stays on it and carries the horizon with it,
+ * so the other points on the horizon follow.
+ */
+export const movePerspectivePoint = (id: Id, x: number, y: number): Edit<Canvas> => ({
+  label: "Move Vanishing Point",
+  change: (c) => {
+    const p = c.perspective;
+    if (!p) return;
+    const point = p.points.find((v) => v.id === id);
+    if (!point) return;
+    point.x = x;
+    if (point.y === undefined) p.horizon = y;
+    else point.y = y;
+  },
+});
+
+export const moveHorizon = (at: number): Edit<Canvas> => ({
+  label: "Move Horizon",
+  change: (c) => void (c.perspective && (c.perspective.horizon = at)),
+});
+
+export const setRays = (rays: number): Edit<Canvas> => ({
+  label: "Perspective Lines",
+  change: (c) => void (c.perspective && (c.perspective.rays = rays)),
 });
 
 export const addRegion = (region: Region, at?: number): Edit<Canvas> => ({

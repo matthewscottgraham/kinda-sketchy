@@ -5,6 +5,9 @@ import {
   ASSET_KINDS,
   DEFAULT_EXPORT,
   DEFAULT_FPS,
+  DEFAULT_RAYS,
+  RAYS_MAX,
+  RAYS_MIN,
   type AssetKind,
   type Canvas,
   type CanvasEntry,
@@ -14,6 +17,7 @@ import {
   type Layer,
   type Palette,
   type PaletteGroup,
+  type Perspective,
   type Project,
   type Region,
   type Sequence,
@@ -66,6 +70,32 @@ const guideFrom = (json: unknown): Guide => {
     id: field(json, "id", isId),
     axis: field(json, "axis", (v): v is "x" | "y" => v === "x" || v === "y"),
     at: field(json, "at", is.number),
+  };
+};
+
+const PERSPECTIVE = ["horizon", "points", "rays"];
+/** A point is [x] on the horizon, or [x, y] away from it. */
+const vanishingTo = (v: Perspective["points"][number]) =>
+  v.y === undefined ? [v.id, px(v.x)] : [v.id, px(v.x), px(v.y)];
+const isRays = (v: unknown): v is number =>
+  Number.isInteger(v) && (v as number) >= RAYS_MIN && (v as number) <= RAYS_MAX;
+const perspectiveTo = (p: Perspective | null): Json | undefined =>
+  p === null ? undefined : { horizon: px(p.horizon), points: p.points.map(vanishingTo), rays: p.rays, ...p.extra };
+const perspectiveFrom = (json: unknown): Perspective | null => {
+  if (json === undefined || json === null) return null;
+  if (!isRecord(json)) throw new ShapeError('"perspective" is not valid');
+  const points = field(json, "points", is.list);
+  if (!points.length || points.length > 3) throw new ShapeError('"perspective" needs one to three points');
+  return {
+    horizon: field(json, "horizon", is.number),
+    points: points.map((row) => {
+      if (!is.list(row) || row.length < 2 || row.length > 3 || !isId(row[0]) || !row.slice(1).every(is.number))
+        throw new ShapeError('"perspective" has a point that is not valid');
+      const [id, x, y] = row as [string, number, number | undefined];
+      return y === undefined ? { id, x } : { id, x, y };
+    }),
+    rays: field(json, "rays", isRays, DEFAULT_RAYS),
+    ...extraOf(json, PERSPECTIVE),
   };
 };
 
@@ -203,6 +233,7 @@ export const canvasTo = (c: Canvas): Json => ({
   background: c.background,
   layers: c.layers.map(layerTo),
   guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
+  perspective: perspectiveTo(c.perspective),
   regions: c.regions.length ? c.regions.map(regionTo) : undefined,
   sequences: c.sequences.length ? c.sequences.map(sequenceTo) : undefined,
   export: exportTo(c.export),
@@ -216,10 +247,22 @@ export const canvasFrom = (json: Json): Canvas => ({
   background: json.background === null ? null : field(json, "background", is.color, "#ffffff"),
   layers: field(json, "layers", is.list).map(layerFrom),
   guides: field(json, "guides", is.list, []).map(guideFrom),
+  perspective: perspectiveFrom(json.perspective),
   regions: field(json, "regions", is.list, []).map(regionFrom),
   sequences: field(json, "sequences", is.list, []).map(sequenceFrom),
   export: exportFrom(json.export),
-  ...extraOf(json, ["id", "width", "height", "background", "layers", "guides", "regions", "sequences", "export"]),
+  ...extraOf(json, [
+    "id",
+    "width",
+    "height",
+    "background",
+    "layers",
+    "guides",
+    "perspective",
+    "regions",
+    "sequences",
+    "export",
+  ]),
 });
 
 export const projectTo = (p: Project, version: number): Json => ({

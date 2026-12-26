@@ -6,6 +6,8 @@ import {
   boundsOf,
   deleteGuides,
   moveGuide,
+  moveHorizon,
+  movePerspectivePoint,
   moveObjects,
   newId,
   withNewIds,
@@ -40,6 +42,7 @@ import { fillTool } from "./fill";
 import { regionTool } from "./regions";
 import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
+import { perspectiveAt, snapToVanishing, type PerspectiveGrip } from "./perspective";
 import { pointTool } from "./points";
 import {
   SNAP_REACH,
@@ -115,6 +118,8 @@ export interface ToolContext {
   eraser(): EraserChoice;
   gradient(): GradientChoice;
   snapping(): SnapSettings;
+  /** Whether the canvas's perspective is shown, and whether every guide's handles are locked. */
+  guides(): { perspective: boolean; locked: boolean };
   /** Shown to the user, such as why nothing was drawn. */
   tell(message: string): void;
   /** Takes away what a tool last told the user, once it no longer applies. Leaves other messages alone. */
@@ -167,6 +172,7 @@ export type Cursor =
   | "resize-135"
   | "guide-x"
   | "guide-y"
+  | "vanishing"
   | "point"
   | "add-point";
 
@@ -249,7 +255,8 @@ export function selectTool(): Tool {
         snaps: SnapLine[];
       }
     | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string }
-    | { kind: "guide"; id: Id; axis: "x" | "y"; gesture: string; targets: SnapTargets; snaps: SnapLine[] };
+    | { kind: "guide"; id: Id; axis: "x" | "y"; gesture: string; targets: SnapTargets; snaps: SnapLine[] }
+    | { kind: "perspective"; grip: PerspectiveGrip; gesture: string };
   let drag: Drag | null = null;
 
   const frameOf = (ctx: ToolContext) => (ctx.selection().length ? selectionFrame(ctx.canvas(), ctx.selection()) : null);
@@ -296,7 +303,13 @@ export function selectTool(): Tool {
         return;
       }
       const hit = hitTest(canvas, at, REACH / view.zoom);
-      const guide = !hit && guideAt(canvas, at, REACH / view.zoom);
+      const shown = ctx.guides();
+      const grip = !hit && shown.perspective && !shown.locked ? perspectiveAt(canvas, at, REACH / view.zoom) : null;
+      if (grip) {
+        drag = { kind: "perspective", grip, gesture: `perspective-${newId()}` };
+        return;
+      }
+      const guide = !hit && !shown.locked && guideAt(canvas, at, REACH / view.zoom);
       if (guide) {
         drag = {
           kind: "guide",
@@ -383,6 +396,14 @@ export function selectTool(): Tool {
             drag.gesture,
           );
           return;
+        case "perspective": {
+          const whole = p.mod ? at : { x: Math.round(at.x), y: Math.round(at.y) };
+          ctx.edit(
+            drag.grip.kind === "horizon" ? moveHorizon(whole.y) : movePerspectivePoint(drag.grip.id, whole.x, whole.y),
+            drag.gesture,
+          );
+          return;
+        }
         case "guide": {
           if (offPane(ctx, p.screen)) return;
           let value = drag.axis === "x" ? at.x : at.y;
@@ -418,7 +439,9 @@ export function selectTool(): Tool {
       const at = toCanvas(view, p.screen);
       const canvas = ctx.canvas();
       if (hitTest(canvas, at, REACH / view.zoom)) return null;
-      const guide = guideAt(canvas, at, REACH / view.zoom);
+      const shown = ctx.guides();
+      if (shown.perspective && !shown.locked && perspectiveAt(canvas, at, REACH / view.zoom)) return "vanishing";
+      const guide = shown.locked ? null : guideAt(canvas, at, REACH / view.zoom);
       return guide ? (guide.axis === "x" ? "guide-x" : "guide-y") : null;
     },
   };
@@ -535,7 +558,12 @@ export function shapeTool(type: Shape["type"]): Tool {
     const style = ctx.style();
     const base = { id: made?.id ?? newId(), opacity: 1, visible: true, locked: false };
     if (type === "line") {
-      const end = p.shift ? snapAngle(start, at) : at;
+      // Shift holds a line to 45 degree steps. Otherwise it follows a receding line it is already near.
+      const end = p.shift
+        ? snapAngle(start, at)
+        : snapsNow(ctx, p)
+          ? snapToVanishing(ctx.canvas().perspective, start, at).point
+          : at;
       const from = p.alt ? { x: 2 * start.x - end.x, y: 2 * start.y - end.y } : start;
       const line: Line = {
         type,

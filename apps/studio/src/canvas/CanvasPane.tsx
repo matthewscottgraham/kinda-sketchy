@@ -90,6 +90,7 @@ const HOVER_CURSORS: Record<Cursor, string> = {
   "resize-135": "nesw-resize",
   "guide-x": "col-resize",
   "guide-y": "row-resize",
+  vanishing: "move",
   point: "pointer",
   "add-point": "copy",
 };
@@ -179,6 +180,7 @@ export function CanvasPane({
         const { snap, grid } = live.current.prefs;
         return { enabled: snap, grid: grid.show ? grid.size : null };
       },
+      guides: () => ({ perspective: live.current.prefs.perspective, locked: live.current.prefs.guidesLocked }),
       edit: (edit, gesture) => {
         if (open.readOnly === null) open.doc.editCanvas(id, edit, gesture);
       },
@@ -260,6 +262,8 @@ export function CanvasPane({
         grid: pr.grid.show ? pr.grid.size : null,
         region: p.region,
         showRegions: pr.regions,
+        perspective: pr.perspective,
+        guidesLocked: pr.guidesLocked,
       }).map((m) => ({
         ...m,
         path: transformPath(ratio, m.path),

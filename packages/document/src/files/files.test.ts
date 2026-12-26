@@ -95,6 +95,46 @@ describe("project files", () => {
     ).toContain('"kinds" is not valid');
   });
 
+  it("read a perspective back as it was, and leave the field out when there is none", () => {
+    const state = randomState(3);
+    const first = Object.values(state.canvases)[0]!;
+    const perspective = {
+      horizon: 540,
+      points: [
+        { id: "v3x01", x: -400 },
+        { id: "v3x02", x: 2300 },
+        { id: "v3x03", x: 960, y: 3000 },
+      ],
+      rays: 18,
+    };
+    const withOne = {
+      ...state,
+      canvases: { ...state.canvases, [first.id]: { ...first, perspective } },
+    };
+    const { files } = writeProject(withOne);
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.canvases[first.id]!.perspective).toEqual(perspective);
+    // Every other canvas has none, and writes no "perspective" field at all.
+    const others = [...files].filter(([p]) => p.endsWith("canvas.json") && !files.get(p)!.includes('"horizon"'));
+    expect(others.length).toBe(Object.keys(state.canvases).length - 1);
+    expect(others.every(([, t]) => !t.includes("perspective"))).toBe(true);
+  });
+
+  it("refuse a perspective with no vanishing points", () => {
+    const state = randomState(3);
+    const first = Object.values(state.canvases)[0]!;
+    const { files } = writeProject({
+      ...state,
+      canvases: {
+        ...state.canvases,
+        [first.id]: { ...first, perspective: { horizon: 10, points: [{ id: "v3x01", x: 5 }], rays: 12 } },
+      },
+    });
+    const read = readProject(edit(files, "canvas.json", (t) => t.replace(/"points":\s*\[\[.*?\]\]/s, '"points": []')));
+    expect(read.problems.map((p) => p.message).join()).toContain("one to three points");
+  });
+
   it("refuse a region that is not in whole pixels", () => {
     const { files } = writeProject(randomState(3));
     const read = readProject(

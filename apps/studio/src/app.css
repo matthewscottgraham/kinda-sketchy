@@ -1189,3 +1189,33 @@ button.kind.on small {
   color: var(--muted);
   font-style: italic;
 }
+
+/* The grid, straight guides and perspective, which are drawn to work against and never exported. */
+.guides-panel section + section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.guides-panel h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.guides-panel .kind-choices.small {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.guides-panel .kind-choices.small button.kind {
+  padding: 6px 2px;
+  font-size: 11px;
+  /* The labels wrap rather than being cut off when the dock is narrow. */
+  white-space: normal;
+  text-align: center;
+}
+.vanishing-points {
+  margin: 6px 0;
+  padding-left: 16px;
+  color: var(--muted);
+}

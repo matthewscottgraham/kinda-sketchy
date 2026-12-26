@@ -13,6 +13,7 @@ import {
   type Segment,
 } from "@kinda-sketchy/geometry";
 import { gradientEnds } from "./gradient";
+import { perspectiveLines, vanishingAt } from "./perspective";
 import { pivotPoint, regionHandlePoint, regionHandles } from "./regions";
 import { pointTarget } from "./points";
 import type { ToolOverlay } from "./tools";
@@ -41,6 +42,8 @@ export interface OverlayColours {
   ring: string;
   /** Region outlines. */
   region: string;
+  /** The eye line and the lines receding to each vanishing point. */
+  perspective: string;
 }
 
 export interface OverlayInput {
@@ -58,6 +61,9 @@ export interface OverlayInput {
   region: Id | null;
   /** Show regions even when the tool does not ask to. */
   showRegions: boolean;
+  /** Whether the canvas's perspective is drawn, and whether every guide's handles are locked. */
+  perspective: boolean;
+  guidesLocked: boolean;
 }
 
 const boxPath = (r: Rect): Path => transformPath([1, 0, 0, 1, r.x, r.y], rectPath(r.width, r.height));
@@ -141,6 +147,32 @@ function pointMarks(input: OverlayInput): OverlayMark[] {
   return marks;
 }
 
+/** The eye line right across the pane, the lines receding to each vanishing point, and a handle on each. */
+function perspectiveMarks({ canvas, view, size, colours, ...shown }: OverlayInput): OverlayMark[] {
+  const perspective = canvas.perspective;
+  if (!perspective || !shown.perspective) return [];
+  const rays = perspectiveLines(perspective, view, size).flatMap((l): Segment[] => [
+    { kind: "move", to: l.from },
+    { kind: "line", to: l.to },
+  ]);
+  const marks: OverlayMark[] = [{ path: rays, stroke: colours.perspective, width: 1 }];
+  marks.push({
+    path: lines("y", [(perspective.horizon - view.y) * view.zoom], size),
+    stroke: colours.perspective,
+    width: 1,
+    dash: [8, 4],
+  });
+  if (shown.guidesLocked) return marks;
+  for (const v of perspective.points) {
+    const at = apply(viewMatrix(view), vanishingAt(perspective, v));
+    marks.push(
+      { path: dot(at, 6), fill: colours.handleFill, stroke: colours.perspective, width: 1 },
+      { path: dot(at, 2), fill: colours.perspective },
+    );
+  }
+  return marks;
+}
+
 /** Every region's outline, and the picked one's handles and pivot when the region tool is in use. */
 function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: boolean): OverlayMark[] {
   const screen = viewMatrix(view);
@@ -188,7 +220,7 @@ function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: b
 export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
-  const marks: OverlayMark[] = gridMarks(input);
+  const marks: OverlayMark[] = [...gridMarks(input), ...perspectiveMarks(input)];
   for (const axis of ["x", "y"] as const) {
     const at = canvas.guides
       .filter((g) => g.axis === axis)

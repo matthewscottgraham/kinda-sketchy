@@ -47,7 +47,14 @@ describe("the app's commands", () => {
 
   it("tick the appearance in use", () => {
     const ticked = commands.all.filter((c) => c.isChecked?.()).map((c) => c.id);
-    expect(ticked.sort()).toEqual(["appearance.dark", "tool.select", "view.onion", "view.snap", "view.timeline"]);
+    expect(ticked.sort()).toEqual([
+      "appearance.dark",
+      "tool.select",
+      "view.onion",
+      "view.perspective",
+      "view.snap",
+      "view.timeline",
+    ]);
   });
 });
 

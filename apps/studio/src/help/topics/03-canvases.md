@@ -27,3 +27,20 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 - {view.snap} turns snapping on and off. Hold {key:mod} while dragging to stop it for a moment.
 
 Things snap to points, edges, centres and guides, and to the grid while it is shown.
+
+## Perspective
+
+A canvas can carry one set of receding lines, drawn to work against and never exported. The Guides panel on the right sets them up, and so does the View menu.
+
+- {view.perspective-1} is for looking straight at a wall, with depth running back to one point.
+- {view.perspective-2} is for looking at a corner, each wall running to its own point.
+- {view.perspective-3} adds a third point above or below, so uprights lean towards it as well.
+
+The eye line runs right across the view, and each vanishing point draws a fan of lines through it. Drag a point with the Select tool to move it; a point sitting on the eye line carries the eye line with it, so the others on it follow. Hold {key:mod} while dragging to place it between whole pixels.
+
+- {view.perspective} hides the lines without losing them.
+- {view.lock-guides} leaves every guide drawn but stops its handles being picked up by accident.
+- {view.clear-perspective} takes them away. It can be undone.
+- The Lines slider in the Guides panel says how many lines each point draws.
+
+While snapping is on, a line drawn with the Line tool that is already close to a receding line is pulled onto it. Hold {key:shift} instead to keep the line to 45 degree steps, or {key:mod} to stop both.

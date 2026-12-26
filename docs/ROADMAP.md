@@ -246,6 +246,11 @@ These are planned in less detail on purpose. Each gets a full plan when it is ne
 | 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
 
+**Milestone 14, part built:** perspective is in, with the Guides panel that sets it up. A canvas carries one,
+saved with it and undone with it. A line drawn with the Line tool while snapping is on is pulled onto a receding
+line it is already close to; that is the only snap it adds, which keeps the "too many snaps at once" risk down.
+Still to do in 14: symmetry, diagonal guides and live measurements.
+
 Milestones 11 to 14 can be done in any order. I would start with SVG.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.

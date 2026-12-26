@@ -8,6 +8,10 @@ export interface CanvasPreferences {
   grid: { show: boolean; size: number };
   /** Snapping to points, edges, centres, guides and the grid. */
   snap: boolean;
+  /** Whether a canvas's perspective is drawn. The guides and the symmetry are always drawn. */
+  perspective: boolean;
+  /** Stops the guides, the vanishing points and the symmetry centre being picked up by accident. */
+  guidesLocked: boolean;
   /** Region outlines are drawn with every tool, not only the region tool. */
   regions: boolean;
   /** The timeline is open along the bottom of the canvas area, rather than folded away. */
@@ -18,6 +22,8 @@ const USUAL: CanvasPreferences = {
   checker: { size: 8, light: "#ffffff", dark: "#d6d6d6" },
   grid: { show: false, size: 16 },
   snap: true,
+  perspective: true,
+  guidesLocked: false,
   regions: false,
   timeline: true,
 };
@@ -42,6 +48,8 @@ function load(): CanvasPreferences {
     checker: saved.checker ?? USUAL.checker,
     grid: validGrid(saved.grid) ? saved.grid! : USUAL.grid,
     snap: typeof saved.snap === "boolean" ? saved.snap : USUAL.snap,
+    perspective: typeof saved.perspective === "boolean" ? saved.perspective : USUAL.perspective,
+    guidesLocked: typeof saved.guidesLocked === "boolean" ? saved.guidesLocked : USUAL.guidesLocked,
     regions: typeof saved.regions === "boolean" ? saved.regions : USUAL.regions,
     timeline: typeof saved.timeline === "boolean" ? saved.timeline : USUAL.timeline,
   };
