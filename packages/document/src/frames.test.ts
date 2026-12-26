@@ -7,6 +7,7 @@ import {
   frameAt,
   frameGroup,
   frameMs,
+  frameSheet,
   hiddenByFrame,
   hideItems,
   moveFrame,
@@ -16,6 +17,7 @@ import {
   renameSequence,
   sequenceKind,
   setHold,
+  sheetColumns,
 } from "./frames";
 import { applyEdit, startHistory, undoStep, type Edit, type History } from "./history";
 import { canvasFrom, canvasTo } from "./files/shapes";
@@ -277,4 +279,55 @@ it("reads and writes sequences, leaving defaults out and keeping unknown fields"
     canvasFrom({ ...json, sequences: [{ id: "s1", name: "W", frames: [{ id: "f1", region: "r1", hold: 1.5 }] }] }),
   ).toThrow();
   expect((canvasTo(createCanvas(10, 10)) as { sequences?: unknown }).sequences).toBeUndefined();
+});
+
+describe("a canvas laid out as a sheet of frames", () => {
+  it("lays square frames out with no empty cells, wider than tall", () => {
+    expect(sheetColumns(8, 512, 512)).toBe(4);
+    expect(sheetColumns(12, 512, 512)).toBe(4);
+    expect(sheetColumns(4, 512, 512)).toBe(2);
+    expect(sheetColumns(1, 512, 512)).toBe(1);
+  });
+
+  it("allows an empty cell or two when the count will not divide, rather than a long strip", () => {
+    expect(sheetColumns(7, 512, 512)).toBe(3);
+    expect(sheetColumns(5, 512, 512)).toBe(3);
+  });
+
+  it("takes the shape of the frame into account", () => {
+    // Tall frames fit more across before the sheet stops being square.
+    expect(sheetColumns(8, 256, 1024)).toBe(8);
+    expect(sheetColumns(8, 1024, 256)).toBe(2);
+  });
+
+  it("gives every frame a region of its own, abutting, in one sequence", () => {
+    const sheet = frameSheet("Animation", 6, 400, 300);
+    // Two across and three down is closer to square than three across and two down, for frames this shape.
+    expect([sheet.width, sheet.height]).toEqual([800, 900]);
+    expect(sheet.regions.map((r) => [r.x, r.y])).toEqual([
+      [0, 0],
+      [400, 0],
+      [0, 300],
+      [400, 300],
+      [0, 600],
+      [400, 600],
+    ]);
+    expect(sheet.regions.map((r) => r.name)).toEqual([
+      "Animation 1",
+      "Animation 2",
+      "Animation 3",
+      "Animation 4",
+      "Animation 5",
+      "Animation 6",
+    ]);
+    // No scope, so each region draws whatever is in its box, which is what a sheet means.
+    expect(sheet.regions.every((r) => r.scope === undefined && r.include)).toBe(true);
+    expect(sheet.sequence.frames.map((f) => f.region)).toEqual(sheet.regions.map((r) => r.id));
+  });
+
+  it("reads back as a sheet, not as frames drawn in place", () => {
+    const sheet = frameSheet("Animation", 4, 100, 100);
+    const canvas = { ...createCanvas(sheet.width, sheet.height), regions: sheet.regions, sequences: [sheet.sequence] };
+    expect(sequenceKind(canvas, sheet.sequence)).toBe("sheet");
+  });
 });

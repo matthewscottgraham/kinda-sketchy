@@ -58,7 +58,15 @@ export function App({ commands, view, workspace, canvas }: Props) {
           <StartScreen recent={recent} {...parts} />
         </main>
       )}
-      {project && <ProjectDialogs dialog={dialog} project={project} workspace={workspace} onClose={closeDialog} />}
+      {project && (
+        <ProjectDialogs
+          dialog={dialog}
+          project={project}
+          workspace={workspace}
+          editing={canvas.editing}
+          onClose={closeDialog}
+        />
+      )}
       {project && dialog === "canvas-settings" && project.canvas && project.state.canvases[project.canvas] && (
         <CanvasSettingsDialog
           project={project}

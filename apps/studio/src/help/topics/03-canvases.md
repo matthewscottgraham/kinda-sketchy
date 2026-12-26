@@ -5,6 +5,7 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 ## Canvases
 
 - {canvas.new} makes one, up to 16,384 pixels a side. Choose what it is for, from a background, portrait, sprite, prop, tile or icon, and it starts at a size to suit: on white for a background or a tile, see-through for the rest. A width and height of your own can be typed in instead.
+- Frames says how many frames the canvas is laid out for. Leave it at one for a plain canvas. Above one, the size chosen is the size of each frame: the canvas is made large enough to hold them all side by side, as close to square as the count allows, with a region for each frame and one sequence over them all, ready to animate. The frames abut, so what is drawn inside a box is exactly what it exports.
 - {canvas.rename}, {canvas.up}, {canvas.down} and {canvas.delete} work on the one that is open. They are also under the button beside its name.
 - {canvas.settings} sets the background colour, or makes the background see-through.
 

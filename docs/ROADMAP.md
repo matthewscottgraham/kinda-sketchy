@@ -252,6 +252,9 @@ pulled onto a receding line it is already close to; that is the only snap they a
 snaps at once" risk down. Symmetry makes real, separate strokes, as the milestone asks. Still to do in 14:
 diagonal guides and live measurements.
 
+**Added outside the milestones:** New Canvas can lay a canvas out as a sheet of frames at the size chosen, with
+a region for each frame and one sequence over them all, so an animation can be started in one step.
+
 Milestones 11 to 14 can be done in any order. I would start with SVG.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.

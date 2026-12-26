@@ -1,3 +1,4 @@
+import { sheetColumns } from "@kinda-sketchy/document";
 import { Dialog } from "@kinda-sketchy/ui";
 import { useState } from "react";
 
@@ -68,6 +69,8 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
 
 /** The largest image graphics cards can be relied on to hold. */
 const MAX = 16384;
+/** More frames than this on one sheet is almost always a mistake, and the canvas would be enormous. */
+const MOST_FRAMES = 64;
 
 const parse = (text: string) => {
   const n = Number(text);
@@ -76,9 +79,16 @@ const parse = (text: string) => {
 
 interface Props {
   suggestedName: string;
-  onCreate: (name: string, width: number, height: number, opaque: boolean) => void;
+  /** `frames` is how many frames the canvas is laid out for, 1 being a plain canvas. */
+  onCreate: (name: string, width: number, height: number, opaque: boolean, frames: number) => void;
   onClose: () => void;
 }
+
+const sheetOf = (count: number, w: number, h: number) => {
+  const columns = sheetColumns(count, w, h);
+  const rows = Math.ceil(count / columns);
+  return { columns, rows, width: columns * w, height: rows * h };
+};
 
 export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
   const first = CANVAS_KINDS[0]!;
@@ -86,11 +96,17 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
   const [kind, setKind] = useState<CanvasKind | null>(first);
   const [width, setWidth] = useState(String(first.width));
   const [height, setHeight] = useState(String(first.height));
+  const [frames, setFrames] = useState("1");
   const [w, h] = [parse(width), parse(height)];
-  const ready = name.trim() !== "" && w !== null && h !== null;
+  const n = Number(frames);
+  const count = Number.isInteger(n) && n >= 1 && n <= MOST_FRAMES ? n : null;
+  // A sheet of frames is a canvas of its own size, which still has to fit on a graphics card.
+  const sheet = w !== null && h !== null && count !== null && count > 1 ? sheetOf(count, w, h) : null;
+  const tooBig = !!sheet && (sheet.width > MAX || sheet.height > MAX);
+  const ready = name.trim() !== "" && w !== null && h !== null && count !== null && !tooBig;
   const create = () => {
     if (!ready) return;
-    onCreate(name.trim(), w, h, kind?.opaque ?? true);
+    onCreate(name.trim(), w, h, kind?.opaque ?? true, count);
     onClose();
   };
   // Typing a size of your own leaves the kind behind, so the choices never say something untrue.
@@ -174,8 +190,32 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
             />
           </label>
         </div>
+        <label className="text-field">
+          Frames
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-invalid={count === null}
+            value={frames}
+            onChange={(e) => setFrames(e.target.value)}
+          />
+        </label>
+        <p className="hint" aria-live="polite">
+          {count === null
+            ? `A whole number of frames, from 1 to ${MOST_FRAMES}.`
+            : sheet
+              ? `${count} frames of ${w} × ${h}, laid out ${sheet.columns} across and ${sheet.rows} down on a ` +
+                `${sheet.width} × ${sheet.height} canvas, with a region for each and one sequence over them all.`
+              : "One frame, so the canvas is just the size above."}
+        </p>
         {(w === null || h === null) && (
           <p role="alert">Width and height are whole numbers from 1 to {MAX.toLocaleString()} pixels.</p>
+        )}
+        {tooBig && (
+          <p role="alert">
+            That many frames at that size makes a canvas larger than {MAX.toLocaleString()} pixels. Use fewer frames or
+            a smaller size.
+          </p>
         )}
         {/* Lets Enter create the canvas from any field. */}
         <button type="submit" hidden />

@@ -196,6 +196,61 @@ const emptyGroup = (name: string): Group => ({
   children: [],
 });
 
+/**
+ * How many frames fit across a sheet of `count` frames of this size. A grid with no empty cells is preferred
+ * when the count divides more than one way; otherwise an empty cell or two is better than a long strip.
+ * Of the grids left, the one closest to square wins, and the wider of two that are as close as each other.
+ */
+export function sheetColumns(count: number, width: number, height: number): number {
+  const n = Math.max(1, Math.round(count));
+  const exact = Array.from({ length: n }, (_, i) => i + 1).filter((cols) => n % cols === 0);
+  const choices = exact.length > 2 ? exact : Array.from({ length: n }, (_, i) => i + 1);
+  let best = choices[0]!;
+  let bestOff = Infinity;
+  for (const cols of choices) {
+    const rows = Math.ceil(n / cols);
+    const off = Math.abs(Math.log((cols * width) / (rows * height)));
+    // A later column count wins a tie, so a sheet comes out wide rather than tall.
+    if (off <= bestOff + 1e-9) [best, bestOff] = [cols, off];
+  }
+  return best;
+}
+
+/**
+ * A canvas laid out as a sheet: `count` frames of the given size side by side, each with a region of its own
+ * and all of them in one sequence. The frames abut, so what is drawn inside a box is exactly what it exports.
+ */
+export function frameSheet(
+  name: string,
+  count: number,
+  width: number,
+  height: number,
+): { width: number; height: number; regions: Region[]; sequence: Sequence } {
+  const n = Math.max(1, Math.round(count));
+  const columns = sheetColumns(n, width, height);
+  const rows = Math.ceil(n / columns);
+  const regions = Array.from({ length: n }, (_, i) =>
+    createRegion(frameName(name, i + 1), {
+      x: (i % columns) * width,
+      y: Math.floor(i / columns) * height,
+      width,
+      height,
+    }),
+  );
+  return {
+    width: columns * width,
+    height: rows * height,
+    regions,
+    sequence: {
+      id: newId(),
+      name,
+      fps: DEFAULT_FPS,
+      loop: true,
+      frames: regions.map((r) => ({ id: newId(), region: r.id })),
+    },
+  };
+}
+
 /** Starts a sequence of frames laid out as a sheet, one frame for each region given, in order. */
 export function newSequenceFromRegions(
   name: string,
