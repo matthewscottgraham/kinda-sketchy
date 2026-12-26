@@ -10,6 +10,7 @@ export * from "./perspective";
 export * from "./points";
 export * from "./regions";
 export * from "./snap";
+export * from "./symmetry";
 export * from "./tools";
 export * from "./transform";
 export * from "./view";

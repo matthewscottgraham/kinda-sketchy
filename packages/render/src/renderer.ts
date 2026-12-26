@@ -610,13 +610,23 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
 
   function drawLive(c: CK.Canvas, frame: Frame) {
     const { object, matrix } = frame.live!;
-    if (object.type !== "stroke") return;
-    c.save();
-    c.concat(ck3x3(multiply(frame.view, matrix)));
-    const drawn = makeStroke(object);
-    drawn.draw(c, object.opacity);
-    drawn.free();
-    c.restore();
+    // One stroke, or a group of them: the stroke being drawn and the copies symmetry would make of it.
+    const strokes =
+      object.type === "group"
+        ? object.children.flatMap((o) =>
+            o.type === "stroke" ? [{ stroke: o, at: multiply(matrix, o.transform) }] : [],
+          )
+        : object.type === "stroke"
+          ? [{ stroke: object, at: matrix }]
+          : [];
+    for (const { stroke, at } of strokes) {
+      c.save();
+      c.concat(ck3x3(multiply(frame.view, at)));
+      const drawn = makeStroke(stroke);
+      drawn.draw(c, stroke.opacity);
+      drawn.free();
+      c.restore();
+    }
   }
 
   function drawMarks(c: CK.Canvas, marks: readonly Mark[]) {

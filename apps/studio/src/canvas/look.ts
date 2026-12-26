@@ -22,6 +22,7 @@ export function lookOf(preferences: CanvasPreferences): { look: Look; overlay: O
       ring: "#000000b3",
       region: "#9b6cf0",
       perspective: "#4a9b6e80",
+      symmetry: "#d98a2bcc",
     },
   };
 }

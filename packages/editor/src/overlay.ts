@@ -14,6 +14,7 @@ import {
 } from "@kinda-sketchy/geometry";
 import { gradientEnds } from "./gradient";
 import { perspectiveLines, vanishingAt } from "./perspective";
+import { symmetryLines } from "./symmetry";
 import { pivotPoint, regionHandlePoint, regionHandles } from "./regions";
 import { pointTarget } from "./points";
 import type { ToolOverlay } from "./tools";
@@ -44,6 +45,8 @@ export interface OverlayColours {
   region: string;
   /** The eye line and the lines receding to each vanishing point. */
   perspective: string;
+  /** The mirror or turn new artwork is copied about. */
+  symmetry: string;
 }
 
 export interface OverlayInput {
@@ -173,6 +176,24 @@ function perspectiveMarks({ canvas, view, size, colours, ...shown }: OverlayInpu
   return marks;
 }
 
+/** Where new artwork is mirrored or turned, with a handle on the centre unless the guides are locked. */
+function symmetryMarks({ canvas, view, size, colours, guidesLocked }: OverlayInput): OverlayMark[] {
+  const symmetry = canvas.symmetry;
+  if (!symmetry) return [];
+  const path = symmetryLines(symmetry, view, size).flatMap((l): Segment[] => [
+    { kind: "move", to: l.from },
+    { kind: "line", to: l.to },
+  ]);
+  const marks: OverlayMark[] = [{ path, stroke: colours.symmetry, width: 1, dash: [5, 4] }];
+  if (guidesLocked) return marks;
+  const at = apply(viewMatrix(view), { x: symmetry.x, y: symmetry.y });
+  marks.push(
+    { path: dot(at, 6), fill: colours.handleFill, stroke: colours.symmetry, width: 1 },
+    { path: dot(at, 2), fill: colours.symmetry },
+  );
+  return marks;
+}
+
 /** Every region's outline, and the picked one's handles and pivot when the region tool is in use. */
 function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: boolean): OverlayMark[] {
   const screen = viewMatrix(view);
@@ -220,7 +241,7 @@ function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: b
 export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
-  const marks: OverlayMark[] = [...gridMarks(input), ...perspectiveMarks(input)];
+  const marks: OverlayMark[] = [...gridMarks(input), ...perspectiveMarks(input), ...symmetryMarks(input)];
   for (const axis of ["x", "y"] as const) {
     const at = canvas.guides
       .filter((g) => g.axis === axis)

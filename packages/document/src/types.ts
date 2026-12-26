@@ -245,6 +245,27 @@ export interface Perspective {
   readonly extra?: Extra;
 }
 
+/**
+ * Copies of new artwork, mirrored or turned about a point. A canvas has one or none, and having one means
+ * it is in use: anything drawn arrives as separate copies. The lines are drawn on screen and never exported.
+ */
+export type SymmetryKind = "vertical" | "horizontal" | "quadrant" | "radial";
+export const SYMMETRY_KINDS: readonly SymmetryKind[] = ["vertical", "horizontal", "quadrant", "radial"];
+
+export interface Symmetry {
+  readonly kind: SymmetryKind;
+  /** The point the copies are mirrored or turned about, in canvas pixels. */
+  readonly x: number;
+  readonly y: number;
+  /** For "radial" only: how many ways round, counting the original. */
+  readonly ways: number;
+  readonly extra?: Extra;
+}
+
+export const DEFAULT_WAYS = 6;
+export const WAYS_MIN = 2;
+export const WAYS_MAX = 32;
+
 /** How many lines a new perspective draws from each vanishing point. */
 export const DEFAULT_RAYS = 12;
 export const RAYS_MIN = 3;
@@ -349,6 +370,8 @@ export interface Canvas {
   readonly guides: readonly Guide[];
   /** Receding lines to line things up against, or null when the canvas has none. Not drawn in exports. */
   readonly perspective: Perspective | null;
+  /** Mirrored or turned copies of new artwork, or null when the canvas has none. Not drawn in exports. */
+  readonly symmetry: Symmetry | null;
   /** In the order they are listed and exported. */
   readonly regions: readonly Region[];
   readonly sequences: readonly Sequence[];

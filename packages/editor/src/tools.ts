@@ -2,14 +2,18 @@
 // so a new tool never changes the others.
 import {
   addAbove,
+  ADD_LABELS,
   addObject,
+  addObjects,
   boundsOf,
   deleteGuides,
   moveGuide,
   moveHorizon,
   movePerspectivePoint,
+  moveSymmetry,
   moveObjects,
   newId,
+  SHAPE_NAMES,
   withNewIds,
   findObject,
   type Canvas,
@@ -43,6 +47,7 @@ import { regionTool } from "./regions";
 import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
 import { perspectiveAt, snapToVanishing, type PerspectiveGrip } from "./perspective";
+import { symmetryAt, symmetryPreview, withSymmetry } from "./symmetry";
 import { pointTool } from "./points";
 import {
   SNAP_REACH,
@@ -256,7 +261,8 @@ export function selectTool(): Tool {
       }
     | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string }
     | { kind: "guide"; id: Id; axis: "x" | "y"; gesture: string; targets: SnapTargets; snaps: SnapLine[] }
-    | { kind: "perspective"; grip: PerspectiveGrip; gesture: string };
+    | { kind: "perspective"; grip: PerspectiveGrip; gesture: string }
+    | { kind: "symmetry"; gesture: string };
   let drag: Drag | null = null;
 
   const frameOf = (ctx: ToolContext) => (ctx.selection().length ? selectionFrame(ctx.canvas(), ctx.selection()) : null);
@@ -307,6 +313,10 @@ export function selectTool(): Tool {
       const grip = !hit && shown.perspective && !shown.locked ? perspectiveAt(canvas, at, REACH / view.zoom) : null;
       if (grip) {
         drag = { kind: "perspective", grip, gesture: `perspective-${newId()}` };
+        return;
+      }
+      if (!hit && !shown.locked && symmetryAt(canvas, at, REACH / view.zoom)) {
+        drag = { kind: "symmetry", gesture: `symmetry-${newId()}` };
         return;
       }
       const guide = !hit && !shown.locked && guideAt(canvas, at, REACH / view.zoom);
@@ -396,6 +406,11 @@ export function selectTool(): Tool {
             drag.gesture,
           );
           return;
+        case "symmetry": {
+          const whole = p.mod ? at : { x: Math.round(at.x), y: Math.round(at.y) };
+          ctx.edit(moveSymmetry(whole.x, whole.y), drag.gesture);
+          return;
+        }
         case "perspective": {
           const whole = p.mod ? at : { x: Math.round(at.x), y: Math.round(at.y) };
           ctx.edit(
@@ -441,6 +456,7 @@ export function selectTool(): Tool {
       if (hitTest(canvas, at, REACH / view.zoom)) return null;
       const shown = ctx.guides();
       if (shown.perspective && !shown.locked && perspectiveAt(canvas, at, REACH / view.zoom)) return "vanishing";
+      if (!shown.locked && symmetryAt(canvas, at, REACH / view.zoom)) return "vanishing";
       const guide = shown.locked ? null : guideAt(canvas, at, REACH / view.zoom);
       return guide ? (guide.axis === "x" ? "guide-x" : "guide-y") : null;
     },
@@ -535,6 +551,8 @@ export function snapAngle(start: Point, now: Point): Point {
 export function shapeTool(type: Shape["type"]): Tool {
   let start: Point | null = null;
   let made: Shape | null = null;
+  /** The canvas's symmetry when the drag began, so changing it mid-drag cannot split one gesture. */
+  let symmetry: Canvas["symmetry"] = null;
   let targets: SnapTargets | null = null;
   let snaps: SnapLine[] = [];
 
@@ -589,6 +607,7 @@ export function shapeTool(type: Shape["type"]): Tool {
   const reset = () => {
     start = null;
     made = null;
+    symmetry = null;
     targets = null;
     snaps = [];
   };
@@ -602,6 +621,7 @@ export function shapeTool(type: Shape["type"]): Tool {
         return;
       }
       targets = null;
+      symmetry = ctx.canvas().symmetry;
       start = place(ctx, p);
       made = null;
     },
@@ -619,13 +639,15 @@ export function shapeTool(type: Shape["type"]): Tool {
           ? Math.hypot(shape.x2, shape.y2)
           : Math.max(shape.width, shape.height);
       if (shape && "id" in target && size * ctx.view().zoom > CLICK) {
-        ctx.edit(addObject(target, shape));
-        ctx.select([shape.id]);
+        const all = withSymmetry(shape, ctx.canvas().symmetry);
+        if (all.length > 1) ctx.edit(addObjects(ADD_LABELS[type] ?? `Draw ${SHAPE_NAMES[type]}`, target, all));
+        else ctx.edit(addObject(target, shape));
+        ctx.select(all.map((o) => o.id));
       }
       reset();
     },
     cancel: reset,
-    overlay: () => ({ preview: made ? { object: made, matrix: made.transform } : null, snaps }),
+    overlay: () => ({ preview: made ? symmetryPreview(made, symmetry) : null, snaps }),
   };
 }
 

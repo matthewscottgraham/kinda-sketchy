@@ -1,15 +1,20 @@
-// The lines drawn to work against: the grid, the straight guides and the perspective. None of them is exported.
-// The grid, snapping and the lock belong to the app; the perspective belongs to the canvas.
+// The lines drawn to work against: the grid, the straight guides, the perspective and the symmetry.
+// None of them is exported. The grid, snapping and the lock belong to the app; the rest belong to the canvas.
 import {
   deleteGuides,
   RAYS_MAX,
   RAYS_MIN,
   setPerspective,
   setRays,
+  setSymmetry,
+  SYMMETRY_KINDS,
+  WAYS_MAX,
+  WAYS_MIN,
   type Canvas,
   type Edit,
+  type SymmetryKind,
 } from "@kinda-sketchy/document";
-import { createPerspective, onHorizon, vanishingAt } from "@kinda-sketchy/editor";
+import { createPerspective, createSymmetry, onHorizon, symmetryCount, vanishingAt } from "@kinda-sketchy/editor";
 import { Slider, TrashIcon } from "@kinda-sketchy/ui";
 import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
@@ -22,6 +27,13 @@ interface Props {
   editing: Editing;
   preferences: StoreApi<CanvasPreferences>;
 }
+
+const SYMMETRY_NOTES: Record<SymmetryKind, { label: string; note: string }> = {
+  vertical: { label: "Vertical", note: "Mirrored left to right, about a line down the canvas." },
+  horizontal: { label: "Horizontal", note: "Mirrored top to bottom, about a line across the canvas." },
+  quadrant: { label: "Quadrant", note: "Mirrored both ways at once, making four of everything." },
+  radial: { label: "Radial", note: "Turned evenly all the way round, for wheels and flowers." },
+};
 
 const KINDS: readonly { kind: 1 | 2 | 3; label: string; note: string }[] = [
   { kind: 1, label: "One point", note: "Looking straight at a wall, with depth running to one point." },
@@ -37,6 +49,7 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
   if (!canvas) return null;
   const edit = (e: Edit<Canvas>) => !readOnly && project.doc.editCanvas(canvas.id, e);
   const perspective = canvas.perspective;
+  const symmetry = canvas.symmetry;
 
   return (
     <div className="guides-panel">
@@ -162,6 +175,58 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
               onClick={() => edit(setPerspective(null))}
             >
               <TrashIcon /> Clear perspective
+            </button>
+          </>
+        )}
+      </section>
+
+      <section>
+        <h3>Symmetry</h3>
+        <div className="kind-choices small">
+          {SYMMETRY_KINDS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className={`kind${symmetry?.kind === kind ? " on" : ""}`}
+              aria-pressed={symmetry?.kind === kind}
+              disabled={readOnly}
+              title={SYMMETRY_NOTES[kind].note}
+              onClick={() =>
+                edit(
+                  setSymmetry(symmetry?.kind === kind ? null : { ...createSymmetry(kind, canvas), ...symmetry, kind }),
+                )
+              }
+            >
+              <strong>{SYMMETRY_NOTES[kind].label}</strong>
+            </button>
+          ))}
+        </div>
+        {!symmetry ? (
+          <p className="hint">
+            With symmetry on, each stroke and shape arrives as separate copies, so they can be edited apart afterwards.
+          </p>
+        ) : (
+          <>
+            <p className="hint">
+              Each stroke and shape arrives as {symmetryCount(symmetry)} separate copies. Drag the centre with the
+              Select tool to move it.
+            </p>
+            {symmetry.kind === "radial" && (
+              <Slider
+                label="Ways round"
+                min={WAYS_MIN}
+                max={WAYS_MAX}
+                step={1}
+                value={symmetry.ways}
+                disabled={readOnly}
+                onChange={(ways) => edit(setSymmetry({ ...symmetry, ways: Math.round(ways) }))}
+              />
+            )}
+            <p className="hint">
+              Centre: {Math.round(symmetry.x)}, {Math.round(symmetry.y)}
+            </p>
+            <button type="button" className="ghost small" disabled={readOnly} onClick={() => edit(setSymmetry(null))}>
+              <TrashIcon /> Clear symmetry
             </button>
           </>
         )}

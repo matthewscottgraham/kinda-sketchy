@@ -7,11 +7,15 @@ import {
   moveObjects,
   newId,
   setPerspective,
+  setSymmetry,
+  SYMMETRY_KINDS,
   withNewIds,
+  type SymmetryKind,
 } from "@kinda-sketchy/document";
 import {
   alignEdit,
   createPerspective,
+  createSymmetry,
   distributeEdit,
   flipChange,
   frameCentre,
@@ -149,6 +153,27 @@ export function objectCommands(
     },
   });
 
+  const SYMMETRY_TITLES: Record<SymmetryKind, string> = {
+    vertical: "Vertical Symmetry",
+    horizontal: "Horizontal Symmetry",
+    quadrant: "Quadrant Symmetry",
+    radial: "Radial Symmetry",
+  };
+
+  /** Picking the kind already in use turns symmetry off again, so one menu item works both ways. */
+  const symmetry = (kind: SymmetryKind): Command => ({
+    id: `view.symmetry-${kind}`,
+    title: SYMMETRY_TITLES[kind],
+    group: "View",
+    isEnabled: () => !!editableFocus(),
+    isChecked: () => editableFocus()?.canvas.symmetry?.kind === kind,
+    run: () => {
+      const f = editableFocus()!;
+      const now = f.canvas.symmetry;
+      edit(setSymmetry(now?.kind === kind ? null : { ...createSymmetry(kind, f.canvas), ...now, kind }));
+    },
+  });
+
   const toggle = (
     id: string,
     title: string,
@@ -248,6 +273,14 @@ export function objectCommands(
       () => preferences.getState().guidesLocked,
       () => preferences.setState((s) => ({ guidesLocked: !s.guidesLocked })),
     ),
+    ...SYMMETRY_KINDS.map(symmetry),
+    {
+      id: "view.clear-symmetry",
+      title: "Clear Symmetry",
+      group: "View",
+      isEnabled: () => !!editableFocus()?.canvas.symmetry,
+      run: () => edit(setSymmetry(null)),
+    },
     {
       id: "view.clear-perspective",
       title: "Clear Perspective",

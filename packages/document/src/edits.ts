@@ -18,6 +18,7 @@ import type {
   Project,
   Region,
   SceneObject,
+  Symmetry,
 } from "./types";
 
 const find = <T extends { id: Id }>(list: T[], id: Id): T => {
@@ -56,7 +57,8 @@ export const addLayer = (layer: Layer, at?: number): Edit<Canvas> => ({
   label: "Add Layer",
   change: (c) => void c.layers.splice(at ?? c.layers.length, 0, layer as Draft<Layer>),
 });
-const ADD_LABELS: Partial<Record<SceneObject["type"], string>> = {
+/** What adding each type of object is called in the undo list. The same wording however many copies arrive. */
+export const ADD_LABELS: Partial<Record<SceneObject["type"], string>> = {
   stroke: "Draw Stroke",
   ...Object.fromEntries(Object.entries(SHAPE_NAMES).map(([type, name]) => [type, `Draw ${name}`])),
 };
@@ -342,6 +344,21 @@ export const movePerspectivePoint = (id: Id, x: number, y: number): Edit<Canvas>
 export const moveHorizon = (at: number): Edit<Canvas> => ({
   label: "Move Horizon",
   change: (c) => void (c.perspective && (c.perspective.horizon = at)),
+});
+
+/** Gives the canvas symmetry, changes it, or takes it away. */
+export const setSymmetry = (symmetry: Symmetry | null): Edit<Canvas> => ({
+  label: symmetry ? "Symmetry" : "Clear Symmetry",
+  change: (c) => void (c.symmetry = symmetry as Draft<Symmetry> | null),
+});
+
+export const moveSymmetry = (x: number, y: number): Edit<Canvas> => ({
+  label: "Move Symmetry",
+  change: (c) => {
+    if (!c.symmetry) return;
+    c.symmetry.x = x;
+    c.symmetry.y = y;
+  },
 });
 
 export const setRays = (rays: number): Edit<Canvas> => ({

@@ -204,6 +204,12 @@ interface Sequence {
   its own sits on the eye line and carries it when it moves, which is what makes one, two and three point
   perspective one shape rather than three. It is drawn to work against and never exported. Whether it is drawn,
   and whether any guide's handles can be taken hold of, belong to the app rather than the project, as the grid does.
+- **Built after the first release (Found):** a canvas also carries `symmetry`: a kind (vertical, horizontal,
+  quadrant or radial), a centre and, for radial, how many ways round. Symmetry is on whenever a canvas has one,
+  so there is no second switch. A brush stroke or shape arrives as real, separate objects, one for each copy,
+  added in the same undo step, so each can be edited or deleted on its own afterwards. While a stroke is still
+  being drawn the copies are shown as one throwaway group on the live overlay, which is the only place a group
+  of strokes reaches the renderer that way.
 - **Built in milestone 10, part 2 (Found):** help is Markdown in `apps/studio/src/help/topics`, bundled with the app. Topics name commands by ID, so menu places and shortcuts in the text come from the commands, and a test fails if one is missing. The shortcut list is made the same way.
 - **Large projects (Found):** objects are found through an index kept for each layer's list, so work on a large selection grows with the drawing and no longer with its square. One move of 20,000 selected strokes went from 46 s to about 80 ms. A drag keeps one set of patches however long it lasts. Over 500 selected objects show one box in place of an outline each. The renderer compares the last canvas with the new one and redraws only the area that differs, falling back to the whole view for changes to layer settings, clipped lists, onion skins and previews. With 20,000 strokes on screen, showing a finished stroke went from about 890 ms to 50 ms. What is built for a stroke is shared by every copy with the same points and kept while it is off screen. A full redraw at that size takes about 0.4 s, and the first one is slower because every outline is built then: about 1.8 s for each 5,000 strokes of 20 points.
 

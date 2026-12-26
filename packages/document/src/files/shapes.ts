@@ -6,8 +6,12 @@ import {
   DEFAULT_EXPORT,
   DEFAULT_FPS,
   DEFAULT_RAYS,
+  DEFAULT_WAYS,
   RAYS_MAX,
   RAYS_MIN,
+  SYMMETRY_KINDS,
+  WAYS_MAX,
+  WAYS_MIN,
   type AssetKind,
   type Canvas,
   type CanvasEntry,
@@ -18,6 +22,8 @@ import {
   type Palette,
   type PaletteGroup,
   type Perspective,
+  type Symmetry,
+  type SymmetryKind,
   type Project,
   type Region,
   type Sequence,
@@ -96,6 +102,26 @@ const perspectiveFrom = (json: unknown): Perspective | null => {
     }),
     rays: field(json, "rays", isRays, DEFAULT_RAYS),
     ...extraOf(json, PERSPECTIVE),
+  };
+};
+
+const SYMMETRY = ["kind", "x", "y", "ways"];
+const isSymmetryKind = (v: unknown): v is SymmetryKind => SYMMETRY_KINDS.includes(v as SymmetryKind);
+const isWays = (v: unknown): v is number =>
+  Number.isInteger(v) && (v as number) >= WAYS_MIN && (v as number) <= WAYS_MAX;
+const symmetryTo = (s: Symmetry | null): Json | undefined =>
+  s === null
+    ? undefined
+    : { kind: s.kind, x: px(s.x), y: px(s.y), ways: s.kind === "radial" ? s.ways : undefined, ...s.extra };
+const symmetryFrom = (json: unknown): Symmetry | null => {
+  if (json === undefined || json === null) return null;
+  if (!isRecord(json)) throw new ShapeError('"symmetry" is not valid');
+  return {
+    kind: field(json, "kind", isSymmetryKind),
+    x: field(json, "x", is.number),
+    y: field(json, "y", is.number),
+    ways: field(json, "ways", isWays, DEFAULT_WAYS),
+    ...extraOf(json, SYMMETRY),
   };
 };
 
@@ -234,6 +260,7 @@ export const canvasTo = (c: Canvas): Json => ({
   layers: c.layers.map(layerTo),
   guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
   perspective: perspectiveTo(c.perspective),
+  symmetry: symmetryTo(c.symmetry),
   regions: c.regions.length ? c.regions.map(regionTo) : undefined,
   sequences: c.sequences.length ? c.sequences.map(sequenceTo) : undefined,
   export: exportTo(c.export),
@@ -248,6 +275,7 @@ export const canvasFrom = (json: Json): Canvas => ({
   layers: field(json, "layers", is.list).map(layerFrom),
   guides: field(json, "guides", is.list, []).map(guideFrom),
   perspective: perspectiveFrom(json.perspective),
+  symmetry: symmetryFrom(json.symmetry),
   regions: field(json, "regions", is.list, []).map(regionFrom),
   sequences: field(json, "sequences", is.list, []).map(sequenceFrom),
   export: exportFrom(json.export),
@@ -259,6 +287,7 @@ export const canvasFrom = (json: Json): Canvas => ({
     "layers",
     "guides",
     "perspective",
+    "symmetry",
     "regions",
     "sequences",
     "export",

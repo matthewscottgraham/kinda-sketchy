@@ -1,7 +1,15 @@
 // Drawing with a brush. Pointer samples are smoothed and fitted to a few curve points while the pointer moves,
 // so what is stored is what was shown. Fitting happens in screen pixels, so the result is as smooth at any zoom.
-import { addObject, newId, type BrushSettings, type Stroke, type StrokeNode } from "@kinda-sketchy/document";
+import {
+  ADD_LABELS,
+  addObjects,
+  newId,
+  type BrushSettings,
+  type Stroke,
+  type StrokeNode,
+} from "@kinda-sketchy/document";
 import { fitStroke, smoothLine, translation, type FitNode, type Sample } from "@kinda-sketchy/geometry";
+import { symmetryPreview, withSymmetry } from "./symmetry";
 import type { Pointer, Tool, ToolContext } from "./tools";
 import { toCanvas, type View } from "./view";
 
@@ -55,6 +63,8 @@ export function brushTool(): Tool {
   let id = "";
   let seed = 0;
   let live: Stroke | null = null;
+  /** The canvas's symmetry when the stroke began, so changing it mid-stroke cannot split one drag. */
+  let symmetry: ReturnType<ToolContext["canvas"]>["symmetry"] = null;
   let pressure = 0.85;
   let ring: { at: { x: number; y: number }; radius: number } | null = null;
 
@@ -131,6 +141,7 @@ export function brushTool(): Tool {
     view = null;
     choice = null;
     live = null;
+    symmetry = null;
   };
 
   function feed(p: Pointer) {
@@ -150,6 +161,7 @@ export function brushTool(): Tool {
       ring = null;
       view = ctx.view();
       choice = ctx.brush();
+      symmetry = ctx.canvas().symmetry;
       id = newId();
       seed = Math.floor(Math.random() * 2 ** 31);
       pressure = 0.85;
@@ -166,7 +178,10 @@ export function brushTool(): Tool {
       feed(p);
       const stroke = build(true);
       const target = ctx.targetLayer();
-      if (stroke && "id" in target) ctx.edit(addObject(target, stroke));
+      if (stroke && "id" in target) {
+        const all = withSymmetry(stroke, symmetry);
+        ctx.edit(addObjects(ADD_LABELS.stroke!, target, all));
+      }
       reset();
     },
     cancel: reset,
@@ -175,6 +190,6 @@ export function brushTool(): Tool {
       return null;
     },
     leave: () => void (ring = null),
-    overlay: () => ({ live: live ? { object: live, matrix: live.transform } : null, ring }),
+    overlay: () => ({ live: live ? symmetryPreview(live, symmetry) : null, ring }),
   };
 }

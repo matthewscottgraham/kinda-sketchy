@@ -217,6 +217,7 @@ describe("tools", () => {
         ring: "#000",
         region: "#0f0",
         perspective: "#0a0",
+        symmetry: "#fa0",
       },
       grid: null,
       perspective: false,

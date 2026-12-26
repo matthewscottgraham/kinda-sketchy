@@ -44,3 +44,15 @@ The eye line runs right across the view, and each vanishing point draws a fan of
 - The Lines slider in the Guides panel says how many lines each point draws.
 
 While snapping is on, a line drawn with the Line tool that is already close to a receding line is pulled onto it. Hold {key:shift} instead to keep the line to 45 degree steps, or {key:mod} to stop both.
+
+## Symmetry
+
+With symmetry on, everything drawn with a brush or a shape tool arrives as several copies at once, mirrored or turned about a centre. The copies are real, separate objects added in one undo step, so each can be moved, edited or deleted on its own afterwards.
+
+- {view.symmetry-vertical} mirrors left to right, about a line down the canvas.
+- {view.symmetry-horizontal} mirrors top to bottom.
+- {view.symmetry-quadrant} does both at once, so everything arrives four times.
+- {view.symmetry-radial} turns the copies evenly all the way round. The Guides panel sets how many ways.
+- {view.clear-symmetry} turns it off. Picking the kind already in use turns it off as well.
+
+Drag the centre with the Select tool to move it. {view.lock-guides} stops that happening by accident. A canvas keeps its symmetry with the rest of the drawing, so it is still set up next time the project is opened.
