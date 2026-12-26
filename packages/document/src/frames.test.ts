@@ -7,7 +7,7 @@ import {
   frameAt,
   frameGroup,
   frameMs,
-  frameSheet,
+  regionSheet,
   hiddenByFrame,
   hideItems,
   moveFrame,
@@ -300,9 +300,9 @@ describe("a canvas laid out as a sheet of frames", () => {
     expect(sheetColumns(8, 1024, 256)).toBe(2);
   });
 
-  it("gives every frame a region of its own, abutting, in one sequence", () => {
-    const sheet = frameSheet("Animation", 6, 400, 300);
-    // Two across and three down is closer to square than three across and two down, for frames this shape.
+  it("gives every region of the sheet a name and a box of its own, abutting", () => {
+    const sheet = regionSheet(6, 400, 300);
+    // Two across and three down is closer to square than three across and two down, for boxes this shape.
     expect([sheet.width, sheet.height]).toEqual([800, 900]);
     expect(sheet.regions.map((r) => [r.x, r.y])).toEqual([
       [0, 0],
@@ -313,21 +313,25 @@ describe("a canvas laid out as a sheet of frames", () => {
       [400, 600],
     ]);
     expect(sheet.regions.map((r) => r.name)).toEqual([
-      "Animation 1",
-      "Animation 2",
-      "Animation 3",
-      "Animation 4",
-      "Animation 5",
-      "Animation 6",
+      "Region 1",
+      "Region 2",
+      "Region 3",
+      "Region 4",
+      "Region 5",
+      "Region 6",
     ]);
     // No scope, so each region draws whatever is in its box, which is what a sheet means.
     expect(sheet.regions.every((r) => r.scope === undefined && r.include)).toBe(true);
-    expect(sheet.sequence.frames.map((f) => f.region)).toEqual(sheet.regions.map((r) => r.id));
   });
 
-  it("reads back as a sheet, not as frames drawn in place", () => {
-    const sheet = frameSheet("Animation", 4, 100, 100);
-    const canvas = { ...createCanvas(sheet.width, sheet.height), regions: sheet.regions, sequences: [sheet.sequence] };
-    expect(sequenceKind(canvas, sheet.sequence)).toBe("sheet");
+  it("makes no sequence, so a sheet of regions does not animate until one is made from them", () => {
+    const sheet = regionSheet(4, 100, 100);
+    const canvas = { ...createCanvas(sheet.width, sheet.height), regions: sheet.regions };
+    expect(canvas.sequences).toEqual([]);
+    const { sequence } = newSequenceFromRegions(
+      "Walk",
+      sheet.regions.map((r) => r.id),
+    );
+    expect(sequenceKind({ ...canvas, sequences: [sequence] }, sequence)).toBe("sheet");
   });
 });

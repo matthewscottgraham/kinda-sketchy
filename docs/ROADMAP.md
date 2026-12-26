@@ -258,8 +258,8 @@ once" risk down. Still to do in 14: diagonal guides and live measurements.
 resizable and each panel foldable, with the arrangement kept on this computer and Reset Panel Layout to forget
 it. Floating panels, configurable shortcuts, full-screen preview, backgrounds and safe areas are still to do.
 
-**Added outside the milestones:** New Canvas can lay a canvas out as a sheet of frames at the size chosen, with
-a region for each frame and one sequence over them all, so an animation can be started in one step.
+**Added outside the milestones:** New Canvas can lay a canvas out as a sheet of named regions at the size chosen,
+so a sprite sheet or an icon set can be started in one step. New Sequence from Regions animates them afterwards.
 
 Milestones 11 to 14 can be done in any order. I would start with SVG.
 

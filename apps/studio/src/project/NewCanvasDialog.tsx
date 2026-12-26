@@ -79,7 +79,7 @@ const parse = (text: string) => {
 
 interface Props {
   suggestedName: string;
-  /** `regions` is how many regions the canvas is laid out for, 1 being a plain canvas. */
+  /** `regions` is how many named regions the canvas is laid out for, 1 being a plain canvas. */
   onCreate: (name: string, width: number, height: number, opaque: boolean, regions: number) => void;
   onClose: () => void;
 }
@@ -204,8 +204,8 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
           {count === null
             ? `A whole number of regions, from 1 to ${MOST_REGIONS}.`
             : sheet
-              ? `${count} regions of ${w} × ${h}, laid out ${sheet.columns} across and ${sheet.rows} down on a ` +
-                `${sheet.width} × ${sheet.height} canvas, with one sequence over them all, ready to animate.`
+              ? `${count} named regions of ${w} × ${h}, laid out ${sheet.columns} across and ${sheet.rows} down ` +
+                `on a ${sheet.width} × ${sheet.height} canvas, each exporting as its own image.`
               : "One region, so the canvas is just the size above."}
         </p>
         {(w === null || h === null) && (

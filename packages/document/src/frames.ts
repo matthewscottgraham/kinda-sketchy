@@ -217,38 +217,28 @@ export function sheetColumns(count: number, width: number, height: number): numb
 }
 
 /**
- * A canvas laid out as a sheet: `count` frames of the given size side by side, each with a region of its own
- * and all of them in one sequence. The frames abut, so what is drawn inside a box is exactly what it exports.
+ * A canvas laid out as a sheet: `count` regions of the given size side by side, each named and ready to export.
+ * The regions abut, so what is drawn inside a box is exactly what it exports. Nothing animates until a sequence
+ * is made from them.
  */
-export function frameSheet(
-  name: string,
+export function regionSheet(
   count: number,
   width: number,
   height: number,
-): { width: number; height: number; regions: Region[]; sequence: Sequence } {
+  base = "Region",
+): { width: number; height: number; regions: Region[] } {
   const n = Math.max(1, Math.round(count));
   const columns = sheetColumns(n, width, height);
   const rows = Math.ceil(n / columns);
   const regions = Array.from({ length: n }, (_, i) =>
-    createRegion(frameName(name, i + 1), {
+    createRegion(`${base} ${i + 1}`, {
       x: (i % columns) * width,
       y: Math.floor(i / columns) * height,
       width,
       height,
     }),
   );
-  return {
-    width: columns * width,
-    height: rows * height,
-    regions,
-    sequence: {
-      id: newId(),
-      name,
-      fps: DEFAULT_FPS,
-      loop: true,
-      frames: regions.map((r) => ({ id: newId(), region: r.id })),
-    },
-  };
+  return { width: columns * width, height: rows * height, regions };
 }
 
 /** Starts a sequence of frames laid out as a sheet, one frame for each region given, in order. */

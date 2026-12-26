@@ -1,4 +1,4 @@
-import { createCanvas, frameSheet, renameCanvas, renameProject } from "@kinda-sketchy/document";
+import { createCanvas, regionSheet, renameCanvas, renameProject } from "@kinda-sketchy/document";
 import type { DialogId } from "../view";
 import { NameDialog } from "./NameDialog";
 import { NewCanvasDialog } from "./NewCanvasDialog";
@@ -45,22 +45,18 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
     <NewCanvasDialog
       suggestedName={`Canvas ${number}`}
       onCreate={(canvasName, width, height, opaque, regions) => {
-        // More than one region lays the canvas out as a sheet, with one sequence over them all.
-        const sheet = regions > 1 ? frameSheet("Animation", regions, width, height) : null;
+        // More than one region lays the canvas out as a sheet of named regions, each exporting as its own image.
+        const sheet = regions > 1 ? regionSheet(regions, width, height) : null;
         const blank = createCanvas(sheet?.width ?? width, sheet?.height ?? height);
         const made = {
           ...blank,
           background: opaque ? "#ffffff" : null,
-          ...(sheet ? { regions: sheet.regions, sequences: [sheet.sequence] } : {}),
+          ...(sheet ? { regions: sheet.regions } : {}),
         };
         doc.addCanvas(made, canvasName);
         workspace.selectCanvas(made.id);
-        // A canvas made with regions opens on its sequence, so the timeline is ready to animate.
-        if (sheet?.sequence.frames[0])
-          editing.showFrame(editing.store.getState().focused, {
-            sequence: sheet.sequence.id,
-            frame: sheet.sequence.frames[0].id,
-          });
+        // A canvas made with regions opens on the first of them, so the regions list reads from the top.
+        if (sheet?.regions[0]) editing.selectRegion(editing.store.getState().focused, sheet.regions[0].id);
       }}
       onClose={onClose}
     />
