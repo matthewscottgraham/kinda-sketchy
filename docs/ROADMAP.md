@@ -261,6 +261,11 @@ it. Floating panels, configurable shortcuts, full-screen preview, backgrounds an
 **Added outside the milestones:** New Canvas can lay a canvas out as a sheet of named regions at the size chosen,
 so a sprite sheet or an icon set can be started in one step. New Sequence from Regions animates them afterwards.
 
+**Proposed, not yet decided:** groups of canvases, a region's kind as a chosen field rather than a spelled tag, and an
+Export All Canvases that writes one folder of packages with an index, so an importing app can be pointed at a project
+and file everything itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape and what is left
+to settle. Groups are the early slice of milestone 16's folders.
+
 Milestones 11 to 14 can be done in any order. I would start with SVG.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
