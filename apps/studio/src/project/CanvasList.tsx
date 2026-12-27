@@ -1,10 +1,8 @@
 // The canvases of the open project, under the groups they are in. Groups are made, renamed and emptied from here:
 // a canvas is dragged between them, or moved with its own menu.
 import {
-  addGroup,
   deleteGroup,
   moveGroup,
-  newId,
   placeCanvas,
   renameGroup,
   setCanvasGroup,
@@ -28,8 +26,8 @@ interface Props {
 
 /** Which menu is open: a canvas's, or a group's. */
 type OpenMenu = { at: HTMLElement; canvas: Id } | { at: HTMLElement; group: Id };
-/** The name dialog in use: a new group for a canvas, or a group being renamed. */
-type Naming = { canvas: Id } | { group: CanvasGroup };
+/** The group being renamed. Making one is a command, so the menu bar offers it too. */
+type Naming = { group: CanvasGroup };
 
 /** Makes a canvas. Shown in the panel's header. */
 export function NewCanvasButton({ project, commands }: { project: OpenProject; commands: Commands }) {
@@ -104,7 +102,7 @@ export function CanvasList({ project, commands, workspace, heading = true }: Pro
       disabled: readOnly,
       onSelect: () => edit(setCanvasGroup(canvas.id, undefined)),
     },
-    { label: "New Group…", disabled: readOnly, onSelect: () => setNaming({ canvas: canvas.id }) },
+    item("canvas.new-group", "New Group…"),
   ];
 
   const groupMenu = (group: CanvasGroup): MenuEntry[] => {
@@ -243,33 +241,14 @@ export function CanvasList({ project, commands, workspace, heading = true }: Pro
           />
         </Popover>
       )}
-      {naming &&
-        ("group" in naming ? (
-          <NameDialog
-            title="Rename Group"
-            name={naming.group.name}
-            onSave={(n) => edit(renameGroup(naming.group.id, n))}
-            onClose={() => setNaming(null)}
-          />
-        ) : (
-          <NameDialog
-            title="New Group"
-            action="Create"
-            name={`Group ${groups.length + 1}`}
-            onSave={(n) => {
-              const group = { id: newId(), name: n };
-              // One step, so undo takes back the group and the canvas moving into it together.
-              edit({
-                label: "Add Group",
-                change: (p) => {
-                  addGroup(group).change(p);
-                  setCanvasGroup(naming.canvas, group.id).change(p);
-                },
-              });
-            }}
-            onClose={() => setNaming(null)}
-          />
-        ))}
+      {naming && (
+        <NameDialog
+          title="Rename Group"
+          name={naming.group.name}
+          onSave={(n) => edit(renameGroup(naming.group.id, n))}
+          onClose={() => setNaming(null)}
+        />
+      )}
     </nav>
   );
 }

@@ -1,4 +1,4 @@
-import { deleteCanvas, placeCanvas } from "@kinda-sketchy/document";
+import { deleteCanvas, deleteGroup, placeCanvas, setCanvasGroup } from "@kinda-sketchy/document";
 import type { StoreApi } from "zustand/vanilla";
 import type { Workspace } from "../project/workspace";
 import { undoTyping } from "../shell/textEditing";
@@ -27,6 +27,11 @@ export function projectCommands(workspace: Workspace, view: StoreApi<View>): Com
       at: siblings.indexOf(entry),
       last: siblings.length - 1,
     };
+  };
+  /** The group the open canvas is in, for the commands that work on a whole group. */
+  const inGroup = () => {
+    const c = canvas();
+    return c?.group ? { ...c, group: c.group } : null;
   };
   /** Up puts it before the canvas above; down puts it before the one two below, or last in the group. */
   const move = (by: 1 | -1) => {
@@ -133,6 +138,37 @@ export function projectCommands(workspace: Workspace, view: StoreApi<View>): Com
         return !!c && c.at < c.last;
       },
       run: () => move(1),
+    },
+    {
+      id: "canvas.new-group",
+      title: "New Group…",
+      isEnabled: () => !!canvas(),
+      run: () => openDialog("new-group"),
+    },
+    {
+      id: "canvas.rename-group",
+      title: "Rename Group…",
+      isEnabled: () => !!inGroup(),
+      run: () => openDialog("rename-group"),
+    },
+    {
+      id: "canvas.ungroup",
+      title: "Remove from Group",
+      isEnabled: () => !!inGroup(),
+      run: () => {
+        const c = inGroup()!;
+        c.doc.editProject(setCanvasGroup(c.id, undefined));
+      },
+    },
+    {
+      id: "canvas.delete-group",
+      title: "Delete Group",
+      // The canvases of the group stay; they are left in no group.
+      isEnabled: () => !!inGroup(),
+      run: () => {
+        const c = inGroup()!;
+        c.doc.editProject(deleteGroup(c.group));
+      },
     },
     {
       id: "canvas.delete",

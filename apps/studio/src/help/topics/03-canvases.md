@@ -13,9 +13,10 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 
 Canvases can be gathered into groups, one for each character or place: Wren's portraits and her walk in one, the forest path in another. A canvas is in one group or none, and the ones in no group are listed at the top.
 
-- The button beside a canvas's name has **Move to**, which lists the groups, No Group, and **New Group…** to make one and put the canvas straight into it.
+- {canvas.new-group} makes a group and puts the open canvas straight into it. The button beside a canvas's name has the same, and a **Move to** list of the groups to send it to one that is already there.
 - Drag a canvas onto another to put it in that one's place, in that one's group. Drop it on a group's heading to add it at the end of that group, or on No Group, which appears under the list while you drag.
-- A group's own button renames it, moves it up or down, and deletes it. Deleting a group keeps its canvases and leaves them in no group.
+- {canvas.rename-group} and {canvas.ungroup} work on the group of the open canvas. A group's own button renames it, moves it up or down, and deletes it.
+- {canvas.delete-group} keeps the canvases of the group and leaves them in no group.
 - {canvas.up} and {canvas.down} move a canvas within its own group.
 
 A group is more than tidiness: an export names the group its canvas is in, so an app importing the folder can file the pictures under the right character or place. See [Exporting](export).

@@ -1,4 +1,13 @@
-import { createCanvas, regionSheet, renameCanvas, renameProject } from "@kinda-sketchy/document";
+import {
+  addGroup,
+  createCanvas,
+  newId,
+  regionSheet,
+  renameCanvas,
+  renameGroup,
+  renameProject,
+  setCanvasGroup,
+} from "@kinda-sketchy/document";
 import type { DialogId } from "../view";
 import { NameDialog } from "./NameDialog";
 import { NewCanvasDialog } from "./NewCanvasDialog";
@@ -15,7 +24,9 @@ interface Props {
 
 /** The dialogs that change the open project. */
 export function ProjectDialogs({ dialog, project: { doc, state, canvas }, workspace, editing, onClose }: Props) {
-  const { name, canvases } = state.project;
+  const { name, canvases, groups } = state.project;
+  /** The group of the open canvas, for the commands that work on it from the menu bar. */
+  const group = groups.find((g) => g.id === canvases.find((c) => c.id === canvas)?.group) ?? null;
   if (dialog === "rename-project")
     return (
       <NameDialog
@@ -33,6 +44,39 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
         title="Rename Canvas"
         name={entry.name}
         onSave={(n) => doc.editProject(renameCanvas(entry.id, n))}
+        onClose={onClose}
+      />
+    );
+  }
+  if (dialog === "new-group") {
+    if (!canvas) return null;
+    return (
+      <NameDialog
+        title="New Group"
+        action="Create"
+        name={`Group ${groups.length + 1}`}
+        onSave={(n) => {
+          const made = { id: newId(), name: n };
+          // One step, so undo takes back the group and the canvas moving into it together.
+          doc.editProject({
+            label: "Add Group",
+            change: (p) => {
+              addGroup(made).change(p);
+              setCanvasGroup(canvas, made.id).change(p);
+            },
+          });
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+  if (dialog === "rename-group") {
+    if (!group) return null;
+    return (
+      <NameDialog
+        title="Rename Group"
+        name={group.name}
+        onSave={(n) => doc.editProject(renameGroup(group.id, n))}
         onClose={onClose}
       />
     );

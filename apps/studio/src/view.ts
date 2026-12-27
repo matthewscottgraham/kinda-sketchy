@@ -8,6 +8,8 @@ export type DialogId =
   | "acknowledgements"
   | "new-canvas"
   | "rename-canvas"
+  | "new-group"
+  | "rename-group"
   | "rename-project"
   | "canvas-settings"
   | "export"
