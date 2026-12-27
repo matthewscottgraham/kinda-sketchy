@@ -13,8 +13,20 @@ import {
   type Region,
 } from "@kinda-sketchy/document";
 import { IDENTITY } from "@kinda-sketchy/geometry";
+import indexSchema from "../schema/exports-v1.json";
 import schema from "../schema/export-v2.json";
-import { checkManifest, decodePng, planExport, runExport, type ExportManifest } from "./index";
+import {
+  buildIndex,
+  checkIndex,
+  checkManifest,
+  decodePng,
+  indexText,
+  planExport,
+  planFolder,
+  runExport,
+  type ExportManifest,
+  type FolderCanvas,
+} from "./index";
 import { fakeJob } from "./testing";
 
 const SAMPLES = new URL("../samples/", import.meta.url);
@@ -119,10 +131,54 @@ async function exported(name: string, canvas: Canvas) {
   return new Map([...job.files, ["export.json", new TextEncoder().encode(result.text)]]);
 }
 
-const read = (folder: string) =>
-  new Map(
-    readdirSync(new URL(`${folder}/`, SAMPLES)).map((f) => [f, readFileSync(new URL(`${folder}/${f}`, SAMPLES))]),
+/** A whole project exported at once: a package in a group, and one in none, under an index. */
+const WREN = { id: "sample-group", name: "Wren" };
+const SAMPLE_FOLDER: readonly FolderCanvas[] = [
+  { canvas: loose(), name: "Portraits", group: WREN },
+  { canvas: atlas(), name: "Hero", group: WREN },
+  { canvas: icons(), name: "Icons" },
+];
+/** A third canvas, in no group, so the index covers both. */
+function icons(): Canvas {
+  return {
+    ...createCanvas(32, 16),
+    id: "sample-icons",
+    background: null,
+    layers: [{ ...createLayer("Art"), id: "art", objects: [rect("coin", 4, 4, 8, 8, "#e0c020")] }],
+    regions: [region("coin", "Coin", 0, 0, 16, { tags: ["ui"] }), region("empty", "Empty", 16, 0, 16)],
+    export: { profile: "images", defaultKind: "prop" },
+  };
+}
+
+/** Every file of a folder export, by its path under the folder. */
+async function exportedFolder() {
+  const plan = planFolder({ project: PROJECT, canvases: SAMPLE_FOLDER });
+  const files = new Map<string, Uint8Array>();
+  for (const p of plan.packages) {
+    const job = fakeJob();
+    const result = (await runExport(p.plan, job))!;
+    for (const [file, bytes] of job.files) files.set(`${p.path}/${file}`, bytes);
+    files.set(`${p.path}/export.json`, new TextEncoder().encode(result.text));
+  }
+  const index = buildIndex(PROJECT, plan.packages, "2026-12-27T10:04:00Z");
+  files.set("export.json", new TextEncoder().encode(indexText(index)));
+  return files;
+}
+
+/** Every file in a sample folder, by its path under that folder, so a folder of packages reads as one map. */
+function read(folder: string) {
+  const dir = new URL(`${folder}/`, SAMPLES);
+  const inside = decodeURIComponent(dir.pathname);
+  return new Map(
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => {
+        const under = e.parentPath.slice(inside.length);
+        const path = under ? `${under}/${e.name}` : e.name;
+        return [path, readFileSync(new URL(`${folder}/${path}`, SAMPLES))] as const;
+      }),
   );
+}
 
 describe("the sample packages", () => {
   for (const [folder, { name, canvas }] of Object.entries(SAMPLE_CANVASES)) {
@@ -148,6 +204,44 @@ describe("the sample packages", () => {
       expect(checkManifest(manifest, sizes)).toEqual([]);
     });
   }
+
+  it('"project" is a folder of packages with an index, and passes the checks', async () => {
+    const files = await exportedFolder();
+    if (process.env.WRITE_SAMPLES) {
+      const dir = new URL("project/", SAMPLES);
+      rmSync(dir, { recursive: true, force: true });
+      for (const [file, bytes] of files) {
+        const at = new URL(`project/${file}`, SAMPLES);
+        mkdirSync(new URL(".", at), { recursive: true });
+        writeFileSync(at, bytes);
+      }
+    }
+    const saved = read("project");
+    expect([...saved.keys()].sort()).toEqual([...files.keys()].sort());
+    for (const [file, bytes] of files) expect(new Uint8Array(saved.get(file)!), file).toEqual(bytes);
+
+    const index = JSON.parse(new TextDecoder().decode(saved.get("export.json")!));
+    const packages = [...saved.keys()].flatMap((f) =>
+      f.endsWith("/export.json") ? [f.slice(0, -"/export.json".length)] : [],
+    );
+    expect(checkIndex(index, packages)).toEqual([]);
+    // Every package in it is an ordinary export that stands on its own.
+    for (const path of packages) {
+      const manifest = JSON.parse(new TextDecoder().decode(saved.get(`${path}/export.json`)!)) as ExportManifest;
+      const sizes = new Map<string, { width: number; height: number }>();
+      for (const [file, bytes] of saved)
+        if (file.startsWith(`${path}/`) && file.endsWith(".png")) {
+          const png = await decodePng(new Uint8Array(bytes));
+          sizes.set(file.slice(path.length + 1), { width: png.width, height: png.height });
+        }
+      expect(checkManifest(manifest, sizes), path).toEqual([]);
+    }
+    // The group is named in the index and in the packages it holds, so either way in says where they belong.
+    expect(index.packages.map((p: { path: string }) => p.path)).toEqual(["Wren/Portraits", "Wren/Hero", "Icons"]);
+    const inWren = JSON.parse(new TextDecoder().decode(saved.get("Wren/Hero/export.json")!)) as ExportManifest;
+    expect(inWren.group).toEqual(WREN);
+    expect(JSON.parse(new TextDecoder().decode(saved.get("Icons/export.json")!)).group).toBeUndefined();
+  });
 
   it("cover loose images, an atlas, every kind, held frames, pivots and untrimmed regions", async () => {
     const all = await Promise.all(
@@ -184,6 +278,19 @@ describe("the schema", () => {
   >;
   const props = schema.properties as unknown as Props;
   const itemProps = (key: string) => props[key]!.items as { required: string[]; properties: Props };
+
+  it("describes every field of an index", async () => {
+    const text = new TextDecoder().decode((await exportedFolder()).get("export.json")!);
+    const index = JSON.parse(text) as Record<string, unknown>;
+    expect(indexSchema.required.sort()).toEqual(Object.keys(index).sort());
+    expect(indexSchema.properties.format.const).toBe(index.format);
+    expect(indexSchema.properties.version.const).toBe(index.version);
+    const item = indexSchema.properties.packages.items;
+    for (const entry of index.packages as Record<string, unknown>[]) {
+      expect(Object.keys(item.properties)).toEqual(expect.arrayContaining(Object.keys(entry)));
+      expect(Object.keys(entry)).toEqual(expect.arrayContaining(item.required));
+    }
+  });
 
   it("matches the format the exporter writes", async () => {
     const { name, canvas } = SAMPLE_CANVASES.atlas!;

@@ -278,6 +278,10 @@ regions + sequences -> render -> asset package -> profile -> files
 3. **Profiles** set scale, padding, naming and which kinds to include. They hold settings only.
 4. **Adapters** convert a package for one application.
 
+A whole project exports as a folder of those packages, named after the project, with a canvas folder under a folder
+for its group and an index at the top naming them all. Each package is still a package on its own, so an importing
+app can read one canvas or the lot. See [decision 0008](decisions/0008-groups-and-project-export.md).
+
 Other decisions:
 
 - IDs stay the same between exports, so re-importing updates assets in place.

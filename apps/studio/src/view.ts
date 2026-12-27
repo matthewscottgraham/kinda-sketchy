@@ -11,6 +11,7 @@ export type DialogId =
   | "rename-project"
   | "canvas-settings"
   | "export"
+  | "export-project"
   | "sequence-from-regions";
 
 export interface View {

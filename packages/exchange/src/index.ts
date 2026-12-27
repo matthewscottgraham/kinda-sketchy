@@ -31,3 +31,19 @@ export {
   type PixelRect,
 } from "./manifest";
 export { runExport, type ExportJob, type ExportResult } from "./run";
+export {
+  buildIndex,
+  checkIndex,
+  FOLDER_FORMAT,
+  FOLDER_VERSION,
+  indexText,
+  isPackagePath,
+  planFolder,
+  type ExportIndex,
+  type FolderCanvas,
+  type FolderInput,
+  type FolderPlan,
+  type IndexPackage,
+  type Named,
+  type PlannedPackage,
+} from "./folder";

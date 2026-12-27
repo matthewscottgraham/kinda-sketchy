@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/matthewscottgraham/kinda-sketchy/packages/exchange/schema/exports-v1.json",
+  "title": "Kinda Sketchy export index, version 1",
+  "description": "export.json at the top of a folder of Kinda Sketchy asset packages, written when a whole project is exported. It names each package below it; every package is an ordinary export described by export-v2.json and can be read on its own. A reader should refuse a version it does not know and ignore fields it does not know. Some checks are beyond a schema: every path it names holds a package, no folder in the export is left out of it, and no package sits inside another.",
+  "type": "object",
+  "required": ["format", "version", "project", "exported", "packages"],
+  "properties": {
+    "format": { "const": "kinda-sketchy-exports" },
+    "version": { "const": 1 },
+    "project": { "$ref": "#/$defs/named" },
+    "exported": {
+      "description": "When the export was written, as an ISO 8601 time in UTC.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z$"
+    },
+    "packages": {
+      "description": "The packages in the folder, in the order the project lists their canvases.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "canvas"],
+        "properties": {
+          "path": {
+            "description": "Folders from the top of the export, with forward slashes, such as \"Wren/Portraits\". Always inside the export folder.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[^/\\\\:][^\\\\:]*$",
+            "not": { "pattern": "(^|/)[.]{1,2}(/|$)|//|[.]/|[.]$|/$" }
+          },
+          "group": {
+            "description": "The group of canvases the package came from, such as a character or a place. Absent for a canvas in no group.",
+            "$ref": "#/$defs/named"
+          },
+          "canvas": { "$ref": "#/$defs/named" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "named": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "description": "The same between exports, so importing again updates what is there.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": { "description": "For people. Never match on it.", "type": "string" }
+      }
+    }
+  }
+}

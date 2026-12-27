@@ -261,11 +261,12 @@ it. Floating panels, configurable shortcuts, full-screen preview, backgrounds an
 **Added outside the milestones:** New Canvas can lay a canvas out as a sheet of named regions at the size chosen,
 so a sprite sheet or an icon set can be started in one step. New Sequence from Regions animates them afterwards.
 
-**Added outside the milestones, part built:** a region's kind is now a field chosen from a list rather than a tag
-that has to be spelled, with a default for the canvas that New Canvas sets from what the canvas is for; and canvases
-are gathered into groups, one for each character or place, which an export names in its package so an importing app
-can file what it reads. Still to decide, in [decision 0008](decisions/0008-groups-and-project-export.md): the Export
-All Canvases that writes one folder of packages with an index. Groups are the early slice of milestone 16's folders.
+**Added outside the milestones:** a region's kind is now a field chosen from a list rather than a tag that has to be
+spelled, with a default for the canvas that New Canvas sets from what the canvas is for; canvases are gathered into
+groups, one for each character or place; and Export All Canvases writes the whole project as one folder of packages
+with an index naming them all, so Crumbs can be pointed at a project and file every picture under the right
+character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
+Groups are the early slice of milestone 16's folders.
 
 Milestones 11 to 14 can be done in any order. I would start with SVG.
 

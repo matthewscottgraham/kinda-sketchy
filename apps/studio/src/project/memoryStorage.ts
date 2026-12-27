@@ -156,8 +156,8 @@ export function createMemoryStorage(): MemoryStorage {
     async chooseExportFolder() {
       return null;
     },
-    async beginExport(name) {
-      const folder = await this.exportFolder(name);
+    async beginExport(name, into = []) {
+      const folder = [await this.exportFolder(""), ...into, name].join("/").replace(/\/+/g, "/");
       const old = this.exported.get(folder);
       if (old) {
         const listed = new Set<string>(
@@ -183,6 +183,17 @@ export function createMemoryStorage(): MemoryStorage {
       exporting = null;
     },
     async showExport() {},
+    async beginExportFolder(name) {
+      // Nothing but the app can write here in memory, so there is nothing to refuse.
+      return this.exportFolder(name);
+    },
+    async finishExportFolder(name, index, keep) {
+      const folder = await this.exportFolder(name);
+      const kept = new Set(keep.map((k) => `${folder}/${k}`));
+      for (const path of [...this.exported.keys()])
+        if (path.startsWith(`${folder}/`) && !kept.has(path)) this.exported.delete(path);
+      this.exported.set(folder, new Map([["export.json", new TextEncoder().encode(index)]]));
+    },
     async readReference(file) {
       const data = this.pictures.get(file);
       if (!data) throw `Could not read the reference "${file}".`;

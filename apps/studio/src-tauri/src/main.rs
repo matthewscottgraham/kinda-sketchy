@@ -37,6 +37,8 @@ fn main() {
             exports::export_folder,
             exports::choose_export_folder,
             exports::begin_export,
+            exports::begin_export_folder,
+            exports::finish_export_folder,
             exports::write_export_file,
             exports::finish_export,
             exports::cancel_export,

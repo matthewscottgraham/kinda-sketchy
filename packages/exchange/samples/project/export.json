@@ -1,0 +1,11 @@
+{
+  "format": "kinda-sketchy-exports",
+  "version": 1,
+  "project": {"id":"sample-project","name":"Samples"},
+  "exported": "2026-12-27T10:04:00Z",
+  "packages": [
+    {"path":"Wren/Portraits","group":{"id":"sample-group","name":"Wren"},"canvas":{"id":"sample-loose","name":"Portraits"}},
+    {"path":"Wren/Hero","group":{"id":"sample-group","name":"Wren"},"canvas":{"id":"sample-atlas","name":"Hero"}},
+    {"path":"Icons","canvas":{"id":"sample-icons","name":"Icons"}}
+  ]
+}

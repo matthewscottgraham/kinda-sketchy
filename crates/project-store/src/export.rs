@@ -116,6 +116,100 @@ pub fn tidy_export<F: Fs>(fs: &mut F, name: &str) -> Result<()> {
     fs.sync_dir("")
 }
 
+/// The packages in a folder of exports: the folders at depth 1 or 2 that hold a list of their own. Paths are
+/// relative to `dir`, with forward slashes.
+fn packages<F: Fs>(fs: &F, dir: &str) -> Result<Vec<String>> {
+    let mut found: Vec<String> = Vec::new();
+    for path in fs.list(dir)? {
+        let rel = &path[dir.len() + 1..];
+        let Some(parent) = rel.strip_suffix(&format!("/{MANIFEST}")) else { continue };
+        if parent.matches('/').count() <= 1 {
+            found.push(parent.to_string());
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// The index as it is written, before it takes the place of the old one.
+fn staging() -> String {
+    format!(".{MANIFEST}.new")
+}
+
+/// Everything in a folder of packages that the app did not write: loose files other than the index, folders that
+/// hold no package, and files inside a package that its own list does not name.
+pub fn unlisted_in_folder<F: Fs>(fs: &F, dir: &str) -> Result<Vec<String>> {
+    let here = packages(fs, dir)?;
+    let mut foreign = Vec::new();
+    for package in &here {
+        for file in unlisted(fs, &format!("{dir}/{package}"))? {
+            foreign.push(format!("{package}/{file}"));
+        }
+    }
+    for path in fs.list(dir)? {
+        let rel = path[dir.len() + 1..].to_string();
+        if rel == MANIFEST || rel == staging() || here.iter().any(|p| rel.starts_with(&format!("{p}/"))) {
+            continue;
+        }
+        foreign.push(rel);
+    }
+    foreign.sort();
+    foreign.dedup();
+    Ok(foreign)
+}
+
+/// Checks that a folder holds nothing but packages and their index, and makes it if it is not there.
+pub fn begin_folder<F: Fs>(fs: &mut F, dir: &str) -> std::result::Result<(), ExportError> {
+    if !dir.split('/').all(is_export_name) {
+        return Err(ExportError::Io(Error::other(format!("\"{dir}\" cannot be a folder name."))));
+    }
+    if fs.has_dir(dir) {
+        // An index that was being written when the last export stopped is ours to clear away.
+        let left = format!("{dir}/{}", staging());
+        if fs.read(&left)?.is_some() {
+            fs.remove(&left)?;
+        }
+        let mut foreign = unlisted_in_folder(fs, dir)?;
+        if !foreign.is_empty() {
+            foreign.truncate(5);
+            return Err(ExportError::Foreign(foreign));
+        }
+    } else {
+        for (i, _) in dir.match_indices('/').chain(std::iter::once((dir.len(), ""))) {
+            let part = &dir[..i];
+            if !fs.has_dir(part) {
+                fs.make_dir(part)?;
+            }
+        }
+        fs.sync_dir("")?;
+    }
+    Ok(())
+}
+
+/// Writes the index of a folder of packages, then takes away the packages it does not name and any group folder
+/// left empty. The index is written last of all, so the folder is never left naming packages that are not there.
+pub fn finish_folder<F: Fs>(fs: &mut F, dir: &str, index: &[u8], keep: &[String]) -> Result<()> {
+    let here = packages(fs, dir)?;
+    for package in &here {
+        if keep.iter().any(|k| k.eq_ignore_ascii_case(package)) {
+            continue;
+        }
+        let path = format!("{dir}/{package}");
+        remove_export(fs, &path)?;
+        let _ = fs.remove_empty_dir(&path);
+    }
+    // A group folder whose canvases have all gone goes too.
+    for group in here.iter().filter_map(|p| p.split_once('/').map(|(g, _)| g.to_string())) {
+        let _ = fs.remove_empty_dir(&format!("{dir}/{group}"));
+    }
+    let list = format!("{dir}/{MANIFEST}");
+    let new = format!("{dir}/{}", staging());
+    fs.write(&new, index)?;
+    fs.sync(&new)?;
+    fs.rename(&new, &list)?;
+    fs.sync_dir(dir)
+}
+
 pub struct ExportWriter<F: Fs> {
     fs: F,
     name: String,

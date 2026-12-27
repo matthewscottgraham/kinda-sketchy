@@ -19,7 +19,10 @@ use std::time::SystemTime;
 
 pub use backup::{Pictures, back_up};
 pub use disk::Disk;
-pub use export::{ExportError, ExportWriter, MANIFEST, is_export_file, is_export_name, tidy_export};
+pub use export::{
+    ExportError, ExportWriter, MANIFEST, begin_folder, finish_folder, is_export_file, is_export_name, tidy_export,
+    unlisted_in_folder,
+};
 pub use recover::{Interrupted, Recovery, recover};
 pub use session::{Change, Files, Outcome, Session};
 

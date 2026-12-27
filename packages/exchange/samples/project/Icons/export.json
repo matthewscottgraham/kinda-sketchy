@@ -1,0 +1,17 @@
+{
+  "format": "kinda-sketchy-export",
+  "version": 2,
+  "project": {"id":"sample-project","name":"Samples"},
+  "canvas": {"id":"sample-icons","name":"Icons"},
+  "scale": 1,
+  "profile": "images",
+  "textures": [
+    {"file":"Coin.png","width":8,"height":8},
+    {"file":"Empty.png","width":1,"height":1}
+  ],
+  "assets": [
+    {"id":"coin","name":"Coin","kind":"prop","tags":["ui"],"texture":"Coin.png","rect":[0,0,8,8],"size":[16,16],"offset":[4,4]},
+    {"id":"empty","name":"Empty","kind":"prop","tags":[],"texture":"Empty.png","rect":[0,0,1,1],"size":[16,16],"offset":[0,0],"empty":true}
+  ],
+  "sequences": []
+}

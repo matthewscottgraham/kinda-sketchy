@@ -11,6 +11,8 @@ import {
 import { IDENTITY } from "@kinda-sketchy/geometry";
 import {
   buildAtlas,
+  buildIndex,
+  checkIndex,
   checkManifest,
   crop,
   decodePng,
@@ -19,14 +21,18 @@ import {
   manifestText,
   pack,
   paintedBox,
+  indexText,
   planExport,
+  planFolder,
   resolveExport,
   runExport,
   safeName,
   scopeCanvas,
   settingsFor,
   uniqueNames,
+  type ExportIndex,
   type ExportManifest,
+  type FolderCanvas,
 } from "./index";
 import { fakeJob } from "./testing";
 
@@ -575,5 +581,103 @@ describe("checking a manifest", () => {
     expect(checkManifest({ ...good(), version: 3 })).toEqual(['"version" is not 2.']);
     const sneaky = { ...good(), textures: [{ file: "../Hero-1.png", width: 32, height: 16 }] };
     expect(checkManifest(sneaky)[0]).toBe("Texture 1 needs a PNG file name and a whole width and height.");
+  });
+});
+
+describe("a folder of packages", () => {
+  const canvas = (id: string, region: string): Canvas => ({
+    ...sample(),
+    id,
+    regions: [createRegion(region, { x: 0, y: 0, width: 5, height: 5 })],
+  });
+  const wren = { id: "g1", name: "Wren" };
+  const path = { id: "g2", name: "Forest Path" };
+  const entries: FolderCanvas[] = [
+    { canvas: canvas("c1", "Face"), name: "Portraits", group: wren },
+    { canvas: canvas("c2", "Step"), name: "Walk", group: wren },
+    { canvas: canvas("c3", "Trees"), name: "Background", group: path },
+    { canvas: canvas("c4", "Coin"), name: "Icons" },
+  ];
+  const folder = (canvases: FolderCanvas[] = entries) => planFolder({ project: PROJECT, canvases });
+
+  it("puts each canvas under its group, and the ungrouped beside them", () => {
+    expect(folder().packages.map((p) => p.path)).toEqual([
+      "Wren/Portraits",
+      "Wren/Walk",
+      "Forest Path/Background",
+      "Icons",
+    ]);
+    expect(folder().packages.map((p) => p.plan.group?.name)).toEqual(["Wren", "Wren", "Forest Path", undefined]);
+  });
+
+  it("makes every folder name different, however the canvases and groups are named", () => {
+    const same: FolderCanvas[] = [
+      { canvas: canvas("c1", "A"), name: "Hero", group: wren },
+      { canvas: canvas("c2", "B"), name: "Hero", group: wren },
+      // A canvas in no group named after a group, and a name a file system would refuse.
+      { canvas: canvas("c3", "C"), name: "Wren" },
+      { canvas: canvas("c4", "D"), name: "A/B:C" },
+    ];
+    expect(folder(same).packages.map((p) => p.path)).toEqual(["Wren/Hero", "Wren/Hero-2", "Wren-2", "A-B-C"]);
+  });
+
+  it("gathers each canvas's notes once", () => {
+    const big: Canvas = {
+      ...sample(),
+      regions: [createRegion("Huge", { x: 0, y: 0, width: 20000, height: 20000 })],
+    };
+    const notes = folder([
+      { canvas: big, name: "One" },
+      { canvas: big, name: "Two" },
+    ]).notes;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain("too large to export");
+  });
+
+  it("writes an index of what was exported, one package to a line", () => {
+    const plan = folder();
+    const index = buildIndex(PROJECT, plan.packages, "2026-12-27T10:04:00Z");
+    const text = indexText(index);
+    expect(text.split("\n").filter((l) => l.includes('"path"'))).toHaveLength(4);
+    expect(JSON.parse(text)).toEqual(index);
+    expect(
+      checkIndex(
+        JSON.parse(text),
+        plan.packages.map((p) => p.path),
+      ),
+    ).toEqual([]);
+  });
+
+  it("finds an index that does not match the folder", () => {
+    const good = buildIndex(PROJECT, folder().packages, "2026-12-27T10:04:00Z");
+    expect(checkIndex(good, ["Wren/Portraits", "Wren/Walk", "Forest Path/Background"])).toEqual([
+      'The folder "icons" is missing.',
+    ]);
+    expect(checkIndex(good, [...good.packages.map((p) => p.path), "Sketches"])).toEqual([
+      'The folder "sketches" is not in the index.',
+    ]);
+  });
+
+  it("refuses an index that is wrong in itself", () => {
+    const good = buildIndex(PROJECT, folder().packages, "2026-12-27T10:04:00Z");
+    expect(checkIndex({ ...good, version: 2 })).toEqual(['"version" is not 1.']);
+    expect(checkIndex({ ...good, exported: "last Tuesday" })).toEqual(['"exported" is not a time in UTC.']);
+    const bad: ExportIndex = {
+      ...good,
+      packages: [
+        { path: "../outside", canvas: { id: "c1", name: "Out" } },
+        { path: "Wren/Portraits", canvas: { id: "c2", name: "A" } },
+        { path: "Wren/Portraits", canvas: { id: "c3", name: "B" } },
+        { path: "Wren", canvas: { id: "c2", name: "C" } },
+      ],
+    };
+    expect(checkIndex(bad)).toEqual(
+      expect.arrayContaining([
+        'Package "../outside" needs a "path" of folder names inside the export.',
+        'Package "Wren/Portraits" is listed twice.',
+        'Package "Wren" names a canvas that is listed twice.',
+        'Package "wren/portraits" is inside "wren".',
+      ]),
+    );
   });
 });

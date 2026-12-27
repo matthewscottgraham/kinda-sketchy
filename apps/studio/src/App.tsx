@@ -3,6 +3,7 @@ import { useStore, type StoreApi } from "zustand";
 import { Acknowledgements } from "./about/Acknowledgements";
 import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
 import { ExportDialog } from "./canvas/ExportDialog";
+import { ExportProjectDialog } from "./canvas/ExportProjectDialog";
 import { SequenceDialog } from "./canvas/SequenceDialog";
 import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
@@ -87,6 +88,14 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
           project={project}
           canvas={project.state.canvases[project.canvas]!}
           canvasName={project.state.project.canvases.find((c) => c.id === project.canvas)?.name ?? "Canvas"}
+          storage={workspace.exports}
+          loadKit={canvas.loadKit}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "export-project" && (
+        <ExportProjectDialog
+          project={project}
           storage={workspace.exports}
           loadKit={canvas.loadKit}
           onClose={closeDialog}

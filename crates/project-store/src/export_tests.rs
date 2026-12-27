@@ -1,8 +1,12 @@
 //! Stops an export at every step, and cuts the power at every step, and checks what is left.
 use std::collections::BTreeMap;
 
+use crate::Fs;
 use crate::sim::{Rng, Sim};
-use crate::{ExportError, ExportWriter, MANIFEST, is_export_file, is_export_name, tidy_export};
+use crate::{
+    ExportError, ExportWriter, MANIFEST, begin_folder, finish_folder, is_export_file, is_export_name,
+    tidy_export, unlisted_in_folder,
+};
 
 /// The old export is version 1, which listed images; the new one is version 2, which lists textures.
 const LIST_OLD: &str = r#"{"images": [{"file": "a.png"}, {"file": "b.png"}]}"#;
@@ -151,4 +155,104 @@ fn refuses_names_that_could_leave_the_folder() {
     assert!(writer.write("../escape.png", b"x").is_err());
     assert!(writer.write(MANIFEST, b"x").is_err());
     assert!(ExportWriter::begin(&mut Sim::of(OLD), "../up").is_err());
+}
+
+// A folder of packages: a whole project exported at once, with an index at the top naming each package below it.
+
+const INDEX: &str = r#"{"version": 1, "packages": [{"path": "Wren/Portraits"}, {"path": "Icons"}]}"#;
+/// Two packages, one in a group and one not, as a project export leaves them.
+const FOLDER: &[(&str, &str)] = &[
+    ("Forest/export.json", INDEX),
+    ("Forest/Wren/Portraits/export.json", LIST_NEW),
+    ("Forest/Wren/Portraits/a.png", "a"),
+    ("Forest/Wren/Portraits/c.png", "c"),
+    ("Forest/Icons/export.json", LIST_NEW),
+    ("Forest/Icons/a.png", "a"),
+    ("Forest/Icons/c.png", "c"),
+];
+
+fn keep(paths: &[&str]) -> Vec<String> {
+    paths.iter().map(|p| (*p).to_string()).collect()
+}
+
+#[test]
+fn takes_a_folder_of_packages_as_its_own() {
+    let mut sim = Sim::of(FOLDER);
+    assert_eq!(unlisted_in_folder(&sim, "Forest").unwrap(), Vec::<String>::new());
+    begin_folder(&mut sim, "Forest").unwrap();
+    // And makes one that is not there yet, groups and all.
+    let mut empty = Sim::of(&[("notes.txt", "not ours")]);
+    begin_folder(&mut empty, "Forest").unwrap();
+    assert!(empty.has_dir("Forest"));
+}
+
+#[test]
+fn never_replaces_a_folder_holding_anything_else() {
+    for extra in [
+        ("Forest/notes.txt", "not ours"),
+        ("Forest/Sketches/by-hand.png", "art"),
+        ("Forest/Wren/Portraits/mine.psd", "art"),
+        ("Forest/Wren/Sketches/by-hand.png", "art"),
+    ] {
+        let mut sim = Sim::of(&[FOLDER, &[extra]].concat());
+        let before = sim.files();
+        match begin_folder(&mut sim, "Forest") {
+            Err(ExportError::Foreign(found)) => assert_eq!(found, [&extra.0[7..]]),
+            _ => panic!("took a folder holding {}", extra.0),
+        }
+        assert_eq!(sim.files(), before);
+    }
+}
+
+#[test]
+fn writes_the_index_and_clears_away_packages_it_does_not_name() {
+    let mut sim = Sim::of(FOLDER);
+    begin_folder(&mut sim, "Forest").unwrap();
+    finish_folder(&mut sim, "Forest", b"new index", &keep(&["Wren/Portraits"])).unwrap();
+    let files = sim.files();
+    assert_eq!(files["Forest/export.json"], "new index");
+    assert_eq!(files["Forest/Wren/Portraits/a.png"], "a");
+    // The canvas left out is gone, and so is nothing else.
+    assert!(!files.keys().any(|f| f.starts_with("Forest/Icons")), "{files:?}");
+    assert_eq!(files.len(), 4);
+    // Nothing hidden is left behind, and the folder is still ours.
+    assert!(sim.dirs().iter().all(|d| !d.contains("/.")), "left {:?}", sim.dirs());
+    assert_eq!(unlisted_in_folder(&sim, "Forest").unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn empties_a_group_whose_canvases_have_all_gone() {
+    let mut sim = Sim::of(FOLDER);
+    finish_folder(&mut sim, "Forest", b"new index", &keep(&["Icons"])).unwrap();
+    assert!(!sim.has_dir("Forest/Wren"), "{:?}", sim.dirs());
+    assert!(sim.has_dir("Forest/Icons"));
+}
+
+#[test]
+fn an_index_cut_off_part_way_is_the_app_s_to_clear_away() {
+    let mut sim = Sim::of(&[FOLDER, &[("Forest/.export.json.new", "half written")]].concat());
+    assert_eq!(unlisted_in_folder(&sim, "Forest").unwrap(), Vec::<String>::new());
+    begin_folder(&mut sim, "Forest").unwrap();
+    assert!(!sim.files().contains_key("Forest/.export.json.new"));
+    assert_eq!(sim.files()["Forest/export.json"], INDEX);
+}
+
+#[test]
+fn a_package_of_a_folder_export_is_replaced_as_one_step() {
+    // Each package keeps the swap it has on its own: the writer is rooted at the folder holding it.
+    let mut sim = Sim::of(FOLDER);
+    let mut writer = ExportWriter::begin(&mut sim, "Forest/Wren/Portraits");
+    assert!(writer.is_err(), "a package path is not a folder name");
+    writer = ExportWriter::begin(&mut sim, "Icons");
+    drop(writer);
+    let mut inside = Sim::of(&[
+        ("Portraits/export.json", LIST_NEW),
+        ("Portraits/a.png", "old a"),
+        ("Portraits/c.png", "old c"),
+    ]);
+    let mut writer = ExportWriter::begin(&mut inside, "Portraits").unwrap();
+    writer.write("a.png", b"new a").unwrap();
+    writer.finish(LIST_NEW.as_bytes()).unwrap();
+    assert_eq!(inside.files()["Portraits/a.png"], "new a");
+    assert!(!inside.files().contains_key("Portraits/c.png"));
 }

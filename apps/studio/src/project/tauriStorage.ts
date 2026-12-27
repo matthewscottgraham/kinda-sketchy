@@ -26,11 +26,13 @@ export const tauriStorage: ProjectStorage = {
   removeReferences: (files, keep) => invoke("remove_references", { files, keep }),
   exportFolder: (name) => invoke("export_folder", { name }),
   chooseExportFolder: () => invoke("choose_export_folder"),
-  beginExport: (name) => invoke("begin_export", { name }),
+  beginExport: (name, into) => invoke("begin_export", { name, into }),
   writeExportFile: (file, png) => invoke("write_export_file", withName(file, png)),
   finishExport: (manifest) => invoke("finish_export", { manifest }),
   cancelExport: () => invoke("cancel_export"),
-  showExport: (name) => invoke("show_export", { name }),
+  showExport: (name, into) => invoke("show_export", { name, into }),
+  beginExportFolder: (name) => invoke("begin_export_folder", { name }),
+  finishExportFolder: (name, index, keep) => invoke("finish_export_folder", { name, index, keep }),
 };
 
 /** Raw bytes travel without being turned into text: the name's length as 4 bytes, the name, then the data. */

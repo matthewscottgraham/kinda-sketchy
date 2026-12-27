@@ -8,6 +8,19 @@ Every [region](regions) that is ticked becomes a picture. With no regions ticked
 
 Beside the pictures is a file called export.json. It lists each picture's name, kind, size, pivot, tags and frame timing, for apps that import them. It also names the canvas and the [group](canvases) it is in, so an app reading the folder can file everything under the right character or place by itself.
 
+## Every canvas at once
+
+{project.export} writes the whole project in one go, into a folder named after it. Each canvas becomes a folder of
+its own, under a folder for its [group](canvases) where it is in one, and each keeps its own settings, so a packed
+walk and loose backgrounds come out of the same run.
+
+Beside those folders is an export.json that names every one of them, with its group and its canvas. An app can be
+pointed at the folder and file everything itself.
+
+- A canvas with nothing to export is left out.
+- A canvas folder the index does not name, such as one for a canvas since deleted, is taken away.
+- Stopping leaves the canvases already written as they are, and the folder keeps the list it had.
+
 ## Where it goes
 
 Pictures go into a folder named after the canvas, inside the project's exports folder. Choose picks another place and Show opens it.

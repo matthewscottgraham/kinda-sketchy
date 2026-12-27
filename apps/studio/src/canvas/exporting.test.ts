@@ -1,10 +1,10 @@
 import { createCanvas, createLayer, createRegion, type Canvas, type Rectangle } from "@kinda-sketchy/document";
-import { decodePng } from "@kinda-sketchy/exchange";
+import { checkIndex, decodePng } from "@kinda-sketchy/exchange";
 import { loadCanvasKit } from "@kinda-sketchy/render/testing";
 import type { CanvasKit } from "canvaskit-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../project/memoryStorage";
-import { exportCanvas } from "./exporting";
+import { exportCanvas, exportProject } from "./exporting";
 
 let kit: CanvasKit;
 beforeAll(async () => {
@@ -139,5 +139,69 @@ describe("exporting a canvas", () => {
     const without = new Map(folder());
     await run(withPicture);
     expect(folder()).toEqual(without);
+  });
+});
+
+describe("exporting a whole project", () => {
+  const empty = (): Canvas => ({ ...createCanvas(20, 20), background: null, layers: [createLayer("Empty")] });
+
+  async function project(stopped = () => false) {
+    const storage = createMemoryStorage();
+    await storage.create("Game");
+    const canvases = [
+      { canvas: hero(), name: "Portraits", group: { id: "g1", name: "Wren" } },
+      { canvas: hero(), name: "Walk", group: { id: "g1", name: "Wren" } },
+      { canvas: hero(), name: "Icons" },
+      // Nothing drawn and no regions still exports the canvas itself; one with no assets at all is left out.
+      { canvas: { ...empty(), regions: [], export: { profile: "images", kinds: [] } }, name: "Notes" },
+    ];
+    const outcome = await exportProject({
+      kit,
+      storage,
+      project: { id: "p1", name: "Game" },
+      canvases,
+      now: "2026-12-27T10:04:00Z",
+      progress: () => {},
+      stopped,
+    });
+    const folder = "/Game/exports/Game";
+    return { storage, outcome, at: (path: string) => storage.exported.get(path ? `${folder}/${path}` : folder) };
+  }
+
+  it("writes a package for each canvas, under its group, with an index naming them", async () => {
+    const { outcome, at } = await project();
+    expect(outcome).toMatchObject({ packages: 3, written: 6, left: ["Notes"] });
+    expect([...at("Wren/Portraits")!.keys()].sort()).toEqual(["Left.png", "Right.png", "export.json"]);
+    expect(at("Wren/Walk")).toBeTruthy();
+    expect(at("Icons")).toBeTruthy();
+    expect(at("Notes")).toBeUndefined();
+    const index = JSON.parse(new TextDecoder().decode(at("")!.get("export.json")!));
+    expect(checkIndex(index, ["Wren/Portraits", "Wren/Walk", "Icons"])).toEqual([]);
+    expect(index.packages.map((p: { path: string }) => p.path)).toEqual(["Wren/Portraits", "Wren/Walk", "Icons"]);
+    // Each package says which group it came from, so it also stands on its own.
+    const manifest = JSON.parse(new TextDecoder().decode(at("Wren/Walk")!.get("export.json")!));
+    expect(manifest.group).toEqual({ id: "g1", name: "Wren" });
+  });
+
+  it("takes away a package the index no longer names", async () => {
+    const { storage, at } = await project();
+    expect(at("Icons")).toBeTruthy();
+    await exportProject({
+      kit,
+      storage,
+      project: { id: "p1", name: "Game" },
+      canvases: [{ canvas: hero(), name: "Portraits", group: { id: "g1", name: "Wren" } }],
+      now: "2026-12-27T10:05:00Z",
+      progress: () => {},
+      stopped: () => false,
+    });
+    expect(storage.exported.get("/Game/exports/Game/Icons")).toBeUndefined();
+    expect(storage.exported.get("/Game/exports/Game/Wren/Portraits")).toBeTruthy();
+  });
+
+  it("writes no index when it is stopped, so the folder still names what is there", async () => {
+    const { outcome, at } = await project(() => true);
+    expect(outcome).toBeNull();
+    expect(at("")).toBeUndefined();
   });
 });

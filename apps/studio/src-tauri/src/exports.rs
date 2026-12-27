@@ -1,11 +1,14 @@
 //! Exported images. Each canvas exports into a folder of its own inside the project's export folder, which is
 //! `exports` in the project unless the user chose another. The folder is replaced as one step (see project-store).
+//!
+//! A whole project exports into one folder of packages: a folder named after the project, holding a canvas folder
+//! for each canvas, under a folder for its group where it is in one, and an index naming them all.
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use project_store::{Disk, ExportError, ExportWriter, is_export_name, tidy_export};
+use project_store::{Disk, ExportError, ExportWriter, begin_folder, finish_folder, is_export_name, tidy_export};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -70,6 +73,24 @@ fn check_name(name: &str) -> Reply<()> {
     if is_export_name(name) { Ok(()) } else { Err(format!("\"{name}\" cannot be a folder name.")) }
 }
 
+/// The folders a package sits in, under the export folder. Each part is checked, so nothing can leave the folder.
+fn check_path(into: &[String]) -> Reply<PathBuf> {
+    let mut path = PathBuf::new();
+    for part in into {
+        check_name(part)?;
+        path.push(part);
+    }
+    Ok(path)
+}
+
+fn foreign_message(dir: &Path, files: &[String]) -> String {
+    format!(
+        "{} holds files Kinda Sketchy did not make, such as \"{}\". Move them, or choose another export folder.",
+        dir.display(),
+        files.join("\", \""),
+    )
+}
+
 /// Where a canvas exports to, for showing. Puts right anything an export that was cut off left there.
 #[tauri::command(async)]
 pub fn export_folder(app: AppHandle, projects: State<Projects>, name: String) -> Reply<String> {
@@ -91,29 +112,72 @@ pub fn choose_export_folder(app: AppHandle, projects: State<Projects>) -> Reply<
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
-/// Starts writing a canvas's images beside its export folder. An export already under way is thrown away.
+/// Starts writing a canvas's images beside its export folder, which is `into` folders down when a whole project is
+/// being exported. An export already under way is thrown away.
 #[tauri::command(async)]
-pub fn begin_export(app: AppHandle, projects: State<Projects>, exports: State<Exports>, name: String) -> Reply<()> {
+pub fn begin_export(
+    app: AppHandle,
+    projects: State<Projects>,
+    exports: State<Exports>,
+    name: String,
+    into: Option<Vec<String>>,
+) -> Reply<()> {
     check_name(&name)?;
+    let inside = check_path(&into.unwrap_or_default())?;
     if let Some(old) = exports.active().take() {
         let _ = old.cancel();
     }
-    let (dir, usual) = folder(&app, &projects)?;
+    let (root, usual) = folder(&app, &projects)?;
     if usual {
+        fs::create_dir_all(&root).map_err(|e| format!("Could not make the export folder. {e}"))?;
+    } else if !root.is_dir() {
+        return Err(format!("The export folder {} is missing. Choose another.", root.display()));
+    }
+    let dir = root.join(&inside);
+    if !dir.is_dir() {
         fs::create_dir_all(&dir).map_err(|e| format!("Could not make the export folder. {e}"))?;
-    } else if !dir.is_dir() {
-        return Err(format!("The export folder {} is missing. Choose another.", dir.display()));
     }
     let writer = ExportWriter::begin(Disk::new(&dir), &name).map_err(|e| match e {
-        ExportError::Foreign(files) => format!(
-            "{} holds files Kinda Sketchy did not make, such as \"{}\". Move them, or choose another export folder.",
-            dir.join(&name).display(),
-            files.join("\", \""),
-        ),
+        ExportError::Foreign(files) => foreign_message(&dir.join(&name), &files),
         ExportError::Io(e) => format!("Could not start the export. {e}"),
     })?;
     *exports.active() = Some(writer);
     Ok(())
+}
+
+/// Checks the folder a whole project exports into, and makes it. Returns where it is, for showing.
+#[tauri::command(async)]
+pub fn begin_export_folder(app: AppHandle, projects: State<Projects>, name: String) -> Reply<String> {
+    check_name(&name)?;
+    let (root, usual) = folder(&app, &projects)?;
+    if usual {
+        fs::create_dir_all(&root).map_err(|e| format!("Could not make the export folder. {e}"))?;
+    } else if !root.is_dir() {
+        return Err(format!("The export folder {} is missing. Choose another.", root.display()));
+    }
+    begin_folder(&mut Disk::new(&root), &name).map_err(|e| match e {
+        ExportError::Foreign(files) => foreign_message(&root.join(&name), &files),
+        ExportError::Io(e) => format!("Could not start the export. {e}"),
+    })?;
+    Ok(root.join(name).to_string_lossy().into_owned())
+}
+
+/// Writes the index of a folder of packages and takes away the packages it does not name.
+#[tauri::command(async)]
+pub fn finish_export_folder(
+    app: AppHandle,
+    projects: State<Projects>,
+    name: String,
+    index: String,
+    keep: Vec<String>,
+) -> Reply<()> {
+    check_name(&name)?;
+    for path in &keep {
+        check_path(&path.split('/').map(str::to_string).collect::<Vec<_>>())?;
+    }
+    let (root, _) = folder(&app, &projects)?;
+    finish_folder(&mut Disk::new(&root), &name, index.as_bytes(), &keep)
+        .map_err(|e| format!("Could not finish the export. {e}"))
 }
 
 /// One image: the length of its name as 4 bytes, the name, then the PNG.
@@ -146,10 +210,11 @@ pub fn cancel_export(exports: State<Exports>) -> Reply<()> {
 
 /// Opens a canvas's export folder in Finder or Explorer.
 #[tauri::command(async)]
-pub fn show_export(app: AppHandle, projects: State<Projects>, name: String) -> Reply<()> {
+pub fn show_export(app: AppHandle, projects: State<Projects>, name: String, into: Option<Vec<String>>) -> Reply<()> {
     check_name(&name)?;
+    let inside = check_path(&into.unwrap_or_default())?;
     let (dir, _) = folder(&app, &projects)?;
-    let dir = dir.join(name);
+    let dir = dir.join(inside).join(name);
     if !dir.is_dir() {
         return Err("This canvas has not been exported yet.".into());
     }

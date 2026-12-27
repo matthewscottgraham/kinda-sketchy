@@ -24,20 +24,30 @@ export interface ImportedReference {
 /**
  * Writes a canvas's exported images into a folder of its own, named for the canvas, inside the project's export
  * folder. The images go beside it first and replace the old folder in one step when the export finishes.
+ *
+ * A whole project exports into one folder of those folders, named for the project, with an index at the top. Each
+ * canvas folder is written exactly as it is on its own, `into` saying which folders it sits in.
  */
 export interface ExportStorage {
   /** Where the canvas folder `name` is, for showing. Also puts right anything an interrupted export left. */
   exportFolder(name: string): Promise<string>;
   /** Asks for another export folder for the open project. Null if the user cancels. */
   chooseExportFolder(): Promise<string | null>;
-  beginExport(name: string): Promise<void>;
+  beginExport(name: string, into?: readonly string[]): Promise<void>;
   writeExportFile(file: string, png: Uint8Array): Promise<void>;
   /** Writes the list of images and puts the new folder in place. */
   finishExport(manifest: string): Promise<void>;
   /** Throws away an export under way. The old folder is untouched. */
   cancelExport(): Promise<void>;
   /** Opens the canvas folder in Finder or Explorer. */
-  showExport(name: string): Promise<void>;
+  showExport(name: string, into?: readonly string[]): Promise<void>;
+  /**
+   * Checks the folder a whole project exports into and makes it, returning where it is. Throws if it holds anything
+   * but packages the app wrote.
+   */
+  beginExportFolder(name: string): Promise<string>;
+  /** Writes the index and takes away the packages it does not name. `keep` is each package's path in the folder. */
+  finishExportFolder(name: string, index: string, keep: readonly string[]): Promise<void>;
 }
 
 export interface ProjectStorage extends ExportStorage {

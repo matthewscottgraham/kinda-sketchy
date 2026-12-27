@@ -1,6 +1,6 @@
 # 0008: Canvas groups and project export
 
-**Status:** proposed, 27 December 2026. Steps 1 and 2 are built; what changed while building them is at the end. The project export, steps 3 and 4, is still to decide.
+**Status:** accepted and built, 27 December 2026. What changed while building it is at the end.
 
 An importing app should be able to take one folder and put everything in it where it belongs, without being told
 anything. [Decision 0007](0007-asset-package.md) got most of the way: every asset in a package carries a kind. Two
@@ -173,20 +173,21 @@ Details that need settling in the build:
 Steps 1 and 2 are worth having even if the project export is put off, because a kind that cannot be mistyped and a
 canvas list that is not flat are both wanted on their own.
 
-## To decide
+## Decided
 
-1. Kind as a field on a region, with a canvas default, and tags left as free labels.
+Settled on 27 December 2026, all as recommended:
+
+1. Kind is a field on a region, with a default for the canvas, and tags stay free labels.
 2. One level of groups, each canvas in at most one, rather than nesting or tags.
-3. `group` as an optional field in a version 2 package, with no version bump.
-4. A parent folder of packages with an index, rather than one merged package for the project.
-5. Whether a group should also reach the file name pattern as `{group}`, which would let a flat export name files
-   `Wren-Portraits-Walk 1.png`. Left out above, as the folders already carry it.
-6. Whether Export All Canvases exports every canvas or only chosen groups. Every canvas is proposed, with the kinds
-   filter doing the narrowing it already does.
+3. `group` is an optional field in a version 2 package, with no version bump.
+4. A folder of packages with an index, rather than one merged package for the project.
+5. A group does not reach the file name pattern. The folders carry it, and a flat export of one canvas has no group
+   to name.
+6. Export All Canvases exports every canvas. The kinds filter does the narrowing, canvas by canvas.
 
-## Built so far
+## Changed while building
 
-Steps 1 and 2, on 27 December 2026, as proposed. What differed:
+What differed from the proposal above, in the order it was built:
 
 - **New Canvas sets the default.** What a canvas is for, which New Canvas already asked to pick its size and
   background, now also sets the canvas's default kind: a canvas made as a Portrait exports portraits without anything
@@ -205,3 +206,25 @@ Steps 1 and 2, on 27 December 2026, as proposed. What differed:
   at the end of the group, and a No Group strip appears below the list while dragging, which is the way back out.
 - **No file format change.** `kind`, `defaultKind`, `groups` and a canvas's `group` are all fields that are left out
   when they are not used, so a project written before today reads and writes the same bytes.
+
+Steps 3 and 4, the project export:
+
+- **The folder is named after the project**, inside the export folder, so single-canvas exports stay beside it and
+  the parent check never has to tell the two apart. `exports/Forest/Wren/Portraits` is a package;
+  `exports/Portraits` is the same canvas exported on its own.
+- **A folder is the app's own when everything in it is a package.** The check does not read the old index at all: a
+  folder passes when it holds only the index, folders holding a package, and groups of those. This is simpler to
+  explain than matching against the last index, and an export stopped half way can never leave a folder the next
+  export refuses.
+- **The index is written last**, after the packages it names, to a hidden file that takes its place in one step. A
+  folder is never left naming a package that is not there, and an index left half written is cleared away by the
+  next export rather than counted as somebody else's file.
+- **Packages the new index does not name are taken away**, and a group folder left with no canvases goes with them.
+  That is what removes a canvas deleted or renamed since the last export.
+- **Stopping writes no index.** The canvases already written stay as they are, each a whole package, and the folder
+  keeps the list it had. The next export writes the index again.
+- **`exported`** is in the index: an ISO time in UTC, so an importing app can tell one export from the next without
+  comparing every file. It is the one field whose value is not the same twice, so samples pass it in.
+- **A canvas with nothing to export is left out** rather than written as an empty folder, and the dialog says how
+  many were left out.
+- **One renderer for the whole run**, rather than one for each canvas, since it is the expensive thing to make.

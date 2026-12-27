@@ -96,6 +96,13 @@ export function projectCommands(workspace: Workspace, view: StoreApi<View>): Com
       run: () => void workspace.cleanUpReferences(),
     },
     {
+      id: "project.export",
+      title: "Export All Canvases…",
+      group: "File",
+      isEnabled: () => (project()?.state.project.canvases.length ?? 0) > 0,
+      run: () => openDialog("export-project"),
+    },
+    {
       id: "project.close",
       title: "Close Project",
       shortcut: "Mod+Shift+W",

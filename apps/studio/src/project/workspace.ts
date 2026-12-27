@@ -386,11 +386,13 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
         });
         return chosen;
       },
-      beginExport: (name) => storage.beginExport(name),
+      beginExport: (name, into) => storage.beginExport(name, into),
       writeExportFile: (file, png) => storage.writeExportFile(file, png),
       finishExport: (manifest) => storage.finishExport(manifest),
       cancelExport: () => storage.cancelExport(),
-      showExport: (name) => storage.showExport(name),
+      showExport: (name, into) => storage.showExport(name, into),
+      beginExportFolder: (name) => storage.beginExportFolder(name),
+      finishExportFolder: (name, index, keep) => storage.finishExportFolder(name, index, keep),
     },
     selectCanvas: (id) => change({ canvas: id }),
     answer(answer) {
