@@ -3,6 +3,11 @@ import { expect, it } from "vitest";
 import {
   addObject,
   boundsOf,
+  deleteGroup,
+  moveGroup,
+  placeCanvas,
+  renameGroup,
+  setCanvasGroup,
   createCanvas,
   deleteObjects,
   findObject,
@@ -14,6 +19,7 @@ import {
   ungroup,
   type Canvas,
   type Group,
+  type Project,
   type Rectangle,
 } from "./index";
 import { applyEdit, redoStep, startHistory, undoStep, type Edit } from "./history";
@@ -161,4 +167,62 @@ it("keeps a long drag as small as one move, and undoes it to where it began", ()
   // Moving something else in the same gesture still keeps both.
   const both = applyEdit(h, moveObjects([{ ...place, id: "b" }], 1, 1), 51, "drag");
   expect(undoStep(both).value).toEqual(get());
+});
+
+/** A project listing canvases A to D, with the groups given. */
+const projectWith = (groups: { id: string; name: string }[], of: Record<string, string> = {}) => {
+  let project: Project = {
+    id: "p1",
+    name: "Forest",
+    colorSpace: "srgb",
+    groups,
+    canvases: ["A", "B", "C", "D"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      ...(of[name] ? { group: of[name] } : {}),
+    })),
+    palettes: [],
+  };
+  return {
+    run: (edit: Edit<Project>) => void (project = applyEdit(startHistory(project), edit, 1).value),
+    rows: () => project.canvases.map((c) => `${c.name}${c.group ? `:${c.group}` : ""}`),
+    groups: () => project.groups.map((g) => g.name),
+  };
+};
+
+it("moves a canvas into a group, beside the ones already in it", () => {
+  const p = projectWith([{ id: "g1", name: "Wren" }], { B: "g1" });
+  p.run(setCanvasGroup("d", "g1"));
+  expect(p.rows()).toEqual(["A", "B:g1", "D:g1", "C"]);
+  // Already there: nothing moves.
+  p.run(setCanvasGroup("d", "g1"));
+  expect(p.rows()).toEqual(["A", "B:g1", "D:g1", "C"]);
+  p.run(setCanvasGroup("b", undefined));
+  expect(p.rows()).toEqual(["A", "D:g1", "C", "B"]);
+});
+
+it("places a canvas before another, taking that one's group", () => {
+  const p = projectWith([{ id: "g1", name: "Wren" }], { C: "g1", D: "g1" });
+  p.run(placeCanvas("a", "d", "g1"));
+  expect(p.rows()).toEqual(["B", "C:g1", "A:g1", "D:g1"]);
+  // Null puts it last in the group.
+  p.run(placeCanvas("c", null, "g1"));
+  expect(p.rows()).toEqual(["B", "A:g1", "D:g1", "C:g1"]);
+});
+
+it("keeps the canvases of a group that is deleted, in no group", () => {
+  const p = projectWith(
+    [
+      { id: "g1", name: "Wren" },
+      { id: "g2", name: "Forest Path" },
+    ],
+    { A: "g1", B: "g2", C: "g1" },
+  );
+  p.run(moveGroup("g2", 0));
+  expect(p.groups()).toEqual(["Forest Path", "Wren"]);
+  p.run(renameGroup("g1", "Wren the Hunter"));
+  expect(p.groups()).toEqual(["Forest Path", "Wren the Hunter"]);
+  p.run(deleteGroup("g1"));
+  expect(p.groups()).toEqual(["Forest Path"]);
+  expect(p.rows()).toEqual(["A", "B:g2", "C", "D"]);
 });

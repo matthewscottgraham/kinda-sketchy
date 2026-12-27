@@ -42,7 +42,7 @@ export function createRegion(name: string, box: { x: number; y: number; width: n
 }
 
 export const createProject = (name: string): DocumentState => ({
-  project: { id: newId(), name, colorSpace: "srgb", canvases: [], palettes: [] },
+  project: { id: newId(), name, colorSpace: "srgb", groups: [], canvases: [], palettes: [] },
   canvases: {},
 });
 

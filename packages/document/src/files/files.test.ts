@@ -116,6 +116,59 @@ describe("project files", () => {
     ).toContain('"kinds" is not valid');
   });
 
+  it("read a region's kind and a canvas's default kind back as they were", () => {
+    const state = randomState(3);
+    const [id, canvas] = Object.entries(state.canvases).find(([, c]) => c.regions.length)!;
+    const regions = canvas.regions.map((r, i) => (i === 0 ? { ...r, kind: "background" as const } : r));
+    const changed = {
+      ...state,
+      canvases: {
+        ...state.canvases,
+        [id]: { ...canvas, regions, export: { profile: "images", defaultKind: "prop" as const } },
+      },
+    };
+    const { files } = writeProject(changed);
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.canvases[id]!.regions[0]!.kind).toBe("background");
+    expect(read.state.canvases[id]!.export.defaultKind).toBe("prop");
+    // A region of no kind of its own writes no "kind" field at all.
+    expect(read.state.canvases[id]!.regions[1]).toEqual(canvas.regions[1]);
+    const bad = edit(files, "canvas.json", (t) => t.replace('"kind":"background"', '"kind":"dragon"'));
+    expect(
+      readProject(bad)
+        .problems.map((p) => p.message)
+        .join(),
+    ).toContain('"kind" is not valid');
+  });
+
+  it("read canvas groups back as they were, and write no field when there are none", () => {
+    const state = randomState(3);
+    const grouped = {
+      ...state,
+      project: {
+        ...state.project,
+        groups: [
+          { id: "g3x01", name: "Wren" },
+          { id: "g3x02", name: "Forest Path" },
+        ],
+        canvases: state.project.canvases.map((c, i) => (i === 0 ? { ...c, group: "g3x02" } : c)),
+      },
+    };
+    const { files } = writeProject(grouped);
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.project.groups).toEqual(grouped.project.groups);
+    expect(read.state.project.canvases[0]!.group).toBe("g3x02");
+    expect(read.state.project.canvases.slice(1).every((c) => c.group === undefined)).toBe(true);
+    // A project with no groups says nothing about them.
+    expect(writeProject(state).files.get("project.json")).not.toContain("groups");
+    // A damaged project.json is refused outright, as it is for every other field in it.
+    expect(() =>
+      readProject(edit(files, "project.json", (t) => t.replace('"group":"g3x02"', '"group":"not an id"'))),
+    ).toThrow('"group" is not valid');
+  });
+
   it("read a perspective back as it was, and leave the field out when there is none", () => {
     const state = randomState(3);
     const first = Object.values(state.canvases)[0]!;

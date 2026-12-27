@@ -187,6 +187,50 @@
   display: flex;
   gap: 2px;
 }
+.canvas-row.dragging {
+  opacity: 0.5;
+}
+.canvas-row.drop-over,
+.canvas-group-header.drop-over,
+.canvas-drop-out.drop-over {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.canvas-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 5px;
+}
+.canvas-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.canvas-group-count {
+  font-size: 11px;
+  color: var(--muted);
+}
+.canvas-group > .plain-list,
+.canvas-group-empty {
+  padding-left: 10px;
+}
+.canvas-group-empty {
+  margin: 2px 0 4px;
+}
+.canvas-drop-out {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 .start {
   width: min(520px, calc(100vw - 48px));

@@ -229,6 +229,28 @@ describe("planning", () => {
     expect(some.notes).toContain("2 regions are left out by the kinds chosen.");
   });
 
+  it("takes a region's own kind first, then a tag, then the canvas's default", () => {
+    const [face, walk, tree, sky] = ["Face", "Walk", "Tree", "Sky"].map((n) =>
+      createRegion(n, { x: 0, y: 0, width: 5, height: 5 }),
+    );
+    const c: Canvas = {
+      ...sample(),
+      // "Face" is a portrait by its own field, whatever its tag says.
+      regions: [{ ...face!, kind: "portrait", tags: ["prop"] }, { ...walk!, tags: ["prop"] }, tree!, sky!],
+      sequences: [{ id: "s", name: "Walk", fps: 12, loop: true, frames: [{ id: "f", region: sky!.id }] }],
+      export: { profile: "images", defaultKind: "background" },
+    };
+    // The default reaches the regions with no kind and no tag, and a sequence no longer makes its frames sprites.
+    expect(plan("C", c).assets.map((a) => a.kind)).toEqual(["portrait", "prop", "background", "background"]);
+  });
+
+  it("names the group the canvas is in, and leaves the field out when it is in none", () => {
+    const c: Canvas = { ...sample(), regions: [createRegion("Hero", { x: 0, y: 0, width: 5, height: 5 })] };
+    expect(plan("C", c).group).toBeUndefined();
+    const grouped = planExport({ project: PROJECT, group: { id: "g1", name: "Wren" }, canvasName: "C", canvas: c });
+    expect(grouped.group).toEqual({ id: "g1", name: "Wren" });
+  });
+
   it("notes regions that are too large or draw nothing", () => {
     const c: Canvas = {
       ...sample(),
@@ -402,6 +424,21 @@ describe("running", () => {
     expect(checkManifest(manifest)).toEqual([]);
   });
 
+  it("writes the group above the canvas, and nothing when there is none", async () => {
+    const c = { ...sample(), regions: [createRegion("A", { x: 0, y: 0, width: 5, height: 5 })] };
+    const grouped = (await runExport(
+      planExport({ project: PROJECT, group: { id: "g1", name: "Wren" }, canvasName: "Hero", canvas: c }),
+      fakeJob(),
+    ))!;
+    expect(grouped.manifest.group).toEqual({ id: "g1", name: "Wren" });
+    const lines = grouped.text.split("\n").map((l) => l.trim());
+    const line = (key: string) => lines.findIndex((l) => l.startsWith(`"${key}":`));
+    expect(line("group")).toBe(line("project") + 1);
+    expect(line("canvas")).toBe(line("group") + 1);
+    expect(checkManifest(JSON.parse(grouped.text))).toEqual([]);
+    expect((await run("Hero", c))!.text).not.toContain('"group"');
+  });
+
   it("writes a manifest that reads as JSON with one asset to a line", async () => {
     const c = { ...sample(), regions: [createRegion("A", { x: 0, y: 0, width: 5, height: 5 })] };
     const result = (await run('Hero "1"', c))!;
@@ -502,6 +539,11 @@ describe("checking a manifest", () => {
   const files = new Map([["Hero-1.png", { width: 32, height: 16 }]]);
 
   it("passes a good one, with its files", () => expect(checkManifest(good(), files)).toEqual([]));
+
+  it("takes a group, and refuses one with no name", () => {
+    expect(checkManifest({ ...good(), group: { id: "g1", name: "Wren" } }, files)).toEqual([]);
+    expect(checkManifest({ ...good(), group: { id: "g1" } }, files)).toEqual(['"group" needs an "id" and a "name".']);
+  });
 
   it("finds overlaps, parts outside the texture, unknown assets and missing or extra files", () => {
     const m = good();

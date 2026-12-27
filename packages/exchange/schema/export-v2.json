@@ -9,6 +9,10 @@
     "format": { "const": "kinda-sketchy-export" },
     "version": { "const": 2 },
     "project": { "$ref": "#/$defs/named" },
+    "group": {
+      "description": "The group of canvases this one is in, such as a character or a place. Absent when it is in none.",
+      "$ref": "#/$defs/named"
+    },
     "canvas": { "$ref": "#/$defs/named" },
     "scale": { "description": "Image pixels for each canvas pixel.", "type": "number", "exclusiveMinimum": 0 },
     "profile": { "description": "The export profile used, such as \"images\" or \"sprites\".", "type": "string" },

@@ -19,6 +19,7 @@ import {
   type ResolvedExport,
 } from "@kinda-sketchy/exchange";
 import { Dialog } from "@kinda-sketchy/ui";
+import { KIND_NAMES } from "./assetKinds";
 import type { CanvasKit } from "canvaskit-wasm";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ExportStorage } from "../project/storage";
@@ -42,13 +43,6 @@ type Status =
 
 const SHOWN = 8;
 const ATLAS_SIZES = [512, 1024, 2048, 4096, 8192];
-const KIND_NAMES: Record<AssetKind, string> = {
-  portrait: "Portraits",
-  sprite: "Sprites",
-  prop: "Props",
-  background: "Backgrounds",
-  image: "Images",
-};
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 export function ExportDialog({ project, canvas, canvasName, storage, loadKit, onClose }: Props) {
@@ -64,9 +58,22 @@ export function ExportDialog({ project, canvas, canvasName, storage, loadKit, on
     [project.state.project.id, project.state.project.name],
   );
   const resolved = resolveExport(settings);
+  /** The group the canvas is in, which the package names so an importing app can file what it reads. */
+  const groupId = project.state.project.canvases.find((c) => c.id === canvas.id)?.group;
+  const groupName = project.state.project.groups.find((g) => g.id === groupId)?.name;
+  const group = useMemo(
+    () => (groupId !== undefined && groupName !== undefined ? { id: groupId, name: groupName } : undefined),
+    [groupId, groupName],
+  );
   const plan = useMemo(
-    () => planExport({ project: projectInfo, canvasName, canvas: { ...canvas, export: settings } }),
-    [canvas, canvasName, settings, projectInfo],
+    () =>
+      planExport({
+        project: projectInfo,
+        ...(group ? { group } : {}),
+        canvasName,
+        canvas: { ...canvas, export: settings },
+      }),
+    [canvas, canvasName, settings, projectInfo, group],
   );
   const changed = Object.keys(settings).some((k) => k !== "profile" && k !== "extra");
   const working = status.kind === "working";
@@ -95,6 +102,7 @@ export function ExportDialog({ project, canvas, canvasName, storage, loadKit, on
         kit,
         storage,
         project: projectInfo,
+        ...(group ? { group } : {}),
         canvasName,
         canvas: { ...canvas, export: settings },
         progress: (done, total) => setStatus({ kind: "working", done, total }),
@@ -293,8 +301,23 @@ export function ExportDialog({ project, canvas, canvasName, storage, loadKit, on
               </label>
             ))}
           </div>
+          <label className="select-field">
+            Regions set to Automatic are
+            <select
+              value={resolved.defaultKind ?? ""}
+              onChange={(e) => change({ defaultKind: (e.target.value || null) as AssetKind | null })}
+            >
+              <option value="">Sprites in a sequence, images elsewhere</option>
+              {ASSET_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_NAMES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="hint">
-            A region's kind comes from a tag named after it. Otherwise frames are sprites and the rest are images.
+            A region set to a kind of its own keeps it. The Regions panel sets one region at a time, and shows what
+            Automatic gives it.
           </p>
         </fieldset>
         <div className="export-plan" aria-live="polite">

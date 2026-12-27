@@ -52,6 +52,8 @@ export interface ExportManifest {
   readonly format: typeof FORMAT;
   readonly version: typeof VERSION;
   readonly project: { readonly id: string; readonly name: string };
+  /** The group of canvases this one is in, such as a character or a place. Left out when it is in none. */
+  readonly group?: { readonly id: string; readonly name: string };
   readonly canvas: { readonly id: string; readonly name: string };
   readonly scale: number;
   readonly profile: string;
@@ -68,6 +70,7 @@ export function manifestText(m: ExportManifest): string {
     `"format": ${JSON.stringify(m.format)}`,
     `"version": ${m.version}`,
     `"project": ${JSON.stringify(m.project)}`,
+    ...(m.group ? [`"group": ${JSON.stringify(m.group)}`] : []),
     `"canvas": ${JSON.stringify(m.canvas)}`,
     `"scale": ${m.scale}`,
     `"profile": ${JSON.stringify(m.profile)}`,
@@ -108,6 +111,8 @@ export function checkManifest(json: unknown, files?: ReadonlyMap<string, { width
   for (const key of ["project", "canvas"])
     if (!isObject(json[key]) || !isText((json[key] as Json).id) || !isText((json[key] as Json).name))
       say(`"${key}" needs an "id" and a "name".`);
+  if (json.group !== undefined && (!isObject(json.group) || !isText(json.group.id) || !isText(json.group.name)))
+    say(`"group" needs an "id" and a "name".`);
   if (!isNumber(json.scale) || json.scale <= 0) say(`"scale" is not a number above 0.`);
   if (!isText(json.profile)) say(`"profile" is not text.`);
 

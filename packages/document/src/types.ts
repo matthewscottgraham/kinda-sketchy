@@ -282,6 +282,10 @@ export const DEFAULT_RAYS = 12;
 export const RAYS_MIN = 3;
 export const RAYS_MAX = 72;
 
+/** What an exported asset is for. See docs/decisions/0007-asset-package.md. */
+export type AssetKind = "portrait" | "sprite" | "prop" | "background" | "image";
+export const ASSET_KINDS: readonly AssetKind[] = ["portrait", "sprite", "prop", "background", "image"];
+
 /** A point measured from a region's top left, in canvas pixels. */
 export interface RegionPoint {
   readonly x: number;
@@ -296,6 +300,8 @@ export interface Region {
   readonly id: Id;
   readonly name: string;
   readonly tags: readonly string[];
+  /** What the asset is for. Missing works it out: a kind tag, the canvas's default, then sprite or image. */
+  readonly kind?: AssetKind;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -310,10 +316,6 @@ export interface Region {
   readonly include: boolean;
   readonly extra?: Extra;
 }
-
-/** What an exported asset is for. See docs/decisions/0007-asset-package.md. */
-export type AssetKind = "portrait" | "sprite" | "prop" | "background" | "image";
-export const ASSET_KINDS: readonly AssetKind[] = ["portrait", "sprite", "prop", "background", "image"];
 
 /**
  * How a canvas exports: a profile, and any of its settings changed for this canvas. Kept with the canvas so that
@@ -340,6 +342,8 @@ export interface ExportSettings {
   readonly powerOfTwo?: boolean;
   /** The kinds of asset to export. */
   readonly kinds?: readonly AssetKind[];
+  /** The kind a region of no kind of its own takes, instead of sprite or image. */
+  readonly defaultKind?: AssetKind;
   readonly extra?: Extra;
 }
 
@@ -390,10 +394,22 @@ export interface Canvas {
   readonly extra?: Extra;
 }
 
+/**
+ * Canvases of one subject, such as a character or a place. A group holds no canvases itself: a canvas names the
+ * group it is in, so moving one is a change to that canvas's entry alone.
+ */
+export interface CanvasGroup {
+  readonly id: Id;
+  readonly name: string;
+  readonly extra?: Extra;
+}
+
 /** A canvas as the project lists it. The name is here so that the list has its own undo. */
 export interface CanvasEntry {
   readonly id: Id;
   readonly name: string;
+  /** The group it is in. Missing means it is in none. */
+  readonly group?: Id;
   readonly extra?: Extra;
 }
 
@@ -421,6 +437,8 @@ export interface Project {
   readonly id: Id;
   readonly name: string;
   readonly colorSpace: "srgb";
+  /** In the order they are shown. Canvases in no group are shown above them all. */
+  readonly groups: readonly CanvasGroup[];
   readonly canvases: readonly CanvasEntry[];
   readonly palettes: readonly Palette[];
   readonly extra?: Extra;

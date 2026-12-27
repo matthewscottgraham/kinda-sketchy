@@ -1,4 +1,5 @@
 import { sheetColumns } from "@kinda-sketchy/document";
+import type { AssetKind } from "@kinda-sketchy/document";
 import { Dialog } from "@kinda-sketchy/ui";
 import { useState } from "react";
 
@@ -13,6 +14,8 @@ export interface CanvasKind {
   height: number;
   /** A scene or a tile starts on white. Anything meant to sit over the game starts see-through. */
   opaque: boolean;
+  /** What its regions export as, where the choice says. A tile and an icon are plain images. */
+  asset: AssetKind | null;
   note: string;
 }
 
@@ -23,6 +26,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 1920,
     height: 1080,
     opaque: true,
+    asset: "background",
     note: "A whole scene for the game to play out in front of.",
   },
   {
@@ -31,6 +35,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 768,
     height: 1024,
     opaque: false,
+    asset: "portrait",
     note: "A character, head and shoulders or head to toe.",
   },
   {
@@ -39,6 +44,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 512,
     height: 512,
     opaque: false,
+    asset: "sprite",
     note: "A character or an effect, usually drawn as frames to animate.",
   },
   {
@@ -47,6 +53,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 512,
     height: 512,
     opaque: false,
+    asset: "prop",
     note: "An object in the world, such as a crate, a tree or a weapon.",
   },
   {
@@ -55,6 +62,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 256,
     height: 256,
     opaque: true,
+    asset: null,
     note: "A piece of ground or wall meant to sit beside copies of itself.",
   },
   {
@@ -63,6 +71,7 @@ export const CANVAS_KINDS: readonly CanvasKind[] = [
     width: 128,
     height: 128,
     opaque: false,
+    asset: null,
     note: "A small picture for the interface, such as an item or a button.",
   },
 ];
@@ -80,7 +89,15 @@ const parse = (text: string) => {
 interface Props {
   suggestedName: string;
   /** `regions` is how many named regions the canvas is laid out for, 1 being a plain canvas. */
-  onCreate: (name: string, width: number, height: number, opaque: boolean, regions: number) => void;
+  onCreate: (made: {
+    name: string;
+    width: number;
+    height: number;
+    opaque: boolean;
+    regions: number;
+    /** What the canvas's regions export as, or null to work it out from each region. */
+    kind: AssetKind | null;
+  }) => void;
   onClose: () => void;
 }
 
@@ -106,7 +123,14 @@ export function NewCanvasDialog({ suggestedName, onCreate, onClose }: Props) {
   const ready = name.trim() !== "" && w !== null && h !== null && count !== null && !tooBig;
   const create = () => {
     if (!ready) return;
-    onCreate(name.trim(), w, h, kind?.opaque ?? true, count);
+    onCreate({
+      name: name.trim(),
+      width: w,
+      height: h,
+      opaque: kind?.opaque ?? true,
+      regions: count,
+      kind: kind?.asset ?? null,
+    });
     onClose();
   };
   // Typing a size of your own leaves the kind behind, so the choices never say something untrue.

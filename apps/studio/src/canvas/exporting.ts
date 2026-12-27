@@ -27,13 +27,14 @@ export async function exportCanvas(options: {
   kit: CanvasKit;
   storage: ExportStorage;
   project: { id: string; name: string };
+  group?: { id: string; name: string };
   canvasName: string;
   canvas: Canvas;
   progress(done: number, total: number): void;
   stopped(): boolean;
 }): Promise<ExportOutcome | null> {
-  const { kit, storage, canvas, canvasName, project } = options;
-  const plan: ExportPlan = planExport({ project, canvasName, canvas });
+  const { kit, storage, canvas, canvasName, project, group } = options;
+  const plan: ExportPlan = planExport({ project, ...(group ? { group } : {}), canvasName, canvas });
   const surface = kit.MakeSurface(1, 1);
   if (!surface) throw "Could not start drawing the export.";
   const renderer = createRenderer(kit, surface);

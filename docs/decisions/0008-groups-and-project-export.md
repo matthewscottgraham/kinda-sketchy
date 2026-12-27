@@ -1,6 +1,6 @@
 # 0008: Canvas groups and project export
 
-**Status:** proposed, 27 December 2026. To be decided before building.
+**Status:** proposed, 27 December 2026. Steps 1 and 2 are built; what changed while building them is at the end. The project export, steps 3 and 4, is still to decide.
 
 An importing app should be able to take one folder and put everything in it where it belongs, without being told
 anything. [Decision 0007](0007-asset-package.md) got most of the way: every asset in a package carries a kind. Two
@@ -183,3 +183,25 @@ canvas list that is not flat are both wanted on their own.
    `Wren-Portraits-Walk 1.png`. Left out above, as the folders already carry it.
 6. Whether Export All Canvases exports every canvas or only chosen groups. Every canvas is proposed, with the kinds
    filter doing the narrowing it already does.
+
+## Built so far
+
+Steps 1 and 2, on 27 December 2026, as proposed. What differed:
+
+- **New Canvas sets the default.** What a canvas is for, which New Canvas already asked to pick its size and
+  background, now also sets the canvas's default kind: a canvas made as a Portrait exports portraits without anything
+  else being touched. A tile and an icon set none, so their regions stay plain images.
+- **The default kind is an export setting**, resolved through profiles like the rest, so it is set in the Export
+  dialog beside the kinds filter. The Regions panel shows what it gives, as "Automatic (portrait)", rather than
+  setting it in two places.
+- **Groups are edited in the canvas list**, not through commands. A canvas's own menu has Move to, which lists the
+  groups, No Group and New Group…; a group's heading has Rename, Move Up, Move Down and Delete. Only Move Canvas Up
+  and Move Canvas Down changed as commands, and they now move a canvas within its own group, which is what the list
+  shows.
+- **One flat list of canvases, still.** A canvas names its group, and the list is kept in the order the panel draws,
+  so a group is a heading rather than a container. Nothing has to be moved when a group goes, and a canvas naming a
+  group that is gone is simply shown with the ungrouped ones.
+- **Dragging** a canvas onto another puts it in that one's place and that one's group. A group's heading takes a drop
+  at the end of the group, and a No Group strip appears below the list while dragging, which is the way back out.
+- **No file format change.** `kind`, `defaultKind`, `groups` and a canvas's `group` are all fields that are left out
+  when they are not used, so a project written before today reads and writes the same bytes.

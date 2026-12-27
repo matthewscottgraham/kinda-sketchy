@@ -15,6 +15,7 @@ import {
   type AssetKind,
   type Canvas,
   type CanvasEntry,
+  type CanvasGroup,
   type ExportSettings,
   type Guide,
   type Id,
@@ -125,7 +126,7 @@ const symmetryFrom = (json: unknown): Symmetry | null => {
   };
 };
 
-const REGION = ["id", "name", "x", "y", "width", "height", "pivot", "tags", "scope", "trim", "include"];
+const REGION = ["id", "name", "x", "y", "width", "height", "pivot", "tags", "kind", "scope", "trim", "include"];
 const regionTo = (r: Region): Json => ({
   id: r.id,
   name: r.name,
@@ -135,11 +136,13 @@ const regionTo = (r: Region): Json => ({
   height: r.height,
   pivot: r.pivot ? [px(r.pivot.x), px(r.pivot.y)] : undefined,
   tags: r.tags.length ? r.tags : undefined,
+  kind: r.kind,
   scope: r.scope,
   trim: r.trim || undefined,
   include: r.include ? undefined : false,
   ...r.extra,
 });
+const isAssetKind = (v: unknown): v is AssetKind => ASSET_KINDS.includes(v as AssetKind);
 const whole = (v: unknown): v is number => Number.isInteger(v);
 const wholeSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 const pair = (v: unknown): v is [number, number] => is.list(v) && v.length === 2 && v.every(is.number);
@@ -151,6 +154,7 @@ const regionFrom = (json: unknown): Region => {
     id: field(json, "id", isId),
     name: field(json, "name", is.text),
     tags: field(json, "tags", texts, []),
+    ...(json.kind === undefined ? {} : { kind: field(json, "kind", isAssetKind) }),
     x: field(json, "x", whole),
     y: field(json, "y", whole),
     width: field(json, "width", wholeSize),
@@ -212,6 +216,7 @@ const EXPORT = [
   "extrude",
   "powerOfTwo",
   "kinds",
+  "defaultKind",
 ];
 const exportTo = (e: ExportSettings): Json | undefined => {
   const json = {
@@ -225,6 +230,7 @@ const exportTo = (e: ExportSettings): Json | undefined => {
     extrude: e.extrude,
     powerOfTwo: e.powerOfTwo,
     kinds: e.kinds,
+    defaultKind: e.defaultKind,
     ...e.extra,
   };
   return Object.values(json).some((v) => v !== undefined) ? json : undefined;
@@ -248,6 +254,7 @@ const exportFrom = (json: unknown): ExportSettings => {
     ...optional(json, "extrude", wholeOrZero),
     ...optional(json, "powerOfTwo", is.flag),
     ...optional(json, "kinds", kinds),
+    ...optional(json, "defaultKind", isAssetKind),
     ...extraOf(json, EXPORT),
   };
 };
@@ -299,7 +306,8 @@ export const projectTo = (p: Project, version: number): Json => ({
   id: p.id,
   name: p.name,
   colorSpace: p.colorSpace,
-  canvases: p.canvases.map((c) => ({ id: c.id, name: c.name, ...c.extra })),
+  groups: p.groups.length ? p.groups.map((g) => ({ id: g.id, name: g.name, ...g.extra })) : undefined,
+  canvases: p.canvases.map((c) => ({ id: c.id, name: c.name, group: c.group, ...c.extra })),
   palettes: p.palettes.length ? p.palettes.map((x) => x.id) : undefined,
   ...p.extra,
 });
@@ -308,13 +316,22 @@ export const projectFrom = (json: Json): Project & { paletteIds: readonly Id[] }
   id: field(json, "id", isId),
   name: field(json, "name", is.text),
   colorSpace: field(json, "colorSpace", (v): v is "srgb" => v === "srgb"),
+  groups: field(json, "groups", is.list, []).map((g): CanvasGroup => {
+    if (!isRecord(g)) throw new ShapeError('"groups" is not valid');
+    return { id: field(g, "id", isId), name: field(g, "name", is.text), ...extraOf(g, ["id", "name"]) };
+  }),
   canvases: field(json, "canvases", is.list).map((c): CanvasEntry => {
     if (!isRecord(c)) throw new ShapeError('"canvases" is not valid');
-    return { id: field(c, "id", isId), name: field(c, "name", is.text), ...extraOf(c, ["id", "name"]) };
+    return {
+      id: field(c, "id", isId),
+      name: field(c, "name", is.text),
+      ...(c.group === undefined ? {} : { group: field(c, "group", isId) }),
+      ...extraOf(c, ["id", "name", "group"]),
+    };
   }),
   palettes: [],
   paletteIds: field(json, "palettes", (v): v is Id[] => Array.isArray(v) && v.every(isId), []),
-  ...extraOf(json, ["version", "id", "name", "colorSpace", "canvases", "palettes"]),
+  ...extraOf(json, ["version", "id", "name", "colorSpace", "groups", "canvases", "palettes"]),
 });
 
 const swatchTo = (s: Swatch) => (s.name === undefined ? [s.colour] : [s.colour, s.name]);

@@ -132,6 +132,7 @@ export async function runExport(plan: ExportPlan, job: ExportJob): Promise<Expor
     format: FORMAT,
     version: VERSION,
     project: plan.project,
+    ...(plan.group ? { group: plan.group } : {}),
     canvas: plan.canvas,
     scale: settings.scale,
     profile: settings.profile,

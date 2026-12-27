@@ -14,6 +14,8 @@ export interface ResolvedExport {
   readonly extrude: number;
   readonly powerOfTwo: boolean;
   readonly kinds: readonly AssetKind[];
+  /** The kind a region of no kind of its own takes, or null to work it out from the region. */
+  readonly defaultKind: AssetKind | null;
 }
 
 export interface Profile extends ResolvedExport {
@@ -34,6 +36,7 @@ const IMAGES: Profile = {
   extrude: 1,
   powerOfTwo: false,
   kinds: ASSET_KINDS,
+  defaultKind: null,
 };
 
 export const PROFILES: readonly Profile[] = [
@@ -50,7 +53,18 @@ export const PROFILES: readonly Profile[] = [
 /** The profile a canvas names, or Images for a name this version does not know. */
 export const profileOf = (id: string): Profile => PROFILES.find((p) => p.profile === id) ?? IMAGES;
 
-const KEYS = ["scale", "pattern", "byLayer", "atlas", "maxSize", "padding", "extrude", "powerOfTwo", "kinds"] as const;
+const KEYS = [
+  "scale",
+  "pattern",
+  "byLayer",
+  "atlas",
+  "maxSize",
+  "padding",
+  "extrude",
+  "powerOfTwo",
+  "kinds",
+  "defaultKind",
+] as const;
 type Key = (typeof KEYS)[number];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

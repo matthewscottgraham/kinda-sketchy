@@ -55,6 +55,7 @@ export interface PlannedSequence {
 
 export interface ExportPlan {
   readonly project: { readonly id: Id; readonly name: string };
+  readonly group?: { readonly id: Id; readonly name: string };
   readonly canvas: { readonly id: Id; readonly name: string };
   readonly settings: ResolvedExport;
   readonly assets: readonly PlannedAsset[];
@@ -71,18 +72,25 @@ export const imageSize = (box: Box, scale: number) => ({
   height: Math.max(1, Math.round(box.height * scale)),
 });
 
-/** A tag named after a kind sets it. Otherwise a region in a sequence is a sprite, and any other is an image. */
-export function kindOf(region: Region, inSequence: boolean): AssetKind {
-  return ASSET_KINDS.find((k) => region.tags.includes(k)) ?? (inSequence ? "sprite" : "image");
+/**
+ * The region's own kind, then a tag named after a kind, then the canvas's default. With none of those, a region in a
+ * sequence is a sprite and any other is an image.
+ */
+export function kindOf(region: Region, inSequence: boolean, fallback: AssetKind | null = null): AssetKind {
+  return (
+    region.kind ?? ASSET_KINDS.find((k) => region.tags.includes(k)) ?? fallback ?? (inSequence ? "sprite" : "image")
+  );
 }
 
 export interface PlanInput {
   project: { id: Id; name: string };
+  /** The group the canvas is in, for an app that files what it imports by subject. Left out when it is in none. */
+  group?: { id: Id; name: string };
   canvasName: string;
   canvas: Canvas;
 }
 
-export function planExport({ project, canvasName, canvas }: PlanInput): ExportPlan {
+export function planExport({ project, group, canvasName, canvas }: PlanInput): ExportPlan {
   const settings = resolveExport(canvas.export);
   const { scale, pattern, byLayer } = settings;
   const notes: string[] = [];
@@ -106,7 +114,7 @@ export function planExport({ project, canvasName, canvas }: PlanInput): ExportPl
   const drafts: (Omit<PlannedAsset, "file"> & { fileName: string })[] = [];
   let left = 0;
   regions.forEach((region, index) => {
-    const kind = kindOf(region, inSequence.has(region.id));
+    const kind = kindOf(region, inSequence.has(region.id), settings.defaultKind);
     if (!settings.kinds.includes(kind)) return void left++;
     const { width, height } = imageSize(region, scale);
     if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) {
@@ -184,5 +192,14 @@ export function planExport({ project, canvasName, canvas }: PlanInput): ExportPl
       })),
     };
   });
-  return { project, canvas: { id: canvas.id, name: canvasName }, settings, assets, sequences, pictureName, notes };
+  return {
+    project,
+    ...(group ? { group } : {}),
+    canvas: { id: canvas.id, name: canvasName },
+    settings,
+    assets,
+    sequences,
+    pictureName,
+    notes,
+  };
 }

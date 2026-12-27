@@ -238,7 +238,7 @@ function forestPath(): Canvas {
         { opacity: 1 },
       ),
     ],
-    regions: [{ ...createRegion("Forest Path", { x: 0, y: 0, width: w, height: h }), tags: ["background"] }],
+    regions: [{ ...createRegion("Forest Path", { x: 0, y: 0, width: w, height: h }), kind: "background" as const }],
   };
 }
 
@@ -311,7 +311,7 @@ function wren(): Canvas {
         path([smooth([352, 504], [20, 10]), smooth([416, 504], [20, -10]), smooth([384, 520], [-20, 0])], "#b06a52"),
       ]),
     ],
-    regions: [{ ...createRegion("Wren", { x: 40, y: 120, width: 688, height: 904 }), tags: ["portrait"] }],
+    regions: [{ ...createRegion("Wren", { x: 40, y: 120, width: 688, height: 904 }), kind: "portrait" as const }],
   };
 }
 
@@ -383,7 +383,7 @@ function props(): Canvas {
     layers: [layer("Props", made)],
     regions: names.map((name, i) => ({
       ...createRegion(name, { x: at(i) + 48, y: 56, width: 160, height: 160 }),
-      tags: ["prop"],
+      kind: "prop" as const,
       trim: true,
       pivot: { x: 80, y: 152 },
     })),
@@ -423,7 +423,7 @@ function spark(): Canvas {
   const sheet = layer("Spark", groups);
   const regions = groups.map((g, i) => ({
     ...createRegion(`Spark ${i + 1}`, { x: 0, y: 0, width: 512, height: 512 }),
-    tags: ["sprite"],
+    kind: "sprite" as const,
     scope: [g.id],
   }));
   const sequence: Sequence = {

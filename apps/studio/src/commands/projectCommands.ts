@@ -1,4 +1,4 @@
-import { deleteCanvas, moveCanvas } from "@kinda-sketchy/document";
+import { deleteCanvas, placeCanvas } from "@kinda-sketchy/document";
 import type { StoreApi } from "zustand/vanilla";
 import type { Workspace } from "../project/workspace";
 import { undoTyping } from "../shell/textEditing";
@@ -10,17 +10,29 @@ export function projectCommands(workspace: Workspace, view: StoreApi<View>): Com
   const openDialog = (dialog: DialogId) => view.setState({ dialog });
 
   const { free, project, editable } = createGuards(workspace, view);
-  /** The open canvas and where it is in the list. */
+  /** The open canvas, and where it sits among the canvases of its own group, which is how the list shows it. */
   const canvas = () => {
     const open = editable();
-    const at = open?.state.project.canvases.findIndex((c) => c.id === open.canvas) ?? -1;
-    return open && at >= 0
-      ? { doc: open.doc, id: open.canvas!, at, last: open.state.project.canvases.length - 1 }
-      : null;
+    if (!open?.canvas) return null;
+    const { groups, canvases } = open.state.project;
+    const entry = canvases.find((c) => c.id === open.canvas);
+    if (!entry) return null;
+    const group = groups.some((g) => g.id === entry.group) ? entry.group : undefined;
+    const siblings = canvases.filter((c) => (groups.some((g) => g.id === c.group) ? c.group : undefined) === group);
+    return {
+      doc: open.doc,
+      id: entry.id,
+      group,
+      siblings,
+      at: siblings.indexOf(entry),
+      last: siblings.length - 1,
+    };
   };
+  /** Up puts it before the canvas above; down puts it before the one two below, or last in the group. */
   const move = (by: 1 | -1) => {
     const c = canvas()!;
-    c.doc.editProject(moveCanvas(c.id, c.at + by));
+    const before = by === -1 ? c.siblings[c.at - 1] : c.siblings[c.at + 2];
+    c.doc.editProject(placeCanvas(c.id, before?.id ?? null, c.group));
   };
 
   /** While typing, undo belongs to the text box. */

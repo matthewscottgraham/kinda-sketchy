@@ -1,16 +1,20 @@
 // The regions of the canvas on screen: the named parts that export as images. Here they can be picked, renamed,
 // placed exactly, given a pivot, tags and a scope, and switched in or out of the export.
 import {
+  ASSET_KINDS,
   changeRegion,
   deleteRegions,
   newId,
+  type AssetKind,
   type Canvas,
   type Edit,
   type Id,
   type Region,
   type SceneObject,
 } from "@kinda-sketchy/document";
+import { kindOf, resolveExport } from "@kinda-sketchy/exchange";
 import { Segmented, TrashIcon } from "@kinda-sketchy/ui";
+import { KIND_LABELS } from "./assetKinds";
 import { useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { Commands } from "../commands/commands";
@@ -72,6 +76,10 @@ export function RegionsPanel({ project, editing, commands }: Props) {
   const readOnly = project.readOnly !== null;
   if (!canvas) return null;
   const picked = canvas.regions.find((r) => r.id === pane?.region) ?? null;
+  const inSequence = (id: Id) => canvas.sequences.some((s) => s.frames.some((f) => f.region === id));
+  /** What a region of no kind of its own would export as. */
+  const automatic = (r: Region) =>
+    kindOf({ ...r, kind: undefined }, inSequence(r.id), resolveExport(canvas.export).defaultKind);
   const edit = (e: Edit<Canvas>, g?: string) => !readOnly && project.doc.editCanvas(canvas.id, e, g);
   const change = (label: string, id: Id, fn: (r: RegionDraft) => void, g?: string) =>
     edit(changeRegion(label, id, fn), g);
@@ -266,6 +274,25 @@ export function RegionsPanel({ project, editing, commands }: Props) {
               </>
             )}
           </div>
+          <label className="select-field">
+            Kind
+            <select
+              value={picked.kind ?? ""}
+              disabled={readOnly}
+              onChange={(e) => {
+                const kind = e.target.value as AssetKind | "";
+                change("Change Kind", picked.id, (d) => void (kind === "" ? delete d.kind : (d.kind = kind)));
+              }}
+            >
+              <option value="">Automatic ({KIND_LABELS[automatic(picked)].toLowerCase()})</option>
+              {ASSET_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="hint">What the region is for, so an app importing the export knows where it belongs.</p>
           <CommitField
             label="Tags"
             value={picked.tags.join(", ")}

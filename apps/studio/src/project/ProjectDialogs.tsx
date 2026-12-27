@@ -44,7 +44,7 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
   return (
     <NewCanvasDialog
       suggestedName={`Canvas ${number}`}
-      onCreate={(canvasName, width, height, opaque, regions) => {
+      onCreate={({ name: canvasName, width, height, opaque, regions, kind }) => {
         // More than one region lays the canvas out as a sheet of named regions, each exporting as its own image.
         const sheet = regions > 1 ? regionSheet(regions, width, height) : null;
         const blank = createCanvas(sheet?.width ?? width, sheet?.height ?? height);
@@ -52,6 +52,8 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
           ...blank,
           background: opaque ? "#ffffff" : null,
           ...(sheet ? { regions: sheet.regions } : {}),
+          // What the canvas is for becomes the kind its regions export as, so an export says so without more work.
+          ...(kind ? { export: { ...blank.export, defaultKind: kind } } : {}),
         };
         doc.addCanvas(made, canvasName);
         workspace.selectCanvas(made.id);

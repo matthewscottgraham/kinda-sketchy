@@ -6,7 +6,7 @@ Choose {canvas.export}. Each canvas remembers its own settings.
 
 Every [region](regions) that is ticked becomes a picture. With no regions ticked, the whole canvas becomes one. References are never included.
 
-Beside the pictures is a file called export.json. It lists each picture's name, size, pivot, tags and frame timing, for apps that import them.
+Beside the pictures is a file called export.json. It lists each picture's name, kind, size, pivot, tags and frame timing, for apps that import them. It also names the canvas and the [group](canvases) it is in, so an app reading the folder can file everything under the right character or place by itself.
 
 ## Where it goes
 
@@ -27,4 +27,5 @@ You can change any setting after picking a profile. Use Profile Settings puts th
 - **One image for each layer** exports the layers of a region apart.
 - **File names** is a pattern. `{region}` is replaced by the region's name, and so on.
 - **Padding** and **Edge** leave space around each picture in an atlas, so that neighbours do not show at the edges.
-- The kinds at the bottom limit the export to portraits, sprites and so on.
+- The kinds limit the export to portraits, sprites and so on. They leave the others out of the folder altogether.
+- **Regions set to Automatic are** sets what this canvas's regions export as when they are set to Automatic, which is how a canvas of backgrounds is said once rather than region by region. A new canvas takes it from what it is for. Any region can still be set to a kind of its own in the [Regions](regions) panel.

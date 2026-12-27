@@ -8,6 +8,7 @@ import { clearMirrors } from "./mirror";
 import type {
   Canvas,
   CanvasEntry,
+  CanvasGroup,
   ExportSettings,
   Group,
   Guide,
@@ -51,6 +52,60 @@ export const moveCanvas = (id: Id, to: number): Edit<Project> => ({
 export const deleteCanvas = (id: Id): Edit<Project> => ({
   label: "Delete Canvas",
   change: (p) => void cutOut(p.canvases, id),
+});
+
+/** Where a group's canvases end, so one moved into it lands beside the rest. */
+const endOfGroup = (list: CanvasEntry[], group: Id | undefined) => {
+  const last = list.map((c) => c.group).lastIndexOf(group);
+  return last < 0 ? list.length : last + 1;
+};
+
+export const addGroup = (group: CanvasGroup, at?: number): Edit<Project> => ({
+  label: "Add Group",
+  change: (p) => void p.groups.splice(at ?? p.groups.length, 0, group as Draft<CanvasGroup>),
+});
+export const renameGroup = (id: Id, name: string): Edit<Project> => ({
+  label: "Rename Group",
+  change: (p) => void (find(p.groups, id).name = name),
+});
+export const moveGroup = (id: Id, to: number): Edit<Project> => ({
+  label: "Move Group",
+  change: (p) => {
+    const from = p.groups.findIndex((g) => g.id === id);
+    if (from !== to) p.groups.splice(to, 0, cutOut(p.groups, id));
+  },
+});
+/** The group goes. Its canvases stay, in no group, in the order they were in. */
+export const deleteGroup = (id: Id): Edit<Project> => ({
+  label: "Delete Group",
+  change: (p) => {
+    cutOut(p.groups, id);
+    for (const c of p.canvases) if (c.group === id) delete c.group;
+  },
+});
+/**
+ * Puts a canvas in a group, or in none, and at a place in it: before the canvas `before`, or last in the group when
+ * that is null. The list stays in the order the canvas list shows, so one place covers both.
+ */
+const place = (p: Draft<Project>, id: Id, before: Id | null, group: Id | undefined) => {
+  const entry = find(p.canvases, id);
+  if (group === undefined) delete entry.group;
+  else entry.group = group;
+  const moved = cutOut(p.canvases, id);
+  const at = before === null ? endOfGroup(p.canvases, group) : p.canvases.findIndex((c) => c.id === before);
+  p.canvases.splice(at < 0 ? p.canvases.length : at, 0, moved);
+};
+
+export const placeCanvas = (id: Id, before: Id | null, group: Id | undefined): Edit<Project> => ({
+  label: "Move Canvas",
+  change: (p) => place(p, id, before, group),
+});
+/** Moves a canvas into a group, or out of every group, and sets it beside that group's other canvases. */
+export const setCanvasGroup = (id: Id, group: Id | undefined): Edit<Project> => ({
+  label: group === undefined ? "Remove from Group" : "Move Canvas to Group",
+  change: (p) => {
+    if (find(p.canvases, id).group !== group) place(p, id, null, group);
+  },
 });
 
 /** Adds a layer at a place in the list, or on top. */

@@ -291,6 +291,9 @@ export function randomState(seed: number): DocumentState {
       id: id("p"),
       name: `Project ${seed}`,
       colorSpace: "srgb",
+      // Groups are left out for the same reason as perspective: the saved sample of version 1 has none. They have
+      // round-trip tests of their own in files.test.ts.
+      groups: [],
       canvases: canvases.map((c, i) => ({ id: c.id, name: `Canvas ${i + 1}` })),
       palettes,
     },

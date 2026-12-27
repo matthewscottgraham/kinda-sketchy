@@ -274,7 +274,7 @@ regions + sequences -> render -> asset package -> profile -> files
 ```
 
 1. **Core exporters** produce images, SVG and atlases.
-2. **The asset package** is the export folder: its PNGs and `export.json` at version 2, listing each asset's ID, name, kind, picture and rectangle, untrimmed size, trim offset and pivot, and sequences with frame durations. See [decision 0007](decisions/0007-asset-package.md).
+2. **The asset package** is the export folder: its PNGs and `export.json` at version 2, listing each asset's ID, name, kind, picture and rectangle, untrimmed size, trim offset and pivot, and sequences with frame durations. It also names the group of canvases it came from, where the canvas is in one, so an importing app can file a character's portraits and walk together. See [decision 0007](decisions/0007-asset-package.md) and [decision 0008](decisions/0008-groups-and-project-export.md).
 3. **Profiles** set scale, padding, naming and which kinds to include. They hold settings only.
 4. **Adapters** convert a package for one application.
 
