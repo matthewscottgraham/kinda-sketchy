@@ -136,5 +136,5 @@ What differed from the proposal above, in the order it was built:
   the one preset that needs them half done, so there was nothing to be gained by splitting the two.
 - **The size refusal names the size it came to**, rather than talking about regions. The old wording only knew about
   a count of regions, and a character's canvas is refused for the length of a row.
-- **The marketing screenshots are not regenerated.** The scene shows the dialog as it first opens, which is the five
-  choices, and needs no change beyond its comment. The PNGs in `docs/screenshots` still show the old dialog.
+- **The marketing screenshot shows the dialog as it first opens**, which is the five choices, rather than a preset
+  part filled in. The scene needed no change beyond its comment, and the PNGs are regenerated.
