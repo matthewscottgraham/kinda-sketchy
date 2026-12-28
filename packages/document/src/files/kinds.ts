@@ -80,14 +80,24 @@ const paintFrom = (json: Json): Paint => ({
 });
 const box = (json: Json) => ({ width: field(json, "width", is.size), height: field(json, "height", is.size) });
 
-/** Nodes are the bulk of a stroke, so each is a plain row of numbers in this order. */
+/**
+ * Nodes are the bulk of a stroke, so each is a plain row of numbers in this order. A ninth number is the
+ * opacity, left off where the point is as solid as the brush, which is nearly always.
+ */
 const NODE = ["x", "y", "inX", "inY", "outX", "outY", "pressure", "width"] as const;
-const nodeTo = (n: StrokeNode) => NODE.map((k, i) => (i < 6 ? px(n[k]) : fine(n[k])));
+const nodeTo = (n: StrokeNode) => {
+  const row = NODE.map((k, i) => (i < 6 ? px(n[k]) : fine(n[k])));
+  return n.opacity === undefined || n.opacity >= 1 ? row : [...row, fine(n.opacity)];
+};
 function nodeFrom(row: unknown): StrokeNode {
-  if (!is.list(row) || row.length !== NODE.length || !row.every(is.number))
+  const faint = is.list(row) && row.length === NODE.length + 1;
+  if (!is.list(row) || (row.length !== NODE.length && !faint) || !row.every(is.number))
     throw new ShapeError('"nodes" is not valid');
-  const [x, y, inX, inY, outX, outY, pressure, width] = row as number[];
-  return { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY!, pressure: pressure!, width: width! };
+  const [x, y, inX, inY, outX, outY, pressure, width, opacity] = row as number[];
+  const node = { x: x!, y: y!, inX: inX!, inY: inY!, outX: outX!, outY: outY!, pressure: pressure!, width: width! };
+  if (!faint) return node;
+  if (!(opacity! >= 0 && opacity! <= 1)) throw new ShapeError('"nodes" is not valid');
+  return { ...node, opacity: opacity! };
 }
 /** Outline points are written the same way, without pressure and width. */
 const POINT = ["x", "y", "inX", "inY", "outX", "outY"] as const;

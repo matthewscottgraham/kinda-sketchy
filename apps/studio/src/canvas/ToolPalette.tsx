@@ -8,8 +8,8 @@ import {
   EyedropperIcon,
   FillIcon,
   GradientIcon,
+  OpacityIcon,
   WidthIcon,
-  HandIcon,
   LassoIcon,
   LineIcon,
   NudgeIcon,
@@ -33,6 +33,7 @@ const ICONS: Record<string, ReactNode> = {
   brush: <BrushIcon />,
   eraser: <EraserIcon />,
   width: <WidthIcon />,
+  opacity: <OpacityIcon />,
   nudge: <NudgeIcon />,
   eyedropper: <EyedropperIcon />,
   gradient: <GradientIcon />,
@@ -42,7 +43,6 @@ const ICONS: Record<string, ReactNode> = {
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
   line: <LineIcon />,
-  hand: <HandIcon />,
 };
 
 /** Arrow keys move between the tools, so Tab passes them in one step. Both axes, as the strip may be turned. */

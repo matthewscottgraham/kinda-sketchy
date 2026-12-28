@@ -15,9 +15,9 @@ Choose {tool.point} and click a shape to see its points.
 
 - Drag a point to move it. Drag its handles to change the curve.
 - Hold {key:alt} while dragging a handle to move it apart from the other one.
-- Double-click a point to switch between a corner and a curve.
+- {point.corner} and {point.curve} set what the picked points are, and the Tool options panel offers both. Double-clicking a point switches it between the two.
 - Double-click the outline to add a point.
 - Hold {key:shift} and click, or drag a box, to pick several points.
 - {edit.delete} removes the picked points. The arrow keys move them.
 
-Strokes have no points to edit. Use {tool.width}, or {stroke.outline} first.
+Strokes have no points to edit. Use {tool.width} and {tool.opacity}, or {stroke.outline} first.

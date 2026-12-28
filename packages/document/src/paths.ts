@@ -106,29 +106,39 @@ export function moveHandle(n: PathNode, side: "in" | "out", to: Point, free: boo
   return { ...n, outX: dx, outY: dy, ...(mirror && { inX: mirror.x, inY: mirror.y }) };
 }
 
+/** Pulls a point's handles in, so the line meets it in a sharp corner. */
+export function asCorner(nodes: readonly PathNode[], indexes: readonly number[]): PathNode[] {
+  const picked = new Set(indexes);
+  return nodes.map((n, i) => (picked.has(i) ? { ...n, inX: 0, inY: 0, outX: 0, outY: 0 } : n));
+}
+
+/** Lays a point's handles along the line between its neighbours, so the line curves through it. */
+export function asCurve(nodes: readonly PathNode[], indexes: readonly number[], closed: boolean): PathNode[] {
+  const picked = new Set(indexes);
+  const at = (i: number) =>
+    nodes[closed ? (i + nodes.length) % nodes.length : Math.max(0, Math.min(nodes.length - 1, i))]!;
+  return nodes.map((n, index) => {
+    if (!picked.has(index)) return n;
+    const [before, after] = [at(index - 1), at(index + 1)];
+    const [dx, dy] = [after.x - before.x, after.y - before.y];
+    const length = Math.hypot(dx, dy) || 1;
+    const reach = (p: Point) => Math.hypot(p.x - n.x, p.y - n.y) / 3;
+    const [ux, uy] = [dx / length, dy / length];
+    return {
+      ...n,
+      inX: -ux * reach(before),
+      inY: -uy * reach(before),
+      outX: ux * reach(after),
+      outY: uy * reach(after),
+    };
+  });
+}
+
 /** A sharp corner becomes smooth, with handles along the line between its neighbours; a smooth point becomes sharp. */
 export function toggleSmooth(nodes: readonly PathNode[], index: number, closed: boolean): PathNode[] {
   const n = nodes[index]!;
-  const list = [...nodes];
-  if (n.inX || n.inY || n.outX || n.outY) {
-    list[index] = { ...n, inX: 0, inY: 0, outX: 0, outY: 0 };
-    return list;
-  }
-  const at = (i: number) =>
-    nodes[closed ? (i + nodes.length) % nodes.length : Math.max(0, Math.min(nodes.length - 1, i))]!;
-  const [before, after] = [at(index - 1), at(index + 1)];
-  const [dx, dy] = [after.x - before.x, after.y - before.y];
-  const length = Math.hypot(dx, dy) || 1;
-  const reach = (p: Point) => Math.hypot(p.x - n.x, p.y - n.y) / 3;
-  const [ux, uy] = [dx / length, dy / length];
-  list[index] = {
-    ...n,
-    inX: -ux * reach(before),
-    inY: -uy * reach(before),
-    outX: ux * reach(after),
-    outY: uy * reach(after),
-  };
-  return list;
+  const sharp = !(n.inX || n.inY || n.outX || n.outY);
+  return sharp ? asCurve(nodes, [index], closed) : asCorner(nodes, [index]);
 }
 
 /** Adds a point on the segment that starts at `index`, a fraction `t` along it, without changing the curve. */

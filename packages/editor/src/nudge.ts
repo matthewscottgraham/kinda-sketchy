@@ -1,14 +1,20 @@
 // The nudge brush. Dragging it pushes nearby lines along with the pointer, hardest in the middle of the ring and
 // fading to nothing at its edge, so lines bend instead of jumping. Lines with no points under the ring are given
 // some, as a line fitted to two points has nothing to bend. It works on the layer new strokes go into, so other
-// layers are safe.
+// layers are safe. Shapes bend as strokes do: one becomes an outline of points the first time it is pushed, the
+// same as editing its points by hand.
 import { insertNode } from "@kinda-sketchy/brushes";
 import {
+  isEditable,
   newId,
   replaceObject,
+  splitAt,
+  toPathShape,
   type Canvas,
   type Edit,
   type Id,
+  type PathNode,
+  type PathShape,
   type SceneObject,
   type Stroke,
   type StrokeNode,
@@ -39,14 +45,20 @@ function toSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
 
-/** Every stroke that can be changed, however deeply it is grouped, with where it sits on the canvas. */
-function strokesIn(objects: readonly SceneObject[], parent: Matrix): { stroke: Stroke; matrix: Matrix }[] {
-  const found: { stroke: Stroke; matrix: Matrix }[] = [];
+/** A line that can be bent: a stroke, or a shape seen as the outline of points it would become. */
+type Bendable = { object: Stroke | PathShape; matrix: Matrix };
+
+/** Everything that can be bent, however deeply it is grouped, with where it sits on the canvas. */
+function bendablesIn(objects: readonly SceneObject[], parent: Matrix): Bendable[] {
+  const found: Bendable[] = [];
   for (const o of objects) {
-    if (o.type !== "stroke" && o.type !== "group") continue;
+    if (o.type === "unknown" || o.type === "reference") continue;
     if (!o.visible || o.locked) continue;
-    if (o.type === "stroke") found.push({ stroke: o, matrix: multiply(parent, o.transform) });
-    else found.push(...strokesIn(o.children, multiply(parent, o.transform)));
+    const matrix = multiply(parent, o.transform);
+    if (o.type === "group") found.push(...bendablesIn(o.children, matrix));
+    else if (o.type === "stroke") found.push({ object: o, matrix });
+    // A shape becomes an outline of points the first time it is pushed, as editing its points by hand does.
+    else if (isEditable(o)) found.push({ object: toPathShape(o), matrix });
   }
   return found;
 }
@@ -58,11 +70,11 @@ const MOST_POINTS = 2000;
 /** Places along a piece of line that are looked at to tell whether it runs through the ring. */
 const LOOKS = 6;
 
-const tip = (n: StrokeNode, side: "in" | "out"): Point =>
+const tip = (n: PathNode, side: "in" | "out"): Point =>
   side === "in" ? { x: n.x + n.inX, y: n.y + n.inY } : { x: n.x + n.outX, y: n.y + n.outY };
 
 /** Whether the piece of line between two points comes within `radius` of the drag. */
-function pieceNear(from: StrokeNode, to: StrokeNode, matrix: Matrix, a: Point, b: Point, radius: number): boolean {
+function pieceNear(from: PathNode, to: PathNode, matrix: Matrix, a: Point, b: Point, radius: number): boolean {
   for (let k = 0; k <= LOOKS; k++) {
     const at = cubicAt(from, tip(from, "out"), tip(to, "in"), to, k / LOOKS);
     if (toSegment(apply(matrix, at), a, b) < radius) return true;
@@ -74,19 +86,20 @@ function pieceNear(from: StrokeNode, to: StrokeNode, matrix: Matrix, a: Point, b
  * Splits the pieces of line running through the ring until they are short enough to bend, without changing the
  * shape. A stroke fitted to two points has nothing under the ring to push, so it would otherwise not move.
  */
-function withPoints(
-  nodes: readonly StrokeNode[],
+function withPoints<T extends PathNode>(
+  nodes: readonly T[],
   matrix: Matrix,
   a: Point,
   b: Point,
   radius: number,
-): readonly StrokeNode[] {
+  split: (nodes: readonly T[], index: number, t: number) => readonly T[],
+): readonly T[] {
   const apart = Math.max(1, radius * SPACING);
   let now = nodes;
   for (let i = 0; i < now.length - 1 && now.length < MOST_POINTS;) {
     const [from, to] = [apply(matrix, now[i]!), apply(matrix, now[i + 1]!)];
     if (Math.hypot(to.x - from.x, to.y - from.y) > apart && pieceNear(now[i]!, now[i + 1]!, matrix, a, b, radius))
-      now = insertNode(now, i, 0.5).nodes;
+      now = split(now, i, 0.5);
     else i++;
   }
   return now;
@@ -108,12 +121,17 @@ export function nudgeStrokes(
   const strength = Math.min(1, Math.max(0, choice.strength));
   // A long jump between two moves is walked in short steps, so a quick drag bends a line as a slow one does.
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, radius / 2)));
-  const moved: Stroke[] = [];
-  for (const { stroke, matrix } of strokesIn(layer.objects, IDENTITY)) {
-    // Turning a canvas distance into one inside the stroke leaves out the move, so only the scale and turn count.
+  const moved: (Stroke | PathShape)[] = [];
+  for (const { object, matrix } of bendablesIn(layer.objects, IDENTITY)) {
+    // Turning a canvas distance into one inside the object leaves out the move, so only the scale and turn count.
     const back = invert([matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]);
     if (!back) continue;
-    let nodes = stroke.nodes;
+    // A stroke's points carry a width and a pressure the splitter must keep; an outline's do not.
+    const split =
+      object.type === "stroke"
+        ? (list: readonly StrokeNode[], i: number, t: number) => insertNode(list, i, t).nodes
+        : (list: readonly PathNode[], i: number, t: number) => splitAt(list, i, t);
+    let nodes: readonly PathNode[] = object.nodes;
     let touched = false;
     for (let step = 0; step < steps; step++) {
       const from = { x: a.x + (dx * step) / steps, y: a.y + (dy * step) / steps };
@@ -126,7 +144,7 @@ export function nudgeStrokes(
         return apply(back, { x: (dx * weight) / steps, y: (dy * weight) / steps });
       };
       // Each point and each of its handles follows by its own share, so the curve eases out rather than kinking.
-      nodes = withPoints(nodes, matrix, from, to, radius).map((n) => {
+      nodes = withPoints(nodes, matrix, from, to, radius, split as never).map((n) => {
         const at = push(n);
         const into = push(tip(n, "in"));
         const out = push(tip(n, "out"));
@@ -142,10 +160,10 @@ export function nudgeStrokes(
       });
     }
     if (!touched) continue;
-    moved.push({ ...stroke, nodes });
+    moved.push({ ...object, nodes } as Stroke | PathShape);
   }
   if (!moved.length) return null;
-  return { label: "Nudge Lines", change: (c) => moved.forEach((s) => replaceObject("Nudge Lines", s).change(c)) };
+  return { label: "Nudge Lines", change: (c) => moved.forEach((o) => replaceObject("Nudge Lines", o).change(c)) };
 }
 
 export function nudgeTool(): Tool {

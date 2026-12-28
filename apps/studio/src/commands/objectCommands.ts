@@ -2,10 +2,13 @@
 import {
   addAbove,
   addGuide,
+  asCorner,
+  asCurve,
   deleteGuides,
   findObject,
   moveObjects,
   newId,
+  replaceObject,
   setPerspective,
   setSymmetry,
   SYMMETRY_KINDS,
@@ -23,6 +26,7 @@ import {
   nudgePoints,
   parentsOf,
   placedOf,
+  pointTarget,
   quarterTurnEdit,
   selectionFrame,
   toCanvas,
@@ -117,6 +121,23 @@ export function objectCommands(
         ? nudgePoints(p.canvas, p.selection[0]!, p.points, dx * by, dy * by)
         : nudgeEdit(f.canvas, f.selection, dx * by, dy * by);
       if (e) edit(e, lastNudge.gesture);
+    },
+  });
+
+  /** Setting the picked points sharp or curved, which the Edit Points tool offers while any are picked. */
+  const shapePoints = (kind: "corner" | "curve"): Command => ({
+    id: `point.${kind}`,
+    title: kind === "corner" ? "Make Corner" : "Make Curve",
+    group: "Edit",
+    isEnabled: () => !!pickedPoints(),
+    run: () => {
+      const f = pickedPoints();
+      if (!f) return;
+      const target = pointTarget(f.canvas, f.selection);
+      if (!target) return;
+      const { path } = target;
+      const nodes = kind === "corner" ? asCorner(path.nodes, f.points) : asCurve(path.nodes, f.points, path.closed);
+      edit(replaceObject(kind === "corner" ? "Make Corner" : "Make Curve", { ...path, nodes }));
     },
   });
 
@@ -244,6 +265,8 @@ export function objectCommands(
       () => preferences.getState().snap,
       () => preferences.setState((s) => ({ snap: !s.snap })),
     ),
+    shapePoints("corner"),
+    shapePoints("curve"),
     addGuideAt("x"),
     addGuideAt("y"),
     {

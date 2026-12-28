@@ -29,9 +29,17 @@ The eraser works on the layer you are on, so other layers are safe.
 
 Choose {tool.width}. Press on a stroke and drag away from it to widen it there, or towards it to narrow it.
 
+## Fading a line along its length
+
+Choose {tool.opacity}. Press on a stroke and drag up to make it solid there, down to make it see-through. The
+fade eases between the points either side, so a line can come out of nothing and go back into it.
+
+Both tools press on the nearest point, and add one where none is close, without changing the shape the line
+already has.
+
 ## Nudging lines about
 
-Choose {tool.nudge}, then drag across your lines. Points under the ring follow the pointer, hardest in the middle and not at all at the edge, so lines bend rather than jump.
+Choose {tool.nudge}, then drag across your lines and shapes. Points under the ring follow the pointer, hardest in the middle and not at all at the edge, so lines bend rather than jump. A shape becomes an outline of points the first time it is pushed, the same as editing its points by hand.
 
 Size sets how wide the ring is and Push sets how closely the lines follow. Keep dragging and the brush carries the line with it.
 

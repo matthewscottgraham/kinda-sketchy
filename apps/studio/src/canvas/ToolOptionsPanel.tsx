@@ -158,6 +158,28 @@ export function ToolOptionsPanel({
     </>
   );
 
+  /** Making the picked points sharp or curved. Greyed out until the Edit Points tool has some picked. */
+  const pointShape = (
+    <div className="field-row">
+      <button
+        type="button"
+        className="small"
+        disabled={commands.get("point.corner").isEnabled?.() === false}
+        onClick={() => commands.run("point.corner")}
+      >
+        Corner
+      </button>
+      <button
+        type="button"
+        className="small"
+        disabled={commands.get("point.curve").isEnabled?.() === false}
+        onClick={() => commands.run("point.curve")}
+      >
+        Curve
+      </button>
+    </div>
+  );
+
   const body = () => {
     if (tool === "brush") return <BrushOptions brushes={brushes} />;
     if (tool === "eraser") return <EraserOptions brushes={brushes} />;
@@ -221,8 +243,15 @@ export function ToolOptionsPanel({
           {widthField}
         </>
       );
-    if (tool === "hand") return null;
     const shown = needs();
+    // The Edit Points tool sets the picked points' shape as well as the object's own fill and outline.
+    if (tool === "point")
+      return (
+        <>
+          {pointShape}
+          {shown && shapeOptions(shown)}
+        </>
+      );
     return shown ? shapeOptions(shown) : null;
   };
 

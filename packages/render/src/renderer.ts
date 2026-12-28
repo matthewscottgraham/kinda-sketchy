@@ -23,7 +23,7 @@ import {
   type Point,
   type Rect,
 } from "@kinda-sketchy/geometry";
-import { pencilStamps, STAMP_PIXELS, stampTexture, strokeOutline } from "@kinda-sketchy/brushes";
+import { pencilStamps, STAMP_PIXELS, stampTexture, strokeAlphaRamp, strokeOutline } from "@kinda-sketchy/brushes";
 import type * as CK from "canvaskit-wasm";
 import { changedArea, paintedBounds } from "./changed";
 import { toCkPath } from "./merge";
@@ -236,15 +236,38 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     }
     const path = toCk(strokeOutline(o));
     const alpha = color[3]! * o.brush.opacity;
+    // Where the stroke fades along its length it is laid down solid and then masked, rather than drawn in
+    // pieces: overlapping see-through pieces would darken where they meet.
+    const ramp = strokeAlphaRamp(o);
+    const fade = ramp && new ck.Paint();
+    const disc = ramp && new ck.Paint();
+    if (fade && disc) {
+      fade.setBlendMode(ck.BlendMode.DstIn);
+      disc.setAntiAlias(true);
+      disc.setColor(ck.WHITE);
+      // The strongest of any discs that overlap wins, so where they meet is as solid as either alone.
+      disc.setBlendMode(ck.BlendMode.Lighten);
+    }
     return {
       draw(c, opacity) {
         p.setColor(color);
         p.setAlphaf(alpha * opacity);
+        if (!ramp || !fade || !disc) return void c.drawPath(path, p);
+        c.saveLayer();
         c.drawPath(path, p);
+        c.saveLayer(fade);
+        for (const d of ramp) {
+          disc.setAlphaf(d.alpha);
+          c.drawCircle(d.x, d.y, d.r, disc);
+        }
+        c.restore();
+        c.restore();
       },
       free() {
         path.delete();
         p.delete();
+        fade?.delete();
+        disc?.delete();
       },
     };
   }

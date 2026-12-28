@@ -158,6 +158,8 @@ export interface StrokeNode {
   readonly pressure: number;
   /** Set by editing the width by hand. 1 leaves it to the brush and pressure. */
   readonly width: number;
+  /** Set by editing the opacity by hand, 0 to 1. Left out where the whole stroke is as solid as its brush. */
+  readonly opacity?: number;
 }
 
 /** How a stroke is drawn: a solid inked line, soft pencil marks, or a flat wash of colour. */

@@ -40,6 +40,7 @@ import {
 import { brushTool, type BrushChoice } from "./brush";
 import { eraserTool, type EraserChoice } from "./eraser";
 import { nudgeTool, type NudgeChoice } from "./nudge";
+import { opacityTool } from "./opacity";
 import { widthTool } from "./width";
 import { eyedropperTool } from "./eyedropper";
 import { gradientTool, type GradientChoice } from "./gradient";
@@ -201,11 +202,11 @@ export type ToolId =
   | "select"
   | "lasso"
   | "point"
-  | "hand"
   | "brush"
   | "eraser"
   | "nudge"
   | "width"
+  | "opacity"
   | "eyedropper"
   | "gradient"
   | "fill"
@@ -499,10 +500,14 @@ export function lassoTool(): Tool {
   };
 }
 
+/**
+ * Panning by dragging. It is not a tool to pick: the pane runs it while Space or the middle button is held,
+ * whatever tool is in hand, so it stands outside {@link ToolId}.
+ */
 export function handTool(): Tool {
   let last: Point | null = null;
   return {
-    id: "hand",
+    id: "select",
     down(_ctx, p) {
       last = p.screen;
     },
@@ -658,11 +663,11 @@ export function createTool(id: ToolId): Tool {
   if (id === "select") return selectTool();
   if (id === "lasso") return lassoTool();
   if (id === "point") return pointTool();
-  if (id === "hand") return handTool();
   if (id === "brush") return brushTool();
   if (id === "eraser") return eraserTool();
   if (id === "nudge") return nudgeTool();
   if (id === "width") return widthTool();
+  if (id === "opacity") return opacityTool();
   if (id === "eyedropper") return eyedropperTool();
   if (id === "gradient") return gradientTool();
   if (id === "fill") return fillTool();

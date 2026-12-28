@@ -30,7 +30,7 @@ A group is more than tidiness: an export names the group its canvas is in, so an
 
 ## Moving around
 
-- Scroll to move. Holding Space, or the middle mouse button, and dragging works with any tool. {tool.hand} does the same without holding anything.
+- Scroll to move. Holding Space, or the middle mouse button, and dragging moves the view with any tool in hand.
 - Pinch, or hold {key:mod} and scroll, to zoom at the pointer.
 - {view.zoom-in} and {view.zoom-out} zoom at the middle.
 - {view.fit-canvas} shows the whole canvas. {view.actual-size} shows one canvas pixel for each point on screen.

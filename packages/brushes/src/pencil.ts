@@ -37,7 +37,7 @@ export function pencilStamps(stroke: Stroke): Stamp[] {
   const step = stampStep(stroke);
   const line = centreline(stroke, Math.min(1, step));
   const spread = stroke.brush.size * 0.22;
-  const one = (q: { x: number; y: number; p: number; width: number }, index: number): Stamp => {
+  const one = (q: { x: number; y: number; p: number; width: number; alpha: number }, index: number): Stamp => {
     const h = at(stroke.seed, index);
     return {
       shape: Math.floor(h() * 4),
@@ -45,7 +45,7 @@ export function pencilStamps(stroke: Stroke): Stamp[] {
       size: q.width * (0.75 + 0.5 * h()),
       x: q.x + (h() - 0.5) * spread,
       y: q.y + (h() - 0.5) * spread,
-      alpha: (0.06 + 0.5 * q.p * q.p) * stroke.brush.opacity,
+      alpha: (0.06 + 0.5 * q.p * q.p) * stroke.brush.opacity * q.alpha,
     };
   };
   if (line.length === 1 || (line.at(-1)?.d ?? 0) < step) {

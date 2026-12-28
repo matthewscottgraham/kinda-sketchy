@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   createTool,
+  handTool,
   dragBox,
   fitView,
   hitTest,
@@ -179,9 +180,9 @@ describe("tools", () => {
     expect(ctx.selection()).toEqual([]);
   });
 
-  it("pan with the hand", () => {
+  it("pan by dragging, as holding Space does", () => {
     const { ctx, view } = setup();
-    const hand = createTool("hand");
+    const hand = handTool();
     hand.down(ctx, at(100, 100));
     hand.move(ctx, at(80, 90));
     expect(view()).toEqual({ x: 10, y: 5, zoom: 2 });

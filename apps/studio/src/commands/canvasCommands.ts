@@ -37,6 +37,7 @@ const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
   { id: "brush", title: "Brush", shortcut: "B" },
   { id: "eraser", title: "Eraser", shortcut: "E" },
   { id: "width", title: "Width", shortcut: "W" },
+  { id: "opacity", title: "Opacity", shortcut: "Y" },
   { id: "nudge", title: "Nudge", shortcut: "N" },
   { id: "fill", title: "Fill", shortcut: "K" },
   { id: "gradient", title: "Gradient", shortcut: "G" },
@@ -46,7 +47,6 @@ const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
   { id: "ellipse", title: "Ellipse", shortcut: "O" },
   { id: "polygon", title: "Polygon", shortcut: "P" },
   { id: "line", title: "Line", shortcut: "L" },
-  { id: "hand", title: "Hand", shortcut: "H" },
 ];
 export const TOOL_LIST = TOOLS;
 

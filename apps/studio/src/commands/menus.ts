@@ -83,6 +83,9 @@ export const MENUS: MenuGroup[] = [
       "separator",
       { command: "edit.select-all" },
       { command: "edit.deselect" },
+      "separator",
+      { command: "point.corner" },
+      { command: "point.curve" },
     ],
   },
   {

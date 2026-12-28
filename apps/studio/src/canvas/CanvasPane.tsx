@@ -1,6 +1,7 @@
 // One view onto a canvas. Draws with CanvasKit and passes the pointer to the current tool.
 import {
   createTool,
+  handTool,
   fitView,
   hitTest,
   overlayMarks,
@@ -63,7 +64,6 @@ const CURSORS: Record<ToolId, string> = {
   select: "default",
   lasso: "crosshair",
   point: "default",
-  hand: "grab",
   rect: "crosshair",
   ellipse: "crosshair",
   polygon: "crosshair",
@@ -72,6 +72,7 @@ const CURSORS: Record<ToolId, string> = {
   eraser: "crosshair",
   nudge: "crosshair",
   width: "default",
+  opacity: "default",
   eyedropper: "crosshair",
   gradient: "crosshair",
   fill: "crosshair",
@@ -140,7 +141,7 @@ export function CanvasPane({
   const told = useRef<string | null>(null);
   const size = useRef({ width: 0, height: 0 });
   const tool = useRef<Tool>(createTool(toolId));
-  const hand = useRef<Tool>(createTool("hand"));
+  const hand = useRef<Tool>(handTool());
   const dropper = useRef<Tool>(createTool("eyedropper"));
   const dragging = useRef<Tool | null>(null);
   const [hover, setHover] = useState<Cursor | null>(null);

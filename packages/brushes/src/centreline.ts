@@ -9,6 +9,8 @@ export interface CentrePoint {
   readonly d: number;
   /** Pressure after easing between nodes, 0 to 1. */
   readonly p: number;
+  /** How solid the line is here after easing between nodes, 0 to 1. */
+  readonly alpha: number;
   /** The full width of the line here, in canvas pixels. */
   readonly width: number;
   /** Where it is on the curve: the piece between nodes `seg` and `seg + 1`, and how far along that piece. */
@@ -47,10 +49,11 @@ const handles = (a: StrokeNode, b: StrokeNode): [Point, Point, Point, Point] => 
 function along(nodes: readonly StrokeNode[], step: number) {
   const pressure = nodes.map((n) => n.pressure);
   const factor = nodes.map((n) => n.width);
-  const out: { x: number; y: number; d: number; p: number; w: number; seg: number; t: number }[] = [];
+  const alpha = nodes.map((n) => n.opacity ?? 1);
+  const out: { x: number; y: number; d: number; p: number; w: number; a: number; seg: number; t: number }[] = [];
   const first = nodes[0];
   if (!first) return out;
-  out.push({ x: first.x, y: first.y, d: 0, p: first.pressure, w: first.width, seg: 0, t: 0 });
+  out.push({ x: first.x, y: first.y, d: 0, p: first.pressure, w: first.width, a: alpha[0]!, seg: 0, t: 0 });
   for (let i = 0; i < nodes.length - 1; i++) {
     const c = handles(nodes[i]!, nodes[i + 1]!);
     const rough =
@@ -67,6 +70,7 @@ function along(nodes: readonly StrokeNode[], step: number) {
         d: last.d + Math.hypot(at.x - last.x, at.y - last.y),
         p: ease(pressure, i, t),
         w: ease(factor, i, t),
+        a: ease(alpha, i, t),
         seg: i,
         t,
       });
@@ -97,6 +101,7 @@ export function centreline(stroke: Stroke, step = 1): CentrePoint[] {
     y: q.y,
     d: q.d,
     p: q.p,
+    alpha: Math.max(0, Math.min(1, q.a)),
     seg: q.seg,
     t: q.t,
     width: Math.max(0.01, widthFor(stroke, q.p, q.w) * taperAt(stroke, length, q.d)),
@@ -121,6 +126,7 @@ export function evenlyAlong(line: readonly CentrePoint[], step: number, start: n
         y: mix(a.y, b.y),
         d: at,
         p: mix(a.p, b.p),
+        alpha: mix(a.alpha, b.alpha),
         width: mix(a.width, b.width),
         index,
         dx: (b.x - a.x) / span,

@@ -95,5 +95,29 @@ export function outlineFromLine(line: readonly CentrePoint[]): Path {
 /** The outline of an ink or colour stroke, in its own space. */
 export const strokeOutline = (stroke: Stroke): Path => outlineFromLine(centreline(stroke, outlineStep(stroke)));
 
+/** A disc covering the line at one place, as solid there as the stroke is. */
+export interface AlphaDisc {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly alpha: number;
+}
+
+/**
+ * Discs along the middle line for fading a solid stroke, or null where the stroke is as solid as its brush
+ * all the way along and nothing needs fading. Together they cover the body and both caps, so taking the
+ * strongest of any that overlap leaves no seam where they meet.
+ */
+export function strokeAlphaRamp(stroke: Stroke): AlphaDisc[] | null {
+  if (stroke.nodes.every((n) => (n.opacity ?? 1) >= 1)) return null;
+  return centreline(stroke, outlineStep(stroke)).map((q) => ({
+    x: q.x,
+    y: q.y,
+    // A whisker over half the width, so neighbouring discs meet rather than leaving a hairline between them.
+    r: q.width / 2 + 0.5,
+    alpha: q.alpha,
+  }));
+}
+
 /** Closer points for thin strokes keep curves smooth; wide strokes would only waste them. */
 export const outlineStep = (stroke: Stroke) => Math.max(0.5, Math.min(4, stroke.brush.size / 6));

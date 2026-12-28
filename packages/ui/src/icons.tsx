@@ -81,6 +81,13 @@ export const WidthIcon = (p: Props) => (
     <path d="M2.2 14C5.5 11.4 8.9 7 11.5 1.9l2.8 2.8C11.5 9.2 7.2 12.3 2.2 14z" fill="currentColor" stroke="none" />
   </Icon>
 );
+/** A line fading out along its length, which is what the tool does. */
+export const OpacityIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M2 11c3.5 0 6-6 12-6" strokeWidth="3" strokeOpacity="0.3" />
+    <path d="M2 11c2 0 3.6-2 5.2-3.6" strokeWidth="3" />
+  </Icon>
+);
 /** A line bent aside by what is pushing it, which is what the tool does. */
 export const NudgeIcon = (p: Props) => (
   <Icon {...p}>
