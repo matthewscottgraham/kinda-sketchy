@@ -78,7 +78,7 @@ const SCENES: Record<string, Scene> = {
     open(stage, "Props");
     stage.view.setState({ dialog: "export" });
   },
-  /** Starting a picture: the kinds of canvas a game needs. */
+  /** Starting a picture: the jobs a canvas is made for, as the dialog first opens. */
   "new-canvas": (stage) => {
     open(stage, "Forest Path");
     stage.view.setState({ dialog: "new-canvas" });

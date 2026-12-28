@@ -1,6 +1,6 @@
 # 0009: What a canvas is made for
 
-**Status:** proposed, 28 December 2026. Nothing is built.
+**Status:** accepted and built, 28 December 2026. What changed while building it is at the end.
 
 [Decision 0008](0008-groups-and-project-export.md) made a canvas say what its pictures are for, and the project say
 whose they are. New Canvas still asks the question the wrong way round. It offers six kinds of picture, a width, a
@@ -108,10 +108,33 @@ Nothing else makes sequences. A sheet of portraits or props is still regions alo
 
 The format does not change at any step, so none of this reaches a reader of a package.
 
-## To settle
+## Decided
 
-1. Four frames walking and two standing, or other counts.
-2. Whether one side only is the default, given that the other side is mirrored anyway.
-3. Whether the four starting emotions are the right four.
-4. Whether Props asks for names as well as a count.
-5. Whether New Character, making a group of two canvases, follows straight after.
+Settled on 28 December 2026, all as recommended:
+
+1. Four frames walking and two standing. A walk reads at four, and two is enough for a breath.
+2. One side only is a tick, not the default. A character drawn from both sides is the honest starting point, and
+   leaning on the mirror is a choice about the game rather than about the drawing.
+3. Neutral, happy, sad and angry, typed as a list rather than ticked from a fixed set, so an emotion the game needs
+   and this app has never heard of is one word away.
+4. Props asks for a count. Named props are renamed in the Regions panel, where renaming already lives.
+5. New Character is not built. It is still worth having, and still a step of its own.
+
+## Changed while building
+
+What differed from the proposal above, in the order it was built:
+
+- **A sheet of names lays out as a grid, not as rows.** Portraits as one row per emotion made a strip: twelve of them
+  768 x 12288, which is no use to draw on. `regionGrid` lays named boxes out in the squarest grid the count allows, as
+  `regionSheet` already did for numbered ones, and `regionSheet` is now written over it. Rows are only what a
+  character uses, which is what rows were for.
+- **A row of one is named for the row.** `Neutral`, not `Neutral 1`. A lone box is the first of nothing. This came
+  out of the row layout in step 1 and is what let the Portraits preset use the same naming.
+- **A row asked for no boxes is left out, line and all**, so no idle frames means a canvas of walk rows with no blank
+  lines where the idle would have been.
+- **Sequences arrived with the presets**, not as a step after them. Laying a character's rows out without them leaves
+  the one preset that needs them half done, so there was nothing to be gained by splitting the two.
+- **The size refusal names the size it came to**, rather than talking about regions. The old wording only knew about
+  a count of regions, and a character's canvas is refused for the length of a row.
+- **The marketing screenshots are not regenerated.** The scene shows the dialog as it first opens, which is the five
+  choices, and needs no change beyond its comment. The PNGs in `docs/screenshots` still show the old dialog.
