@@ -58,10 +58,12 @@ export function Popover({ anchor, at, onClose, children }: Props) {
     };
   }, [anchor, onClose]);
 
+  // A popover opened from inside a modal dialog has to live in that dialog: a modal makes the rest of the
+  // page inert, so one left in the body would be drawn but take no presses.
   return createPortal(
     <div ref={ref} className="popover" style={place}>
       {children}
     </div>,
-    document.body,
+    anchor.closest("dialog") ?? document.body,
   );
 }

@@ -6,6 +6,7 @@ export type DialogId =
   | "shortcuts"
   | "commands"
   | "acknowledgements"
+  | "canvases"
   | "new-canvas"
   | "rename-canvas"
   | "new-group"

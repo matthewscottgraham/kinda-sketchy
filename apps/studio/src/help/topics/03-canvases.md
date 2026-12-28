@@ -1,6 +1,8 @@
 # Canvases and the view
 
-A project can hold many canvases, listed on the left. Each has its own size, layers and regions.
+A project can hold many canvases, each with its own size, layers and regions. The button beside the project's
+name in the bar along the top carries the name of the canvas being worked on, and opens the rest as a card in
+the middle of the screen. Click one to work on it, which closes the card.
 
 ## Canvases
 
@@ -19,7 +21,7 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 Canvases can be gathered into groups, one for each character or place: Wren's portraits and her walk in one, the forest path in another. A canvas is in one group or none, and the ones in no group are listed at the top.
 
 - {canvas.new-group} makes a group and puts the open canvas straight into it. A canvas's own right-click menu has the same, and a **Move to** list of the groups to send it to one that is already there.
-- Right-click the empty space in the panel for **New Canvas** and a **New Group** that starts empty, taking no canvas in.
+- Right-click the empty space in the card for **New Canvas** and a **New Group** that starts empty, taking no canvas in.
 - Drag a canvas onto another to put it in that one's place, in that one's group. Drop it on a group's heading to add it at the end of that group, or on No Group, which appears under the list while you drag.
 - {canvas.rename-group} and {canvas.ungroup} work on the group of the open canvas. Right-click a group for a canvas made straight in it, renaming, moving it up or down, and deleting it.
 - Click a group's heading to fold it away, leaving the heading and how many canvases are in it, and again to open it. A canvas dropped on a folded group opens it. Which groups are folded belongs to the project on screen rather than the project file, so it is neither saved nor undone.

@@ -18,6 +18,8 @@ const button = (name: string) => {
   return (all.find(([, n]) => n === name) ?? all.find(([, n]) => n.startsWith(name)) ?? [])[0] as HTMLButtonElement;
 };
 const press = (name: string) => act(async () => button(name).click());
+/** Opens the canvases card from the bar along the top, which is where the canvas list lives. */
+const openCanvases = () => act(async () => document.querySelector<HTMLButtonElement>(".canvas-switcher")!.click());
 /** Right-clicks the button with this name, which is how the lists open their menus. */
 const rightPress = (name: string) =>
   act(async () => void button(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
@@ -62,11 +64,15 @@ it("shows the version once, in the one bar along the top", async () => {
   expect(shown()).toEqual([VERSION]);
 });
 
-it("names the open project in the bar along the top", async () => {
-  expect(document.querySelector(".bar-project")).toBeNull();
+it("names the open project in the bar along the top, in place of the app's own name", async () => {
+  expect(document.querySelector(".bar-project")!.textContent).toBe("Kinda Sketchy");
   await press("New Project");
-  expect(document.querySelector(".top-bar")!.textContent).toContain("Untitled Project");
-  expect(document.querySelector(".top-bar .save-status")).toBeTruthy();
+  const bar = document.querySelector(".top-bar")!;
+  expect(document.querySelector(".bar-project")!.textContent).toBe("Untitled Project");
+  expect(bar.textContent).not.toContain("Kinda Sketchy");
+  // Saving quietly says nothing; the switcher names the canvas being worked on.
+  expect(bar.textContent).not.toContain("Saved");
+  expect(document.querySelector(".canvas-switcher")!.textContent).toBe("Canvas 1");
 });
 
 it("runs a command from the menu, which then closes", async () => {
@@ -110,10 +116,12 @@ it("opens help, finds a section and goes back to it next time", async () => {
 
 it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("New Project");
+  await openCanvases();
   expect(document.querySelector(".sidebar li")!.textContent).toBe("Canvas 1");
   await press("New Canvas");
   await press("Background");
   await press("Create");
+  await openCanvases();
   expect(document.querySelector(".sidebar [aria-current]")!.textContent).toBe("Canvas 2");
   expect(document.querySelector(".layers [aria-current]")!.textContent).toBe("Layer 1");
   await rightPress("Canvas 2");
@@ -167,8 +175,9 @@ it("offers nothing that needs a project when none is open", async () => {
   ).toBe(false);
 });
 
-it("makes a group from the canvas panel's empty space, and a canvas inside it", async () => {
+it("makes a group from the canvas card's empty space, and a canvas inside it", async () => {
   await press("New Project");
+  await openCanvases();
   await act(
     async () =>
       void document.querySelector(".sidebar")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })),
@@ -184,16 +193,18 @@ it("makes a group from the canvas panel's empty space, and a canvas inside it", 
         .querySelector(".canvas-group-header")!
         .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })),
   );
-  // The panel's header has a New Canvas button of its own, so this presses the one in the menu.
+  // The card has a New Canvas button of its own, so this presses the one in the menu.
   const inMenu = [...document.querySelectorAll<HTMLButtonElement>(".popover button")];
   await act(async () => inMenu.find((b) => b.textContent === "New Canvas")!.click());
   await press("Background");
   await press("Create");
+  // The group's own menu makes the canvas without leaving the card, so the list is still on screen.
   expect(document.querySelector(".canvas-group .plain-list")!.textContent).toBe("Canvas 2");
 });
 
 it("folds a canvas group away and opens it again", async () => {
   await press("New Project");
+  await openCanvases();
   const header = () => document.querySelector<HTMLButtonElement>(".canvas-group-name")!;
   const rowsShown = () => document.querySelectorAll(".canvas-group .canvas-row").length;
   await act(
@@ -217,6 +228,7 @@ it("folds a canvas group away and opens it again", async () => {
 
 it("lays a character's canvas out in rows, a sequence over each", async () => {
   await press("New Project");
+  await openCanvases();
   await press("New Canvas");
   await press("Character");
   const hint = () => document.querySelector(".kinds .hint")!.textContent!;
@@ -245,6 +257,7 @@ it("lays a character's canvas out in rows, a sequence over each", async () => {
 
 it("says how big a canvas the choices need, and refuses one no graphics card will hold", async () => {
   await press("New Project");
+  await openCanvases();
   await press("New Canvas");
   await press("Portraits");
   const field = (label: string) =>

@@ -17,5 +17,6 @@ export function SaveStatus({ project, workspace }: { project: OpenProject; works
         <button onClick={() => void workspace.saveNow()}>Try Again</button>
       </p>
     );
-  return <p className="save-status">{{ saved: "Saved", saving: "Saving", unsaved: "Unsaved changes" }[save.kind]}</p>;
+  // Saved, saving and unsaved say nothing worth a line along the top: the title carries the dot instead.
+  return null;
 }

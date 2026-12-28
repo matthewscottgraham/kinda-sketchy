@@ -17,7 +17,6 @@ import { Stage } from "../canvas/Stage";
 import { Timeline } from "../canvas/Timeline";
 import { useThemeKey } from "../canvas/theme";
 import type { Commands } from "../commands/commands";
-import { CanvasList, NewCanvasButton } from "./CanvasList";
 import type { OpenProject, Workspace } from "./workspace";
 
 const SHOWN_PROBLEMS = 20;
@@ -84,25 +83,10 @@ export function ProjectScreen({
       startFolded: true,
       title: "Palettes",
       home: "left",
+      fill: true,
       action: <NewPaletteButton project={project} editing={parts.editing} />,
       content: (
         <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
-      ),
-    },
-    {
-      id: "canvases",
-      title: "Canvases",
-      home: "left",
-      fill: true,
-      action: <NewCanvasButton project={project} commands={commands} />,
-      content: (
-        <CanvasList
-          project={project}
-          commands={commands}
-          workspace={workspace}
-          editing={parts.editing}
-          heading={false}
-        />
       ),
     },
     {

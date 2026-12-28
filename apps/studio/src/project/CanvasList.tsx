@@ -27,6 +27,8 @@ interface Props {
   editing: Editing;
   /** Draws the panel's own title and add button. A dock draws its own, so it passes false. */
   heading?: boolean;
+  /** Called after a canvas is opened, so the card the list sits in can close behind it. */
+  onOpen?: () => void;
 }
 
 /** What a menu is about: a canvas, a group, or the panel itself. It opens where the press landed. */
@@ -50,7 +52,7 @@ export function NewCanvasButton({ project, commands }: { project: OpenProject; c
   );
 }
 
-export function CanvasList({ project, commands, workspace, editing, heading = true }: Props) {
+export function CanvasList({ project, commands, workspace, editing, heading = true, onOpen }: Props) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
   /** The group a new canvas is being made in, from that group's own menu. */
@@ -190,7 +192,10 @@ export function CanvasList({ project, commands, workspace, editing, heading = tr
         <button
           className={`row${chosen ? " on" : ""}`}
           aria-current={chosen || undefined}
-          onClick={() => workspace.selectCanvas(id)}
+          onClick={() => {
+            workspace.selectCanvas(id);
+            onOpen?.();
+          }}
           onDoubleClick={() => commands.run("canvas.rename")}
         >
           {name}

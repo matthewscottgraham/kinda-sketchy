@@ -10,6 +10,7 @@ import type { Commands } from "./commands/commands";
 import { CommandsDialog } from "./commands/CommandsDialog";
 import { HelpDialog } from "./help/HelpDialog";
 import { SHORTCUTS } from "./help/topics";
+import { CanvasesCard } from "./project/CanvasesCard";
 import { ProjectDialogs } from "./project/ProjectDialogs";
 import { ProjectScreen } from "./project/ProjectScreen";
 import { QuestionDialog } from "./project/QuestionDialog";
@@ -36,16 +37,32 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
   const { dialog, nativeMenu } = useStore(view);
   const { project, recent, question, error } = useStore(workspace.store);
   const closeDialog = () => view.setState({ dialog: null });
+  const canvasName = project?.state.project.canvases.find((c) => c.id === project.canvas)?.name;
   const parts = { commands, workspace };
   return (
     <div className="app">
-      {/* One bar for the whole window: what this is, which project is open, and how it stands. */}
+      {/* One bar for the whole window: the project, the canvas being worked on, and anything amiss. */}
       <header className="top-bar">
         {!nativeMenu && <MenuButton commands={commands} />}
-        <strong>
-          Kinda Sketchy
-          {project && <span className="bar-project"> - {project.state.project.name}</span>}
+        <strong className="bar-project">
+          {project ? project.state.project.name : "Kinda Sketchy"}
+          {project && project.save.kind !== "saved" && (
+            <span className="bar-unsaved" aria-label="Unsaved changes" title="Unsaved changes" />
+          )}
         </strong>
+        {project && (
+          <button
+            className="canvas-switcher"
+            aria-haspopup="dialog"
+            aria-expanded={dialog === "canvases"}
+            // Named apart from the canvases it lists, so it is not mistaken for one of them.
+            aria-label={canvasName ? `Canvases: ${canvasName}` : "Canvases"}
+            title="Canvases"
+            onClick={() => view.setState({ dialog: dialog === "canvases" ? null : "canvases" })}
+          >
+            {canvasName ?? "Canvases"}
+          </button>
+        )}
         <div className="bar-end">
           {project && <SaveStatus project={project} workspace={workspace} />}
           <VersionTag />
@@ -121,6 +138,15 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
           key={dialog}
           commands={commands}
           topic={dialog === "shortcuts" ? SHORTCUTS : undefined}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "canvases" && (
+        <CanvasesCard
+          project={project}
+          commands={commands}
+          workspace={workspace}
+          editing={canvas.editing}
           onClose={closeDialog}
         />
       )}
