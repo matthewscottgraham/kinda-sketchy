@@ -1484,15 +1484,23 @@ button.kind.on small {
 .dock-bottom > .panel.before {
   box-shadow: inset 2px 0 0 var(--accent);
 }
-/* A header is tinted, so it is clear at a glance where each panel starts. */
+/* A header is tinted, so it is clear at a glance where each panel starts. Every one stands at the same
+   height, whether or not it carries a button, so a dock reads as one row of headers down the side. */
 .panel > header {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 6px 4px 8px;
+  height: 28px;
+  padding: 0 6px 0 8px;
   cursor: grab;
   background: var(--panel-head);
   border-bottom: 1px solid var(--line-soft);
+}
+/* A header's own button, such as Add, sits inside that height rather than setting it. */
+.panel > header button:not(.panel-title) {
+  width: 22px;
+  height: 22px;
+  padding: 0;
 }
 .panel.folded > header {
   border-bottom: none;
@@ -1542,7 +1550,11 @@ button.panel-title:hover:not(:disabled) {
 /* A panel stands at its content's height, so the dock scrolls rather than the panels overlapping. */
 .panel-body {
   min-height: 0;
-  padding: 0 8px 6px;
+  padding: 6px 8px;
+}
+/* The gap under the header is the padding's alone, so content that carries its own does not double it. */
+.panel-body > :first-child {
+  margin-top: 0;
 }
 /* Lists whose rows are meant to reach the edges put their padding back. */
 .panel-body > .sidebar {
