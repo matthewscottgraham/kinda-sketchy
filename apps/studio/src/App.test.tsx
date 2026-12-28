@@ -121,7 +121,7 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("New Canvas");
   await press("Background");
   await press("Create");
-  await openCanvases();
+  // The card waits behind the dialogs it opens, so the list is there to come back to.
   expect(document.querySelector(".sidebar [aria-current]")!.textContent).toBe("Canvas 2");
   expect(document.querySelector(".layers [aria-current]")!.textContent).toBe("Layer 1");
   await rightPress("Canvas 2");
@@ -130,6 +130,19 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("Menu");
   await press("Undo Delete Canvas");
   expect(button("Canvas 2")).toBeTruthy();
+});
+
+it("keeps the canvases card up behind a dialog opened from it", async () => {
+  await press("New Project");
+  await openCanvases();
+  await rightPress("Canvas 1");
+  await press("Rename");
+  expect(document.querySelector(".sidebar")).toBeTruthy();
+  await press("Cancel");
+  expect(document.querySelector(".sidebar")).toBeTruthy();
+  // Picking a canvas is what closes it.
+  await press("Canvas 1");
+  expect(document.querySelector(".sidebar")).toBeNull();
 });
 
 it("reaches the tools with one Tab stop and arrow keys, and renames a layer with F2", async () => {

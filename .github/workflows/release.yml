@@ -7,6 +7,10 @@
 # latest.json listing them. Installed copies look for that file at releases/latest, so publishing
 # the draft is what ships the update. Without the secret the installers are built as before and the
 # release has no latest.json, so nobody is offered it.
+#
+# Signing: with the Apple secrets (README) the Mac app and its disk image are signed with the
+# Developer ID certificate, notarised and stapled, so they open without a warning. Without them the
+# build is unsigned and macOS blocks the first open. Windows is unsigned either way.
 name: Release
 on:
   workflow_dispatch:
@@ -78,6 +82,15 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: matrix.name == 'macos'
+        uses: ./.github/actions/mac-signing
+        with:
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          apple-password: ${{ secrets.APPLE_PASSWORD }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
       # Signed update bundles only when the key is there. An unsigned build still makes installers.
       - name: Build the app
         shell: bash
@@ -91,6 +104,10 @@ jobs:
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set, so this release cannot update anybody"
             npm run app -- build ${{ matrix.args }}
           fi
+
+      - name: Notarise the disk image and check Gatekeeper
+        if: matrix.name == 'macos'
+        run: scripts/mac-gatekeeper.sh
 
       # GitHub turns spaces in a release file's name into dots, which would break the links in
       # latest.json, so the spaces become dashes here instead.
@@ -150,6 +167,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          NOTARISED: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_ID != '' }}
         run: |
           shopt -s nullglob
           files=(bundles/*)
@@ -160,9 +178,13 @@ jobs:
             echo "- macOS 12.3 or later, Apple silicon: the \`.dmg\`"
             echo "- Windows 10 and 11, 64 bit: the setup \`.exe\`"
             echo
-            echo "The Mac app is signed for use on your own machine only and is not notarised, so macOS blocks"
-            echo "it the first time: open it from System Settings > Privacy & Security. The Windows installer is"
-            echo "unsigned, so SmartScreen warns the first time."
+            if [ "$NOTARISED" = true ]; then
+              echo "The Mac app is signed and notarised, so it opens without a warning."
+            else
+              echo "The Mac app is not signed for anyone else's machine, so macOS blocks it the first time: open"
+              echo "it from System Settings > Privacy & Security."
+            fi
+            echo "The Windows installer is unsigned, so SmartScreen warns the first time."
             echo
             echo "Copies already installed offer this version once the release is published."
             echo

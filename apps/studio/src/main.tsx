@@ -30,6 +30,7 @@ import { regionCommands } from "./commands/regionCommands";
 import { listenForPen } from "./canvas/penPressure";
 import { refuseFileDrops } from "./shell/fileDrop";
 import { refuseWebViewMenu } from "./shell/webViewMenu";
+import { installNumberDrag } from "./shell/numberDrag";
 import { objectCommands } from "./commands/objectCommands";
 import { installClipboard } from "./canvas/clipboard";
 import { createUpdateChecks } from "./updates/updates";
@@ -67,6 +68,7 @@ window.addEventListener("blur", () => void workspace.saveNow());
 window.addEventListener("focus", () => void workspace.checkOutside());
 
 installClipboard(workspace, view, canvas.editing);
+installNumberDrag();
 updates.start();
 listenForPen();
 refuseFileDrops();

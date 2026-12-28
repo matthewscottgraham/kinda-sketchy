@@ -38,6 +38,6 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "category": "public.app-category.graphics-design",
     "copyright": "Copyright (c) 2026 Matthew Scott Graham",
-    "macOS": { "minimumSystemVersion": "12.3", "signingIdentity": "-" }
+    "macOS": { "minimumSystemVersion": "12.3" }
   }
 }

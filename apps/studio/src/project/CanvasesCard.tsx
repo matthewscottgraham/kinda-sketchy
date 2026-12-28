@@ -22,14 +22,7 @@ export function CanvasesCard({ project, commands, workspace, editing, onClose }:
       onClose={onClose}
       buttons={
         <>
-          <button
-            disabled={project.readOnly !== null}
-            onClick={() => {
-              // The card stands aside rather than stacking its own dialog on top of itself.
-              onClose();
-              commands.run("canvas.new");
-            }}
-          >
+          <button disabled={project.readOnly !== null} onClick={() => commands.run("canvas.new")}>
             New Canvas
           </button>
           <button className="primary" data-autofocus onClick={onClose}>

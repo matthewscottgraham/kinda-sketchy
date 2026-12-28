@@ -1,0 +1,60 @@
+# Hands the Apple secrets to the Mac build. Tauri reads them from the environment: it imports the
+# Developer ID certificate into a throwaway keychain, signs the app with the hardened runtime, and
+# notarises and staples it. They are only exported when they are set, because Tauri reads an empty
+# variable as present and fails the build. A build without them is unsigned and still makes
+# installers, so a fork or a missing secret stops nothing.
+name: Mac signing
+description: Exports the Apple signing and notarisation variables for the steps that follow.
+inputs:
+  certificate:
+    description: The Developer ID Application certificate as a base64 .p12, from APPLE_CERTIFICATE.
+    required: false
+  certificate-password:
+    description: The password of that .p12, from APPLE_CERTIFICATE_PASSWORD.
+    required: false
+  signing-identity:
+    description: The name of the identity in that certificate, from APPLE_SIGNING_IDENTITY.
+    required: false
+  apple-id:
+    description: The Apple ID that notarises, from APPLE_ID.
+    required: false
+  apple-password:
+    description: An app specific password for that Apple ID, from APPLE_PASSWORD.
+    required: false
+  team-id:
+    description: The developer team the Apple ID belongs to, from APPLE_TEAM_ID.
+    required: false
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CERTIFICATE: ${{ inputs.certificate }}
+        CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+        SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+        APPLE_ID_IN: ${{ inputs.apple-id }}
+        APPLE_PASSWORD_IN: ${{ inputs.apple-password }}
+        TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        set -euo pipefail
+        # A secret can run to several lines, so each one goes in as a block.
+        put() { printf '%s<<KS_ENV_EOF\n%s\nKS_ENV_EOF\n' "$1" "$2" >> "$GITHUB_ENV"; }
+
+        if [ -z "$CERTIFICATE" ] || [ -z "$CERTIFICATE_PASSWORD" ]; then
+          echo "::warning::APPLE_CERTIFICATE or APPLE_CERTIFICATE_PASSWORD is not set, so the Mac app is unsigned and macOS blocks the first open"
+          exit 0
+        fi
+        put APPLE_CERTIFICATE "$CERTIFICATE"
+        put APPLE_CERTIFICATE_PASSWORD "$CERTIFICATE_PASSWORD"
+        # Tauri checks this against the certificate it imported, so a wrong one fails the build
+        # rather than signing with something else.
+        if [ -n "$SIGNING_IDENTITY" ]; then put APPLE_SIGNING_IDENTITY "$SIGNING_IDENTITY"; fi
+
+        # Notarising needs all three: Tauri fails outright on an Apple ID without a team.
+        if [ -z "$APPLE_ID_IN" ] || [ -z "$APPLE_PASSWORD_IN" ] || [ -z "$TEAM_ID" ]; then
+          echo "::warning::APPLE_ID, APPLE_PASSWORD or APPLE_TEAM_ID is not set, so the Mac app is signed but not notarised and macOS still blocks the first open"
+          exit 0
+        fi
+        put APPLE_ID "$APPLE_ID_IN"
+        put APPLE_PASSWORD "$APPLE_PASSWORD_IN"
+        put APPLE_TEAM_ID "$TEAM_ID"

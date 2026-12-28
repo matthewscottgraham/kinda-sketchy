@@ -1,5 +1,6 @@
 # Builds the Mac and Windows apps weekly or by hand. The results are attached to the run.
-# They are for testing: the Mac app is signed for local use only, and the Windows one is not signed.
+# They are for testing. With the Apple secrets set (README) the Mac app is signed and notarised like
+# a release; without them it is unsigned. The Windows one is not signed either way.
 # Releasing is the Release workflow, started by hand, which drafts a release from the same bundles.
 name: Build
 on:
@@ -30,7 +31,19 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: matrix.name == 'macos'
+        uses: ./.github/actions/mac-signing
+        with:
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          apple-password: ${{ secrets.APPLE_PASSWORD }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
       - run: npm run app -- build --bundles ${{ matrix.bundles }}
+      - name: Notarise the disk image and check Gatekeeper
+        if: matrix.name == 'macos'
+        run: scripts/mac-gatekeeper.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kinda-sketchy-${{ matrix.name }}

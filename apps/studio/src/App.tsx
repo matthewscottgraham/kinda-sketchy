@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function App({ commands, view, workspace, canvas, updates }: Props) {
-  const { dialog, nativeMenu } = useStore(view);
+  const { dialog, canvases, nativeMenu } = useStore(view);
   const { project, recent, question, error } = useStore(workspace.store);
   const closeDialog = () => view.setState({ dialog: null });
   const canvasName = project?.state.project.canvases.find((c) => c.id === project.canvas)?.name;
@@ -54,11 +54,11 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
           <button
             className="canvas-switcher"
             aria-haspopup="dialog"
-            aria-expanded={dialog === "canvases"}
+            aria-expanded={canvases}
             // Named apart from the canvases it lists, so it is not mistaken for one of them.
             aria-label={canvasName ? `Canvases: ${canvasName}` : "Canvases"}
             title="Canvases"
-            onClick={() => view.setState({ dialog: dialog === "canvases" ? null : "canvases" })}
+            onClick={() => view.setState({ canvases: !canvases })}
           >
             {canvasName ?? "Canvases"}
           </button>
@@ -141,13 +141,13 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
           onClose={closeDialog}
         />
       )}
-      {project && dialog === "canvases" && (
+      {project && canvases && (
         <CanvasesCard
           project={project}
           commands={commands}
           workspace={workspace}
           editing={canvas.editing}
-          onClose={closeDialog}
+          onClose={() => view.setState({ canvases: false })}
         />
       )}
       {dialog === "commands" && <CommandsDialog commands={commands} onClose={closeDialog} />}

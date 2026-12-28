@@ -35,7 +35,7 @@ npm run app -- dev
 | `KS_UPDATE_IMAGES=1 npx vitest run packages/render` | Saves new reference pictures after a change meant to look different. Check them by eye before committing. |
 | `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes or strokes, speed test) in the command list |
 
-Mac builds are signed for use on your own machine only, so a downloaded one will be blocked until it is opened from System Settings.
+A Mac build made here is not signed, so a copy of it carried to another machine is blocked until it is opened from System Settings. CI signs and notarises what it builds once the Apple secrets are in place.
 
 ## Releases
 
@@ -58,6 +58,30 @@ ever be updated again, and a new key reaches nobody. Put them in the repository'
 Until that is done the Release workflow still builds installers, the release has no `latest.json`, and the app greys
 out Check for Updates… because the build cannot update itself.
 
+### Signing the Mac app
+
+macOS blocks an app it cannot trace to a developer, so the Build and Release workflows sign the Mac app with a
+Developer ID Application certificate, notarise it with Apple and staple the result to the app and its disk image. That
+needs an Apple Developer account and these Actions secrets:
+
+| Secret | What it is |
+|---|---|
+| `APPLE_CERTIFICATE` | The Developer ID Application certificate exported from Keychain Access as a `.p12`, then `base64 -i cert.p12 \| pbcopy` |
+| `APPLE_CERTIFICATE_PASSWORD` | The password set when exporting it |
+| `APPLE_SIGNING_IDENTITY` | The name in the certificate, such as `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | The Apple ID of the account |
+| `APPLE_PASSWORD` | An app specific password for that Apple ID, made at appleid.apple.com |
+| `APPLE_TEAM_ID` | The team the certificate belongs to, the ten characters in its name |
+
+The team ID and the certificate stay out of the repository: the app's own config names no identity, so a build without
+the secrets is simply unsigned.
+
+Both workflows check the signature after building, so a build Gatekeeper would refuse fails in CI rather than on
+someone's Mac. With the certificate but not the Apple ID the app is signed and not notarised, which macOS still blocks,
+and the run says so.
+
+Windows is a separate certificate and is not set up, so the installer is unsigned and SmartScreen warns the first time.
+
 ### Making a release
 
 A release comes from a version tag on a commit that CI has already passed. Put the same version in `package.json`, `apps/studio/package.json`, `apps/studio/src-tauri/tauri.conf.json` and `apps/studio/src-tauri/Cargo.toml`, commit that, tag it, then run the Release workflow against the tag:
@@ -72,7 +96,7 @@ It only runs when you start it, from the Actions tab or the line above, so a tag
 
 The workflow refuses a tag that disagrees with those four versions. It then builds the Mac app for Apple silicon and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. With the signing key set it also attaches the signed update bundles and a `latest.json` naming them. Read it over, write what changed, and publish it yourself: nothing is public until you do, and publishing is what offers the update to everyone running an older copy. Running it again against the same tag rebuilds and replaces what it attached before.
 
-Neither build is signed for anyone else's machine, so both warn the first time they are opened. Signing and notarising needs an Apple developer account and a Windows certificate, and is not set up.
+With the Apple secrets set the Mac app and its disk image are signed and notarised, so they open without a warning. The Windows installer is unsigned, so SmartScreen warns the first time.
 
 ## Screenshots
 

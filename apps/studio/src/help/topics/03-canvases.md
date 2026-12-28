@@ -47,6 +47,10 @@ The panels sit in three docks around the work: a column down each side and a str
 
 Where the panels sit is kept on this computer rather than in the project, so it stays the same whichever project is opened, and sharing a project never moves anybody else's panels.
 
+Any box in the panels holding a number, such as a size, an angle or an opacity, can be dragged sideways to
+change it, rather than typed into or stepped with the arrows. Hold {key:shift} while dragging for ten at a
+time and {key:alt} for a tenth. Clicking the box still puts the cursor in it to type.
+
 ## Grid, guides and snapping
 
 The Guides panel on the left holds the grid, the straight guides and the perspective, each folding away on its

@@ -416,6 +416,25 @@
   padding-left: 5px;
   font-variant-numeric: tabular-nums;
 }
+/* A number field is dragged sideways to change it (shell/numberDrag.ts), which the cursor says. */
+input[type="number"],
+input[inputmode="decimal"] {
+  cursor: ew-resize;
+}
+input[type="number"]:focus,
+input[inputmode="decimal"]:focus,
+input[type="number"]:disabled,
+input[inputmode="decimal"]:disabled {
+  cursor: auto;
+}
+/* While one is being dragged nothing else takes the cursor, and no text is caught up in the drag. */
+body.dragging-number {
+  cursor: ew-resize;
+  user-select: none;
+}
+body.dragging-number * {
+  cursor: ew-resize !important;
+}
 
 /* The tools float down the side, over the work, so the canvas runs the full width behind them. */
 .stage.working {
@@ -1033,11 +1052,11 @@ button.kind.on small {
 /* The blend menu gives way first, so the word saying what the row changes stays readable. */
 .appearance-fields select {
   flex: 1 100 0;
-  min-width: 74px;
+  min-width: 66px;
   width: 0;
 }
 .appearance-fields .number-field.compact input {
-  width: 46px;
+  width: 56px;
 }
 .appearance-clip {
   display: flex;
