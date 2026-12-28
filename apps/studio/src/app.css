@@ -338,22 +338,16 @@
   justify-content: space-between;
   padding-left: 10px;
 }
-.tool-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 4px 10px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
+/* A panel is narrow, so the tool's fields stand one to a row rather than along a bar. */
 .tool-options {
-  /* Below this the fields after it go on a second row, before the options stack up. */
-  flex: 1 1 280px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.tool-options > .swatch-field,
+.tool-options > .number-field {
+  justify-content: space-between;
 }
 .swatch-field,
 .number-field {
@@ -375,8 +369,9 @@
 }
 .arrange-fields {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -433,14 +428,6 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-}
-/* Marks which pane undo and the menus act on, only when there are two. */
-.canvas-pane.focused::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 2px solid var(--accent);
-  pointer-events: none;
 }
 .canvas-surface {
   display: block;
@@ -612,9 +599,10 @@
 }
 button.kind {
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 1px;
   padding: 6px 10px;
+  text-align: center;
 }
 button.kind small {
   color: var(--muted);
@@ -1371,16 +1359,39 @@ button.kind.on small {
 }
 
 /* The grid, straight guides, perspective and symmetry, drawn to work against and never exported. */
-.guides-panel section + section {
-  margin-top: 12px;
-  padding-top: 10px;
+.fold + .fold {
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-.guides-panel h3 {
-  margin: 0 0 6px;
+.fold h3 {
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
+}
+/* The whole heading is the grip, as a panel's own header is. */
+.fold h3 button {
+  width: 100%;
+  gap: 0;
+  padding: 2px 0;
+  justify-content: flex-start;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   color: var(--muted);
+}
+.fold h3 button:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding-top: 4px;
 }
 .guides-panel .kind-choices.small {
   grid-template-columns: repeat(3, 1fr);

@@ -1,4 +1,4 @@
-// Commands for what is on the canvas: tools, zoom, the selection, split view and where the panels sit.
+// Commands for what is on the canvas: tools, zoom, the selection and where the panels sit.
 import {
   deleteObjects,
   deleteRegions,
@@ -58,7 +58,7 @@ export function canvasCommands(
   editing: Editing,
   docks: PanelDocksStore,
 ): Command[] {
-  const { free, project, focused, editableFocus, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
+  const { free, focused, editableFocus, selected, together, edit, siblings, pickedPoints } = createCanvasFocus(
     workspace,
     view,
     editing,
@@ -69,7 +69,7 @@ export function canvasCommands(
     const f = editableFocus();
     const id = editing.current().region;
     return f && id && editing.store.getState().tool === "region" && f.canvas.regions.some((r) => r.id === id)
-      ? { id, index: f.index }
+      ? { id }
       : null;
   };
 
@@ -81,10 +81,10 @@ export function canvasCommands(
     isEnabled: () => !!focused(),
     run: () => {
       const f = focused()!;
-      const size = editing.sizes.get(f.index);
+      const size = editing.size;
       const current = editing.current().views[f.canvas.id];
       if (!size || !current) return;
-      editing.setView(f.index, f.canvas.id, next(current, size, f.canvas));
+      editing.setView(f.canvas.id, next(current, size, f.canvas));
     },
   });
   const centre = (size: Size) => ({ x: size.width / 2, y: size.height / 2 });
@@ -120,15 +120,6 @@ export function canvasCommands(
     zoom("Fit Canvas", "Mod+0", (_v, s, c) => fitView(c, s)),
     zoom("Actual Size", "Mod+1", (v, s) => actualSize(v, s)),
     {
-      id: "view.split",
-      title: "Split View",
-      group: "View",
-      shortcut: "Mod+\\",
-      isEnabled: () => !!project(),
-      isChecked: () => editing.store.getState().panes.length > 1,
-      run: () => editing.toggleSplit(),
-    },
-    {
       id: "view.reset-panels",
       title: "Reset Panel Layout",
       group: "View",
@@ -148,7 +139,7 @@ export function canvasCommands(
         const ids = f.canvas.layers
           .filter((l) => l.visible && !l.locked)
           .flatMap((l) => l.objects.filter((o) => o.type !== "unknown" && o.visible && !o.locked).map((o) => o.id));
-        editing.select(f.index, ids);
+        editing.select(ids);
       },
     },
     {
@@ -156,7 +147,7 @@ export function canvasCommands(
       title: "Deselect",
       shortcut: "Escape",
       isEnabled: () => !!focused()?.selection.length,
-      run: () => editing.select(focused()!.index, []),
+      run: () => editing.select([]),
     },
     {
       id: "edit.delete",
@@ -168,18 +159,18 @@ export function canvasCommands(
         const r = regionToDelete();
         if (r) {
           edit(deleteRegions([r.id]));
-          return editing.selectRegion(r.index, null);
+          return editing.selectRegion(null);
         }
         // With the point tool and points picked, Delete removes those points.
         const p = pickedPoints();
         const pointEdit = p && deletePoints(p.canvas, p.selection[0]!, p.points);
         if (p && pointEdit) {
           edit(pointEdit);
-          return editing.selectPoints(p.index, []);
+          return editing.selectPoints([]);
         }
         const f = selected()!;
         edit(deleteObjects(f.selection));
-        editing.select(f.index, []);
+        editing.select([]);
       },
     },
     {
@@ -201,7 +192,7 @@ export function canvasCommands(
             locked: false,
           }),
         );
-        editing.select(f.index, [id]);
+        editing.select([id]);
       },
     },
     {
@@ -222,7 +213,7 @@ export function canvasCommands(
             groups.map((g) => ungroup(g!.id)),
           ),
         );
-        editing.select(f.index, [...kept, ...children]);
+        editing.select([...kept, ...children]);
       },
     },
     reorder("forward", "Bring Forward", "Mod+]"),

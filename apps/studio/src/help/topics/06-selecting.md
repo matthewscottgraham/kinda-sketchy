@@ -18,7 +18,7 @@ Right-click the canvas for a menu of what can be done with the selection, or wit
 - Drag a handle to resize. Hold {key:shift} to keep the proportions, or {key:alt} to resize around the middle.
 - Drag just outside a corner to turn. Hold {key:shift} for steps of 15 degrees.
 
-The boxes at the right of the bar above the canvas hold the exact position, size and angle.
+The Position and size panel holds the exact position, size and angle of whatever is selected.
 
 ## Copying
 

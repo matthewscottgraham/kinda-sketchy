@@ -47,8 +47,6 @@ Where the panels sit is kept on this computer rather than in the project, so it 
 
 ## Two views at once
 
-{view.split} shows two views side by side, of the same canvas or of two. Click one to work in it. It has a coloured edge.
-
 ## Grid, guides and snapping
 
 - {view.grid} shows a grid. The Guides panel on the right sets its spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}. Lock grid leaves it drawn but stops those settings being changed by accident.

@@ -147,7 +147,6 @@ export const MENUS: MenuGroup[] = [
       { command: "view.symmetry-radial" },
       { command: "view.clear-symmetry" },
       "separator",
-      { command: "view.split" },
       { command: "view.reset-panels" },
     ],
   },

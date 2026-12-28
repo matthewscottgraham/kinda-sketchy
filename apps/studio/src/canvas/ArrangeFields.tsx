@@ -50,24 +50,25 @@ function NumberBox({ name, value, onCommit }: { name: Key; value: number | null;
   );
 }
 
-/** Always shown, empty when nothing is selected, so the tool bar keeps its shape. */
+/** The selection's place and size. With nothing selected there is nothing to arrange, so it says so instead. */
 export function ArrangeFields({ project, editing }: { project: OpenProject; editing: Editing }) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const pane = useStore(editing.store, (s) => s.pane);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const now = canvas && pane?.selection.length ? arrangement(canvas, pane.selection) : null;
+  if (!now) return <span className="tool-hint">Select something to place and size it by hand.</span>;
   const set = (key: Key, value: number) => {
     const edit = canvas && pane && arrangeEdit(canvas, pane.selection, { [key]: value });
     if (canvas && edit) project.doc.editCanvas(canvas.id, edit);
   };
   const values: [Key, number | null][] = [
-    ["x", now?.box.x ?? null],
-    ["y", now?.box.y ?? null],
-    ["width", now?.width ?? null],
-    ["height", now?.height ?? null],
-    ["angle", now?.angle ?? null],
+    ["x", now.box.x],
+    ["y", now.box.y],
+    ["width", now.width],
+    ["height", now.height],
+    ["angle", now.angle],
   ];
   return (
-    <fieldset className="arrange-fields" disabled={project.readOnly !== null || !now} aria-label="Position and size">
+    <fieldset className="arrange-fields" disabled={project.readOnly !== null} aria-label="Position and size">
       {values.map(([key, value]) => (
         <NumberBox key={key} name={key} value={value} onCommit={(v) => set(key, v)} />
       ))}

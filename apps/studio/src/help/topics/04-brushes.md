@@ -4,7 +4,7 @@ Every line you draw stays a line, which you can move, reshape and recolour later
 
 ## Drawing
 
-Choose {tool.brush}. The bar above the canvas has the brush, its colour, its size and Smooth. More smoothing gives steadier lines that follow the pointer more loosely.
+Choose {tool.brush}. The Tool options panel has the brush, its colour, its size and Smooth. More smoothing gives steadier lines that follow the pointer more loosely.
 
 - Ink, Fine Liner and Brush Pen draw solid lines.
 - Sketch and Soft Shading look like pencil.
@@ -18,7 +18,7 @@ With a pen, pressing harder draws wider. With a mouse or trackpad, a quick movem
 
 ## Erasing
 
-Choose {tool.eraser}, then how it works in the bar above the canvas:
+Choose {tool.eraser}, then how it works in the Tool options panel:
 
 - **Parts of Strokes** cuts away what is under the eraser.
 - **Whole Objects** removes everything it touches.

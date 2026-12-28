@@ -1,4 +1,5 @@
-// The tools, as a vertical strip down the side of the canvas area. What each tool is set to is in the bar above.
+// The tools, as a vertical strip down the side of the canvas area. What each tool is set to is in the
+// Tool options panel.
 import type { ReactNode, KeyboardEvent } from "react";
 import {
   BrushIcon,

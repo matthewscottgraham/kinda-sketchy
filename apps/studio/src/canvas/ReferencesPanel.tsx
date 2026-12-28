@@ -26,8 +26,7 @@ function referencesIn(list: readonly SceneObject[]): Reference[] {
 }
 
 export function ReferencesPanel({ project, editing, onImport }: Props) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
-  const focused = useStore(editing.store, (s) => s.focused);
+  const pane = useStore(editing.store, (s) => s.pane);
   const gesture = useRef(newId());
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const readOnly = project.readOnly !== null;
@@ -56,7 +55,7 @@ export function ReferencesPanel({ project, editing, onImport }: Props) {
                   title="Select"
                   aria-pressed={!!selected}
                   disabled={r.locked || !r.visible}
-                  onClick={() => editing.select(focused, [r.id])}
+                  onClick={() => editing.select([r.id])}
                 >
                   {r.name ?? "Reference"}
                 </button>

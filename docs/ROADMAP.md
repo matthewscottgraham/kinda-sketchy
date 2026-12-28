@@ -26,7 +26,7 @@ Sizes are relative: S, M, L. I have left out dates, because the prototypes decid
 - SVG import and export, text, and blur, shadow and glow effects
 - Symmetry, perspective guides, measurement tools
 - Components, templates, tags, linked canvases
-- Dockable and floating panels. The first release has resizable, collapsible side panels and a split view of two canvases.
+- Dockable and floating panels. The first release has resizable, collapsible side panels.
 - Preview mode, parallax, simulated camera
 - Manual atlas layout, sprite sheet slicing, Display P3
 - Tablet and phone builds
@@ -112,7 +112,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 **Status:** built and checked on macOS: 5,000 shapes pan and zoom at 60 fps in the release app, and two canvases were edited side by side. Windows still to check. Per-layer caching is left for later (see the architecture notes).
 
 - **Objective:** draw and arrange shapes on a canvas.
-- **Includes:** renderer, zoom and pan, rectangle, ellipse, line, polygon, select, move, layers and groups with visibility, locking and order, solid colours, canvas background and checkerboard settings, split view, remembered panel sizes.
+- **Includes:** renderer, zoom and pan, rectangle, ellipse, line, polygon, select, move, layers and groups with visibility, locking and order, solid colours, canvas background and checkerboard settings, remembered panel sizes.
 - **Excludes:** brushes, effects, snapping.
 - **Prerequisites:** S1.
 - **Tasks:** scene builder and backend, caching, tool framework, pointer input, layer panel, tool options panel.
@@ -299,6 +299,6 @@ Decisions I have made unless you object:
 - Repository name `kinda-sketchy`.
 - macOS and Windows first. No Linux.
 - Each canvas has its own undo history.
-- Canvases open in tabs with a split view, each with its own zoom, as your brief describes. They do not share one endless board.
+- Canvases open one at a time, each with its own zoom. They do not share one endless board. The split view of two canvases was built and then taken out again: it earned too little for what it cost to keep.
 - Autosave is always on.
 - Crumbs imports packages. This app never writes into a Crumbs project.

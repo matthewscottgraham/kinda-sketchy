@@ -55,7 +55,7 @@ export function regionCommands(
         const name = only?.type === "group" && only.name ? only.name : nextName(f.canvas);
         const region = createRegion(name, selectionBounds(f.canvas, f.selection));
         edit(addRegion(region));
-        editing.selectRegion(f.index, region.id);
+        editing.selectRegion(region.id);
         // The region tool shows the new region and lets it be adjusted straight away.
         editing.setTool("region");
       },
@@ -66,9 +66,9 @@ export function regionCommands(
       group: "Canvas",
       isEnabled: () => pickedRegion() !== null,
       run: () => {
-        const { f, id } = pickedRegion()!;
+        const { id } = pickedRegion()!;
         edit(deleteRegions([id]));
-        editing.selectRegion(f.index, null);
+        editing.selectRegion(null);
       },
     },
     {

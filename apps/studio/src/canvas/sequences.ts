@@ -8,7 +8,7 @@ import type { CanvasPreferences } from "./preferences";
 /** The regions a sequence can be made from. */
 export const sequenceRegions = (canvas: Canvas): Region[] => canvas.regions.filter((r) => r.include);
 
-/** Makes a sequence with a frame for each region, and opens it in the timeline of the focused pane. */
+/** Makes a sequence with a frame for each region, and opens it in the timeline. */
 export function startSequence(
   {
     project,
@@ -21,6 +21,6 @@ export function startSequence(
   const { edit, sequence } = newSequenceFromRegions(nextSequenceName(canvas), regions);
   project.doc.editCanvas(canvas.id, edit);
   editing.setPlaying(false);
-  editing.showFrame(editing.store.getState().focused, { sequence: sequence.id, frame: sequence.frames[0]!.id });
+  editing.showFrame({ sequence: sequence.id, frame: sequence.frames[0]!.id });
   preferences.setState({ timeline: true });
 }

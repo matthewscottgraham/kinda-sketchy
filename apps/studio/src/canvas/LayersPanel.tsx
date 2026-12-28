@@ -1,4 +1,4 @@
-// The layers of the canvas in the focused pane, top first, with the objects in each.
+// The layers of the open canvas, top first, with the objects in each.
 import {
   addLayer,
   changeLayer,
@@ -82,7 +82,7 @@ function RowToggles({ visible, locked, name, disabled, onVisible, onLocked }: To
 
 /** Adds a layer above the one chosen, which is where people expect it. Shown in the panel's header. */
 export function NewLayerButton({ project, editing }: { project: OpenProject; editing: Editing }) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const pane = useStore(editing.store, (s) => s.pane);
   const canvas: Canvas | undefined = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   return (
     <button
@@ -114,8 +114,7 @@ export function LayersPanel({
   editing: Editing;
   heading?: boolean;
 }) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
-  const focused = useStore(editing.store, (s) => s.focused);
+  const pane = useStore(editing.store, (s) => s.pane);
   useStore(editing.store, (s) => s.layers);
   const [open, setOpen] = useState<ReadonlySet<Id>>(new Set());
   const [renaming, setRenaming] = useState<Id | null>(null);
@@ -222,7 +221,6 @@ export function LayersPanel({
             }
             onClick={(e) =>
               editing.select(
-                focused,
                 e.shiftKey
                   ? selection.has(o.id)
                     ? pane!.selection.filter((id) => id !== o.id)

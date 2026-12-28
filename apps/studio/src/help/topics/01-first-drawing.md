@@ -12,7 +12,7 @@ A project is a folder. Everything you draw is saved into it by itself.
 ## Draw
 
 1. Choose {tool.brush}.
-2. Pick a brush, a colour and a size in the bar above the canvas.
+2. Pick a brush, a colour and a size in the Tool options panel.
 3. Draw with a mouse, a trackpad or a pen.
 
 Choose {edit.undo} to take back a step. Hold Space and drag to move around, and pinch or hold {key:mod} and scroll to zoom.

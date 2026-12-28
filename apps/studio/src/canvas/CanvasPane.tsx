@@ -41,7 +41,6 @@ import { IS_MAC } from "../shell/platform";
 import { spaceHeld } from "./spaceHeld";
 
 interface Props {
-  index: number;
   kit: CanvasKit;
   commands: Commands;
   project: OpenProject;
@@ -111,7 +110,6 @@ const DOUBLE_CLICK_MS = 400;
 const snapKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey);
 
 export function CanvasPane({
-  index,
   kit,
   commands,
   project,
@@ -124,9 +122,8 @@ export function CanvasPane({
   theme,
 }: Props) {
   const element = useRef<HTMLCanvasElement>(null);
-  const pane = useStore(editing.store, (s) => s.panes[index]);
+  const pane = useStore(editing.store, (s) => s.pane);
   const toolId = useStore(editing.store, (s) => s.tool);
-  const focused = useStore(editing.store, (s) => s.focused === index && s.panes.length > 1);
   const prefs = useStore(preferences);
   const onion = useStore(editing.store, (s) => s.onion);
   const space = useSyncExternalStore(spaceHeld.subscribe, spaceHeld.now);
@@ -170,7 +167,7 @@ export function CanvasPane({
     const known = p.views[p.canvas];
     if (known) return known;
     const fitted = fitView(c, size.current);
-    editing.setView(index, p.canvas, fitted);
+    editing.setView(p.canvas, fitted);
     return fitted;
   }
 
@@ -178,18 +175,18 @@ export function CanvasPane({
     const open = live.current.project;
     const id = live.current.pane?.canvas ?? "";
     // Tools see the canvas as it is shown, so hidden frames cannot be picked or filled against.
-    const shown = () => shownCanvas(open.state.canvases[id]!, editing.store.getState().panes[index]?.frame ?? null);
+    const shown = () => shownCanvas(open.state.canvases[id]!, editing.store.getState().pane.frame);
     return {
       canvas: shown,
       view: () => viewNow() ?? { x: 0, y: 0, zoom: 1 },
-      setView: (v) => editing.setView(index, id, v),
+      setView: (v) => editing.setView(id, v),
       paneSize: () => size.current,
-      selection: () => editing.store.getState().panes[index]?.selection ?? [],
-      select: (ids) => editing.select(index, ids),
-      points: () => editing.store.getState().panes[index]?.points ?? [],
-      selectPoints: (indexes) => editing.selectPoints(index, indexes),
-      region: () => editing.store.getState().panes[index]?.region ?? null,
-      selectRegion: (region) => editing.selectRegion(index, region),
+      selection: () => editing.store.getState().pane.selection,
+      select: (ids) => editing.select(ids),
+      points: () => editing.store.getState().pane.points,
+      selectPoints: (indexes) => editing.selectPoints(indexes),
+      region: () => editing.store.getState().pane.region,
+      selectRegion: (region) => editing.selectRegion(region),
       snapping: () => {
         const { snap, grid } = live.current.prefs;
         // The grid snaps to its finest line, so subdivisions are snapped to as the cells are.
@@ -201,12 +198,7 @@ export function CanvasPane({
         if (open.readOnly === null) open.doc.editCanvas(id, edit, gesture);
       },
       targetLayer: () =>
-        layerProblem(
-          workspace.store.getState().project ?? open,
-          editing,
-          id,
-          editing.store.getState().panes[index]?.frame ?? null,
-        ),
+        layerProblem(workspace.store.getState().project ?? open, editing, id, editing.store.getState().pane.frame),
       style: () => editing.store.getState().style,
       brush: () => brushes.choice(),
       eraser: () => brushes.eraser(),
@@ -312,13 +304,13 @@ export function CanvasPane({
       const id = live.current.pane?.canvas;
       const known = id ? live.current.pane?.views[id] : undefined;
       if (id && known && before.width && (before.width !== width || before.height !== height))
-        editing.setView(index, id, {
+        editing.setView(id, {
           ...known,
           x: known.x + (before.width - width) / 2 / known.zoom,
           y: known.y + (before.height - height) / 2 / known.zoom,
         });
       size.current = { width, height };
-      editing.sizes.set(index, size.current);
+      editing.size = size.current;
       setPaneSize(size.current);
       const [w, h] = [Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio))];
       if (gpu.current && el.width === w && el.height === h && gpu.current.ratio === ratio) return;
@@ -364,7 +356,7 @@ export function CanvasPane({
           ? zoomAt(view, at, view.zoom * Math.exp((-e.deltaY * lines) / 300))
           : panBy(view, -e.deltaX * lines, -e.deltaY * lines);
       moving();
-      editing.setView(index, id, next);
+      editing.setView(id, next);
     };
     el.addEventListener("wheel", wheel, { passive: false });
 
@@ -416,7 +408,7 @@ export function CanvasPane({
   };
 
   return (
-    <div className={`canvas-pane${focused ? " focused" : ""}`}>
+    <div className="canvas-pane">
       <canvas
         ref={element}
         className="canvas-surface"
@@ -426,7 +418,6 @@ export function CanvasPane({
         aria-label={project.state.project.canvases.find((c) => c.id === canvasId)?.name ?? "No canvas"}
         style={{ cursor: space ? "grab" : hover ? HOVER_CURSORS[hover] : CURSORS[toolId] }}
         onPointerDown={(e) => {
-          editing.focus(index);
           // A tool shortcut pressed while drawing would otherwise bring up the keyboard focus ring.
           e.currentTarget.dataset.pressed = "";
           e.currentTarget.focus();
@@ -479,7 +470,6 @@ export function CanvasPane({
           // The web view's own menu is refused everywhere (shell/webViewMenu.ts). This one takes its place.
           e.preventDefault();
           if (!canvas || dragging.current) return;
-          editing.focus(index);
           e.currentTarget.focus();
           const view = viewNow();
           const ctx = context();
@@ -487,7 +477,7 @@ export function CanvasPane({
           const at = view ? toCanvas(view, { x: e.clientX - rect.left, y: e.clientY - rect.top }) : null;
           const hit = view && at ? hitTest(ctx.canvas(), at, REACH / view.zoom) : null;
           // A press on artwork that is not selected picks it, so the menu is about what was pressed.
-          if (hit && !ctx.selection().includes(hit)) editing.select(index, [hit]);
+          if (hit && !ctx.selection().includes(hit)) editing.select([hit]);
           setMenuAt({ x: e.clientX, y: e.clientY });
         }}
         onBlur={(e) => delete e.currentTarget.dataset.pressed}

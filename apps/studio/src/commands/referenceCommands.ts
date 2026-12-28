@@ -26,7 +26,7 @@ export function importReferences(
       if (!f || f.canvas.id !== before.canvas.id) return;
       const { edit: place, ids } = placeReferences(f.canvas, sized);
       edit(place);
-      editing.select(f.index, ids);
+      editing.select(ids);
     } catch (error) {
       workspace.store.setState({ error: error instanceof Error ? error.message : String(error) });
     }

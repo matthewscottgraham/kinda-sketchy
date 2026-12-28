@@ -30,7 +30,7 @@ export function frameCommands(
 ): Command[] {
   const { focused, editableFocus, edit } = createCanvasFocus(workspace, view, editing);
 
-  /** The sequence open in the focused pane's timeline, and where its shown frame is. */
+  /** The sequence open in the timeline, and where its shown frame is. */
   const open = (editable = true) => {
     const f = editable ? editableFocus() : focused();
     const shown = editing.current().frame;
@@ -38,9 +38,9 @@ export function frameCommands(
     const at = sequence ? sequence.frames.findIndex((x) => x.id === shown!.frame) : -1;
     return f && sequence && at >= 0 ? { f, sequence, at, frame: sequence.frames[at]! } : null;
   };
-  const show = (index: number, sequence: Id, frame: Id) => {
+  const show = (sequence: Id, frame: Id) => {
     editing.setPlaying(false);
-    editing.showFrame(index, { sequence, frame });
+    editing.showFrame({ sequence, frame });
     preferences.setState({ timeline: true });
   };
   /** Makes a change that adds a frame, then shows that frame. */
@@ -48,14 +48,14 @@ export function frameCommands(
     const o = open()!;
     const made = make(o.f.canvas, o.sequence, o.frame.id);
     edit(made.edit);
-    show(o.f.index, o.sequence.id, made.frame);
+    show(o.sequence.id, made.frame);
   };
   const step = (by: number) => () => {
     const o = open(false)!;
     const n = o.sequence.frames.length;
     const next = o.sequence.loop ? (o.at + by + n) % n : Math.min(Math.max(o.at + by, 0), n - 1);
     editing.setPlaying(false);
-    editing.showFrame(o.f.index, { sequence: o.sequence.id, frame: o.sequence.frames[next]!.id });
+    editing.showFrame({ sequence: o.sequence.id, frame: o.sequence.frames[next]!.id });
   };
 
   return [
@@ -74,7 +74,7 @@ export function frameCommands(
           : (picked ?? { x: 0, y: 0, width: f.canvas.width, height: f.canvas.height });
         const made = newSequence(nextSequenceName(f.canvas), box, f.selection);
         edit(made.edit);
-        show(f.index, made.sequence.id, made.sequence.frames[0]!.id);
+        show(made.sequence.id, made.sequence.frames[0]!.id);
       },
     },
     {
@@ -118,7 +118,7 @@ export function frameCommands(
         // The frame that takes its place stays shown, or the one before at the end.
         const next = o.sequence.frames[o.at + 1] ?? o.sequence.frames[o.at - 1];
         edit(deleteFrame(o.sequence.id, o.frame.id));
-        editing.showFrame(o.f.index, next ? { sequence: o.sequence.id, frame: next.id } : null);
+        editing.showFrame(next ? { sequence: o.sequence.id, frame: next.id } : null);
       },
     },
     {

@@ -1,5 +1,5 @@
-// The lines drawn to work against: the grid, the straight guides and the perspective. Symmetry has its own panel.
-// None of them is exported. The grid belongs to the app; the guides and the perspective belong to the canvas.
+// The lines drawn to work against: the grid, the straight guides and the perspective, each folding away on its
+// own. None of them is exported. The grid belongs to the app; the guides and the perspective belong to the canvas.
 import {
   changePerspective,
   deleteGuides,
@@ -16,7 +16,9 @@ import { Slider, TrashIcon } from "@kinda-sketchy/ui";
 import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { OpenProject } from "../project/workspace";
+import type { PanelDocksStore } from "./docksStore";
 import type { Editing } from "./editing";
+import { Fold } from "./Fold";
 import {
   GRID_MAX,
   GRID_MIN,
@@ -30,6 +32,7 @@ interface Props {
   project: OpenProject;
   editing: Editing;
   preferences: StoreApi<CanvasPreferences>;
+  docks: PanelDocksStore;
 }
 
 const KINDS: readonly { kind: 1 | 2 | 3; label: string; note: string }[] = [
@@ -41,8 +44,8 @@ const KINDS: readonly { kind: 1 | 2 | 3; label: string; note: string }[] = [
 /** A share of one as a whole number of per cent, which is how the sliders show it. */
 const perCent = (share: number) => Math.round(share * 100);
 
-export function GuidesPanel({ project, editing, preferences }: Props) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+export function GuidesPanel({ project, editing, preferences, docks }: Props) {
+  const pane = useStore(editing.store, (s) => s.pane);
   const prefs = useStore(preferences);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const readOnly = project.readOnly !== null;
@@ -55,8 +58,7 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
 
   return (
     <div className="guides-panel">
-      <section>
-        <h3>Grid</h3>
+      <Fold id="guides/grid" title="Grid" docks={docks}>
         <label className="swatch-field">
           <input type="checkbox" checked={grid.show} onChange={(e) => setGrid({ show: e.target.checked })} />
           Show grid
@@ -123,10 +125,9 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
           />
           Snapping
         </label>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Straight guides</h3>
+      <Fold id="guides/guides" title="Straight guides" docks={docks}>
         <label className="swatch-field">
           <input
             type="checkbox"
@@ -153,10 +154,9 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
             </button>
           </>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Perspective</h3>
+      <Fold id="guides/perspective" title="Perspective" docks={docks}>
         <div className="kind-choices small">
           {KINDS.map((k) => (
             <button
@@ -239,7 +239,7 @@ export function GuidesPanel({ project, editing, preferences }: Props) {
             </label>
           </>
         )}
-      </section>
+      </Fold>
     </div>
   );
 }

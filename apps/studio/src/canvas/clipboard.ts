@@ -59,7 +59,7 @@ export function installClipboard(workspace: Workspace, view: StoreApi<View>, edi
     write(e);
     const f = focus.selected()!;
     focus.edit({ ...deleteObjects(f.selection), label: "Cut" });
-    editing.select(f.index, []);
+    editing.select([]);
   });
   document.addEventListener("paste", (e) => {
     if (!canPaste()) return;
@@ -72,9 +72,6 @@ export function installClipboard(workspace: Workspace, view: StoreApi<View>, edi
     // New IDs each time, so pasting twice gives two separate copies.
     const fresh = objects.map(withNewIds);
     focus.edit(addObjects("Paste", target, fresh));
-    editing.select(
-      f.index,
-      fresh.map((o) => o.id),
-    );
+    editing.select(fresh.map((o) => o.id));
   });
 }

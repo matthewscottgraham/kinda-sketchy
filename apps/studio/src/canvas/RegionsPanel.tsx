@@ -66,8 +66,7 @@ function scopeChoices(canvas: Canvas): { id: Id; name: string; depth: number }[]
 }
 
 export function RegionsPanel({ project, editing, commands }: Props) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
-  const focused = useStore(editing.store, (s) => s.focused);
+  const pane = useStore(editing.store, (s) => s.pane);
   const gesture = useRef(newId());
   /** Sequences whose frames are listed. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<Id>>(new Set());
@@ -84,7 +83,7 @@ export function RegionsPanel({ project, editing, commands }: Props) {
   const change = (label: string, id: Id, fn: (r: RegionDraft) => void, g?: string) =>
     edit(changeRegion(label, id, fn), g);
   const pick = (id: Id) => {
-    editing.selectRegion(focused, id);
+    editing.selectRegion(id);
     editing.setTool("region");
   };
   const whole = (v: number, least: number) => Number.isFinite(v) && Math.round(v) >= least;
@@ -156,7 +155,7 @@ export function RegionsPanel({ project, editing, commands }: Props) {
         disabled={readOnly}
         onClick={() => {
           edit(deleteRegions([r.id]));
-          if (r.id === picked?.id) editing.selectRegion(focused, null);
+          if (r.id === picked?.id) editing.selectRegion(null);
         }}
       >
         <TrashIcon />
@@ -166,7 +165,7 @@ export function RegionsPanel({ project, editing, commands }: Props) {
   /** Folding a sequence away also lets go of a frame picked in it, so its settings are not left without a row. */
   const fold = (id: Id, regions: readonly Region[], shown: boolean) => {
     setUnfolded((was) => new Set(shown ? [...was].filter((x) => x !== id) : [...was, id]));
-    if (shown && regions.some((r) => r.id === picked?.id)) editing.selectRegion(focused, null);
+    if (shown && regions.some((r) => r.id === picked?.id)) editing.selectRegion(null);
   };
   const includeAll = (regions: readonly Region[], include: boolean) => {
     const label = include ? "Include in Export" : "Leave Out of Export";

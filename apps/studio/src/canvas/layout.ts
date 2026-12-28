@@ -8,34 +8,25 @@ export interface Layout {
   right: number;
   /** The height of the strip along the foot of the work. */
   bottom: number;
-  /** The share of the work the first pane takes in split view. */
-  split: number;
 }
 
-const USUAL: Layout = { left: 200, right: 260, bottom: 200, split: 0.5 };
+const USUAL: Layout = { left: 200, right: 260, bottom: 200 };
 const KEY = "layout";
-export const LIMITS = { left: [140, 400], right: [180, 480], bottom: [120, 600], split: [0.15, 0.85] } as const;
+export const LIMITS = { left: [140, 400], right: [180, 480], bottom: [120, 600] } as const;
 
 const within = (v: unknown, [lo, hi]: readonly [number, number]) => typeof v === "number" && v >= lo && v <= hi;
 const valid = (v: unknown): v is Layout => {
   const l = v as Layout | null;
-  return (
-    !!l &&
-    within(l.left, LIMITS.left) &&
-    within(l.right, LIMITS.right) &&
-    within(l.bottom, LIMITS.bottom) &&
-    within(l.split, LIMITS.split)
-  );
+  return !!l && within(l.left, LIMITS.left) && within(l.right, LIMITS.right) && within(l.bottom, LIMITS.bottom);
 };
 
 /** What an older version of the app stored: the canvas list and the layers panel, before there were docks. */
 interface OldLayout {
   canvases?: unknown;
   layers?: unknown;
-  split?: unknown;
 }
 
-/** Sizes stored before the docks keep what they can: the two column widths and the split. */
+/** Sizes stored before the docks keep what they can: the two column widths. */
 function load(): Layout {
   const saved = loadRemembered<Layout | OldLayout>(
     KEY,
@@ -48,7 +39,6 @@ function load(): Layout {
     left: within(old.canvases, LIMITS.left) ? (old.canvases as number) : USUAL.left,
     right: within(old.layers, LIMITS.right) ? (old.layers as number) : USUAL.right,
     bottom: USUAL.bottom,
-    split: within(old.split, LIMITS.split) ? (old.split as number) : USUAL.split,
   };
 }
 

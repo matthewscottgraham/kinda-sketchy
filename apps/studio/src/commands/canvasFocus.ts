@@ -1,4 +1,4 @@
-// The canvas a command acts on: the one in the focused pane, with what is selected there.
+// The canvas a command acts on: the one the pane is showing, with what is selected there.
 import { findObject, type Canvas, type Edit } from "@kinda-sketchy/document";
 import type { StoreApi } from "zustand/vanilla";
 import type { Editing } from "../canvas/editing";
@@ -12,7 +12,7 @@ export function createCanvasFocus(workspace: Workspace, view: StoreApi<View>, ed
   const { project, editable } = guards;
 
   /**
-   * The canvas in the focused pane as it is shown, and what is selected there. Other frames of the sequence open in
+   * The canvas as it is shown, and what is selected on it. Other frames of the sequence open in
    * the timeline are hidden, so commands act on what the user can see.
    */
   const focused = () => {
@@ -20,9 +20,7 @@ export function createCanvasFocus(workspace: Workspace, view: StoreApi<View>, ed
     const pane = editing.current();
     const whole = open && pane.canvas ? open.state.canvases[pane.canvas] : undefined;
     const canvas = whole && shownCanvas(whole, pane.frame);
-    return open && canvas
-      ? { open, canvas, selection: pane.selection, points: pane.points, index: editing.store.getState().focused }
-      : null;
+    return open && canvas ? { open, canvas, selection: pane.selection, points: pane.points } : null;
   };
   const editableFocus = () => (editable() ? focused() : null);
   const selected = () => {

@@ -1,4 +1,4 @@
-// The timeline: the focused pane's open sequence, a strip of its frames, and a preview that plays it.
+// The timeline: the open sequence, a strip of its frames, and a preview that plays it.
 // It sits in the foot dock by default, and the dock draws its title and opens and folds it. See decision 0006.
 import {
   changeSequence,
@@ -106,8 +106,7 @@ function usePictures(kit: CanvasKit, canvas: Canvas | undefined, sequence: Seque
 }
 
 export function Timeline({ kit, project, editing, commands }: Props) {
-  const index = useStore(editing.store, (s) => s.focused);
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const pane = useStore(editing.store, (s) => s.pane);
   const playing = useStore(editing.store, (s) => s.playing);
   const onion = useStore(editing.store, (s) => s.onion);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
@@ -123,7 +122,7 @@ export function Timeline({ kit, project, editing, commands }: Props) {
   };
   const show = (sequenceId: string, frame: string) => {
     editing.setPlaying(false);
-    editing.showFrame(index, { sequence: sequenceId, frame });
+    editing.showFrame({ sequence: sequenceId, frame });
   };
 
   // Plays from the shown frame, at the sequence's rate. Stopping leaves the canvas on the frame it stopped at.
@@ -156,11 +155,11 @@ export function Timeline({ kit, project, editing, commands }: Props) {
       cancelAnimationFrame(frame);
       const shown = live.current.sequence;
       const stopped = shown?.frames[last];
-      if (shown && stopped) editing.showFrame(index, { sequence: shown.id, frame: stopped.id });
+      if (shown && stopped) editing.showFrame({ sequence: shown.id, frame: stopped.id });
     };
     // Only starting and stopping restart the clock. Edits while playing are read through `live`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, sequence?.id, index]);
+  }, [playing, sequence?.id]);
 
   if (!canvas) return null;
   const showing = playing && played >= 0 ? played : at;
@@ -175,7 +174,7 @@ export function Timeline({ kit, project, editing, commands }: Props) {
           onChange={(e) => {
             const s = canvas.sequences.find((q) => q.id === e.target.value);
             if (s?.frames[0]) show(s.id, s.frames[0].id);
-            else editing.showFrame(index, null);
+            else editing.showFrame(null);
           }}
         >
           <option value="">{canvas.sequences.length ? "No sequence open" : "No sequences"}</option>
@@ -313,7 +312,7 @@ export function Timeline({ kit, project, editing, commands }: Props) {
             disabled={readOnly}
             onClick={() => {
               edit(deleteSequence(sequence.id));
-              editing.showFrame(index, null);
+              editing.showFrame(null);
             }}
           >
             <TrashIcon />

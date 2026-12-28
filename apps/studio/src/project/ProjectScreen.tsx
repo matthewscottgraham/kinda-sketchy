@@ -3,7 +3,9 @@ import type { CanvasKit } from "canvaskit-wasm";
 import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { PalettesPanel } from "../colour/PalettesPanel";
+import { ArrangeFields } from "../canvas/ArrangeFields";
 import { GuidesPanel } from "../canvas/GuidesPanel";
+import { ToolOptionsPanel } from "../canvas/ToolOptionsPanel";
 import { SymmetryPanel } from "../canvas/SymmetryPanel";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
 import { RegionsPanel } from "../canvas/RegionsPanel";
@@ -13,7 +15,6 @@ import type { CanvasParts } from "../canvas/parts";
 import { Stage } from "../canvas/Stage";
 import { Timeline } from "../canvas/Timeline";
 import { useThemeKey } from "../canvas/theme";
-import { ToolBar } from "../canvas/ToolBar";
 import type { Commands } from "../commands/commands";
 import { VersionTag } from "../shell/version";
 import { CanvasList, NewCanvasButton } from "./CanvasList";
@@ -68,6 +69,20 @@ export function ProjectScreen({
   );
 
   const panels: readonly (Panel | false)[] = [
+    {
+      id: "tool-options",
+      title: "Tool options",
+      home: "left",
+      content: (
+        <ToolOptionsPanel project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
+      ),
+    },
+    {
+      id: "arrange",
+      title: "Position and size",
+      home: "left",
+      content: <ArrangeFields project={project} editing={parts.editing} />,
+    },
     {
       id: "canvases",
       title: "Canvases",
@@ -125,7 +140,9 @@ export function ProjectScreen({
       startFolded: true,
       title: "Guides",
       home: "right",
-      content: <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} />,
+      content: (
+        <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} docks={parts.docks} />
+      ),
     },
     {
       id: "symmetry",
@@ -173,7 +190,6 @@ export function ProjectScreen({
             )}
           </section>
         )}
-        <ToolBar project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
         <PanelDocks panels={panels} docks={parts.docks} layout={parts.layout}>
           <Stage
             kit={kit}
@@ -187,7 +203,6 @@ export function ProjectScreen({
             colours={parts.colours}
             pictures={parts.pictures}
             preferences={parts.preferences}
-            layout={parts.layout}
           />
         </PanelDocks>
       </div>

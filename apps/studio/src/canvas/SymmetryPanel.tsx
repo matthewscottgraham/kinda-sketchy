@@ -28,7 +28,7 @@ const SYMMETRY_NOTES: Record<SymmetryKind, { label: string; note: string }> = {
 };
 
 export function SymmetryPanel({ project, editing }: Props) {
-  const pane = useStore(editing.store, (s) => s.panes[s.focused]);
+  const pane = useStore(editing.store, (s) => s.pane);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const readOnly = project.readOnly !== null;
   if (!canvas) return null;

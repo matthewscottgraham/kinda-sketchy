@@ -7,7 +7,7 @@ Choose {tool.rect}, {tool.ellipse}, {tool.polygon} or {tool.line} and drag on th
 - Hold {key:shift} to keep the sides equal, or to turn a line in steps.
 - Hold {key:alt} to draw from the middle.
 
-Fill, Outline, Width and Sides are in the bar above the canvas. They are used for new shapes, and also change the selected ones.
+Fill, Outline, Width and Sides are in the Tool options panel, which shows only what the tool in use needs: Sides for the polygon alone, Width once there is an outline to set it on, and a line's colour and width outright, as a line is an outline and nothing else. They are used for new shapes, and with the Select, Edit Points or Lasso tool they change the selected ones.
 
 ## Editing points
 

@@ -127,7 +127,7 @@ export function objectCommands(
     isEnabled: () => !!editableFocus(),
     run: () => {
       const f = editableFocus()!;
-      const size = editing.sizes.get(f.index);
+      const size = editing.size;
       const paneView = editing.current().views[f.canvas.id];
       // Through the middle of the selection, or else the middle of the view.
       const frame = f.selection.length ? selectionFrame(f.canvas, f.selection) : null;
@@ -209,10 +209,7 @@ export function objectCommands(
           DUPLICATE_OFFSET,
         );
         edit(together("Duplicate", [addAbove("Duplicate", copies), offset]));
-        editing.select(
-          f.index,
-          copies.map((c) => c.object.id),
-        );
+        editing.select(copies.map((c) => c.object.id));
       },
     },
     flip("x", "Flip Horizontal", "Shift+H"),

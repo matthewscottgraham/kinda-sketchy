@@ -45,7 +45,7 @@ const SCENES: Record<string, Scene> = {
     open(stage, "Wren");
     stage.canvas.editing.setTool("select");
     const canvas = canvasOf(stage, "Wren");
-    stage.canvas.editing.select(0, [canvas.layers[2]!.objects[0]!.id]);
+    stage.canvas.editing.select([canvas.layers[2]!.objects[0]!.id]);
   },
   /** A sheet of props cut into named regions, which is how a sprite sheet is exported. */
   regions: (stage) => {
@@ -54,7 +54,7 @@ const SCENES: Record<string, Scene> = {
     open(stage, "Props");
     stage.canvas.editing.setTool("region");
     const canvas = canvasOf(stage, "Props");
-    stage.canvas.editing.selectRegion(0, canvas.regions[0]!.id);
+    stage.canvas.editing.selectRegion(canvas.regions[0]!.id);
   },
   /** The timeline, playing a four frame sequence with onion skin on. */
   animation: (stage) => {
@@ -63,15 +63,8 @@ const SCENES: Record<string, Scene> = {
     stage.canvas.editing.setTool("brush");
     const canvas = canvasOf(stage, "Spark");
     const sequence = canvas.sequences[0]!;
-    stage.canvas.editing.showFrame(0, { sequence: sequence.id, frame: sequence.frames[2]!.id });
+    stage.canvas.editing.showFrame({ sequence: sequence.id, frame: sequence.frames[2]!.id });
     stage.canvas.editing.setOnion({ on: true, before: 2, after: 1 });
-  },
-  /** Two canvases of one project side by side. The second pane opens on the next canvas by itself. */
-  split: (stage) => {
-    open(stage, "Forest Path");
-    stage.canvas.editing.setTool("select");
-    stage.canvas.editing.toggleSplit();
-    stage.canvas.editing.focus(0);
   },
   /** Export, where a canvas becomes images a game can read. */
   export: (stage) => {

@@ -63,8 +63,7 @@ export function devCommands(workspace: Workspace, editing: Editing): Command[] {
       group: "Develop",
       isEnabled: () => !!focused(),
       run: async () => {
-        const target =
-          document.querySelectorAll<HTMLCanvasElement>(".canvas-surface")[editing.store.getState().focused];
+        const target = document.querySelector<HTMLCanvasElement>(".canvas-surface");
         if (!target) return;
         const box = target.getBoundingClientRect();
         const middle = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };

@@ -67,7 +67,7 @@ export function CreateCanvasDialog({ project: { doc, state }, workspace, editing
         doc.addCanvas(made, canvasName, group);
         workspace.selectCanvas(made.id);
         // The canvas opens on its first region, so the regions list reads from the top.
-        if (sheet.regions[0]) editing.selectRegion(editing.store.getState().focused, sheet.regions[0].id);
+        if (sheet.regions[0]) editing.selectRegion(sheet.regions[0].id);
       }}
       onClose={onClose}
     />

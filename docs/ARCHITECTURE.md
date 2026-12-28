@@ -215,7 +215,12 @@ interface Sequence {
   handles can be taken hold of, belong to the app rather than the project, as the grid does: the grid carries its
   spacing, how many parts each cell is split into, its colour, its opacity, whether things snap to it and its own
   lock, and snapping uses its finest line, so subdivisions are snapped to as the cells are. The grid and the
-  perspective each have their own panel settings; symmetry has a panel of its own. A new canvas can also
+  perspective each have their own settings, in folds of the Guides panel that open and close on their own and
+  are remembered beside the panels' own folds; symmetry has a panel of its own. What the current tool is set
+  to, and the selection's place and size, are panels as well rather than a bar over the canvas: the options panel
+  shows only the fields the tool in use needs, so a polygon offers Sides, a line offers its colour and width
+  outright, an outline width appears once there is an outline, and the picking tools show the fields the
+  selection can take. A new canvas can also
   be laid out as a sheet of named regions: `regionSheet` sizes it for a count of regions at the chosen size, as
   close to square as the count allows, and gives each one a name and a box with no scope. No sequence is made, so
   the regions start as images to export, and New Sequence from Regions turns them into frames. `regionRows` lays

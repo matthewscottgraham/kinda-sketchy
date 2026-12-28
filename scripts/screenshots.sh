@@ -65,6 +65,5 @@ shot drawing
 shot layers
 shot regions
 shot animation
-shot split
 shot export
 shot new-canvas
