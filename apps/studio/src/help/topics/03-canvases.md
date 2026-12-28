@@ -51,12 +51,12 @@ Where the panels sit is kept on this computer rather than in the project, so it 
 
 ## Grid, guides and snapping
 
-- {view.grid} shows a grid. Its spacing is in {canvas.settings}.
+- {view.grid} shows a grid. The Guides panel on the right sets its spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}. Lock grid leaves it drawn but stops those settings being changed by accident.
 - {view.guide-vertical} and {view.guide-horizontal} add a guide through the selection, or through the middle of the view. Drag a guide with the Select tool to move it.
 - {view.clear-guides} removes them all.
 - {view.snap} turns snapping on and off. Hold {key:mod} while dragging to stop it for a moment.
 
-Things snap to points, edges, centres and guides, and to the grid while it is shown.
+Things snap to points, edges, centres and guides, and to the grid while it is shown and set to snap. The grid snaps to its subdivisions, not only to whole cells. Points, edges, centres and guides win over the grid, as its lines are close together.
 
 ## Perspective
 
@@ -71,20 +71,21 @@ The eye line runs right across the view, and each vanishing point draws a fan of
 - {view.perspective} hides the lines without losing them.
 - {view.lock-guides} leaves every guide drawn but stops its handles being picked up by accident.
 - {view.clear-perspective} takes them away. It can be undone.
-- The Lines slider in the Guides panel says how many lines each point draws.
 
-While snapping is on, a line drawn with the Line tool that is already close to a receding line is pulled onto it. Hold {key:shift} instead to keep the line to 45 degree steps, or {key:mod} to stop both.
+The Guides panel sets how many lines each point draws, how plainly they are drawn, and a colour for each point. The colours start after the three axes of a view into depth: across in red, up in green and back in blue. Lock perspective leaves the lines drawn but stops the points, the eye line and these settings being changed, and the panel's own switch turns its snapping off.
+
+While snapping is on, and the perspective is set to snap, a line drawn with the Line tool that is already close to a receding line is pulled onto it. Hold {key:shift} instead to keep the line to 45 degree steps, or {key:mod} to stop both.
 
 ## Symmetry
 
-With symmetry on, everything drawn with a brush or a shape tool arrives as several copies at once, mirrored or turned about a centre. The copies are real, separate objects added in one undo step.
+With symmetry on, everything drawn with a brush or a shape tool arrives as several copies at once, mirrored or turned about a centre. The copies are real, separate objects added in one undo step. The Symmetry panel on the right sets it up, and so does the View menu.
 
 Editing one of them edits the rest, mirrored: moving, resizing, turning, editing points, erasing, and changes to colour and the rest of the appearance. Each copy keeps its own name, and hiding or locking one leaves the others alone. Editing them all at once, such as moving the whole set, does exactly what it says instead. Deleting one copy leaves the rest where they are.
 
 - {view.symmetry-vertical} mirrors left to right, about a line down the canvas.
 - {view.symmetry-horizontal} mirrors top to bottom.
 - {view.symmetry-quadrant} does both at once, so everything arrives four times.
-- {view.symmetry-radial} turns the copies evenly all the way round. The Guides panel sets how many ways.
+- {view.symmetry-radial} turns the copies evenly all the way round. The Symmetry panel sets how many ways.
 - {view.clear-symmetry} turns it off. Picking the kind already in use turns it off as well.
 
 Drag the centre with the Select tool to move it. {view.lock-guides} stops that happening by accident. Moving the centre, changing the kind of symmetry, or turning it off, leaves the copies already drawn as ordinary separate objects: they stop following each other, because the mirror they were made with is no longer the one on the canvas. A canvas keeps its symmetry with the rest of the drawing, so it is still set up next time the project is opened.

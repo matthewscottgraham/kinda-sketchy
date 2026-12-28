@@ -1,8 +1,10 @@
 // Where a perspective's lines run, what the pointer is over, and how a drawn line is pulled onto a receding line.
 // Geometry only: nothing here knows about tools, the renderer or the app.
 import {
+  DEFAULT_PERSPECTIVE_OPACITY,
   DEFAULT_RAYS,
   newId,
+  VANISHING_COLOURS,
   type Canvas,
   type Id,
   type Perspective,
@@ -32,7 +34,25 @@ export function createPerspective(kind: 1 | 2 | 3, canvas: { width: number; heig
           { id: newId(), x: right },
         ];
   if (kind === 3) points.push({ id: newId(), x: Math.round(canvas.width / 2), y: Math.round(canvas.height * 2) });
-  return { horizon, points, rays: DEFAULT_RAYS };
+  return {
+    horizon,
+    points: points.map((v, i) => ({ ...v, colour: VANISHING_COLOURS[i] })),
+    rays: DEFAULT_RAYS,
+    opacity: DEFAULT_PERSPECTIVE_OPACITY,
+    snap: true,
+    locked: false,
+  };
+}
+
+/** The colour one vanishing point's lines are drawn in: its own, or the usual one for its place. */
+export const vanishingColour = (perspective: Perspective, v: VanishingPoint): string | undefined =>
+  v.colour ?? VANISHING_COLOURS[perspective.points.indexOf(v)];
+
+/** One receding line, with the vanishing point it runs to, so each point's lines can be drawn in its colour. */
+export interface PerspectiveLine {
+  from: Point;
+  to: Point;
+  point: Id;
 }
 
 /** The ends of the lines a perspective draws, in screen pixels, long enough to cross the pane. */
@@ -40,8 +60,8 @@ export function perspectiveLines(
   perspective: Perspective,
   view: View,
   size: { width: number; height: number },
-): { from: Point; to: Point }[] {
-  const lines: { from: Point; to: Point }[] = [];
+): PerspectiveLine[] {
+  const lines: PerspectiveLine[] = [];
   const centre = { x: size.width / 2, y: size.height / 2 };
   const count = Math.max(1, Math.round(perspective.rays));
   for (const v of perspective.points) {
@@ -51,7 +71,7 @@ export function perspectiveLines(
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * i) / count;
       const [dx, dy] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
-      lines.push({ from: { x: at.x - dx, y: at.y - dy }, to: { x: at.x + dx, y: at.y + dy } });
+      lines.push({ from: { x: at.x - dx, y: at.y - dy }, to: { x: at.x + dx, y: at.y + dy }, point: v.id });
     }
   }
   return lines;
@@ -62,7 +82,7 @@ export type PerspectiveGrip = { kind: "point"; id: Id } | { kind: "horizon" };
 
 export function perspectiveAt(canvas: Canvas, p: Point, reach: number): PerspectiveGrip | null {
   const perspective = canvas.perspective;
-  if (!perspective) return null;
+  if (!perspective || perspective.locked) return null;
   // A point is picked up before the eye line, as they sit on top of each other.
   let best: { grip: PerspectiveGrip; d: number } | null = null;
   for (const v of perspective.points) {
@@ -87,7 +107,7 @@ export function snapToVanishing(
   end: Point,
   reachDegrees = RAY_REACH,
 ): { point: Point; vanishing: Id | null } {
-  if (!perspective) return { point: end, vanishing: null };
+  if (!perspective || !perspective.snap) return { point: end, vanishing: null };
   const length = Math.hypot(end.x - start.x, end.y - start.y);
   if (!length) return { point: end, vanishing: null };
   const drawn = Math.atan2(end.y - start.y, end.x - start.x);

@@ -445,6 +445,21 @@ export const setRays = (rays: number): Edit<Canvas> => ({
   change: (c) => void (c.perspective && (c.perspective.rays = rays)),
 });
 
+/** Any change to how a perspective is drawn and used: its opacity, its snapping or its lock. */
+export const changePerspective = (label: string, change: (p: Draft<Perspective>) => void): Edit<Canvas> => ({
+  label,
+  change: (c) => void (c.perspective && change(c.perspective)),
+});
+
+/** The colour one vanishing point's lines are drawn in. */
+export const setVanishingColour = (id: Id, colour: string): Edit<Canvas> => ({
+  label: "Vanishing Point Colour",
+  change: (c) => {
+    const point = c.perspective?.points.find((v) => v.id === id);
+    if (point) point.colour = colour;
+  },
+});
+
 export const addRegion = (region: Region, at?: number): Edit<Canvas> => ({
   label: "Add Region",
   change: (c) => void c.regions.splice(at ?? c.regions.length, 0, region as Draft<Region>),

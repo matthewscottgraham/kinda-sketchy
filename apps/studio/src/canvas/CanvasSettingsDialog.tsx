@@ -6,7 +6,14 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { OpenProject } from "../project/workspace";
 import { MAX_CANVAS } from "../project/NewCanvasDialog";
-import { CHECKER_SIZES, GRID_MAX, GRID_MIN, type CanvasPreferences } from "./preferences";
+import {
+  CHECKER_SIZES,
+  GRID_MAX,
+  GRID_MIN,
+  GRID_PARTS_MAX,
+  GRID_PARTS_MIN,
+  type CanvasPreferences,
+} from "./preferences";
 
 interface Props {
   project: OpenProject;
@@ -153,7 +160,25 @@ export function CanvasSettingsDialog({ project, canvas, preferences, onClose }: 
             />
             px
           </label>
-          <p className="hint">Things snap to the grid while it is shown. The same in every project.</p>
+          <label className="number-field">
+            Subdivisions
+            <input
+              type="number"
+              min={GRID_PARTS_MIN}
+              max={GRID_PARTS_MAX}
+              step={1}
+              value={grid.subdivisions}
+              onChange={(e) => {
+                const v = e.target.valueAsNumber;
+                if (v >= GRID_PARTS_MIN && v <= GRID_PARTS_MAX)
+                  preferences.setState({ grid: { ...grid, subdivisions: v } });
+              }}
+            />
+          </label>
+          <p className="hint">
+            The Guides panel sets its colour, how plainly it is drawn, and whether things snap to it. The same in every
+            project.
+          </p>
         </fieldset>
       </div>
     </Dialog>

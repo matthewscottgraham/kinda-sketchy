@@ -252,7 +252,10 @@ A canvas carries one perspective and one symmetry, saved with it and undone with
 separate strokes, and they now stay in step: the copies of one set are marked, and editing any of them mirrors the
 edit onto the rest until the symmetry moves or goes. A line drawn with the Line tool while snapping is on is pulled
 onto a receding line it is already close to; that is the only snap they add, which keeps the "too many snaps at
-once" risk down. Still to do in 14: diagonal guides and live measurements.
+once" risk down, and it can be turned off on the perspective itself. The grid draws subdivisions, and the grid and
+the perspective each carry their own colour, opacity, snapping and lock, with a colour per vanishing point after
+the axes of a view into depth. Symmetry has a dockable panel of its own. Still to do in 14: diagonal guides and
+live measurements.
 
 **Milestone 17, part built:** the panels are dockable. Three docks, dragged by a panel's header, each dock
 resizable and each panel foldable, with the arrangement kept on this computer and Reset Panel Layout to forget

@@ -175,11 +175,14 @@ describe("project files", () => {
     const perspective = {
       horizon: 540,
       points: [
-        { id: "v3x01", x: -400 },
+        { id: "v3x01", x: -400, colour: "#e05252" },
         { id: "v3x02", x: 2300 },
-        { id: "v3x03", x: 960, y: 3000 },
+        { id: "v3x03", x: 960, y: 3000, colour: "#5a86e0" },
       ],
       rays: 18,
+      opacity: 0.4,
+      snap: false,
+      locked: true,
     };
     const withOne = {
       ...state,
@@ -202,7 +205,17 @@ describe("project files", () => {
       ...state,
       canvases: {
         ...state.canvases,
-        [first.id]: { ...first, perspective: { horizon: 10, points: [{ id: "v3x01", x: 5 }], rays: 12 } },
+        [first.id]: {
+          ...first,
+          perspective: {
+            horizon: 10,
+            points: [{ id: "v3x01", x: 5 }],
+            rays: 12,
+            opacity: 0.5,
+            snap: true,
+            locked: false,
+          },
+        },
       },
     });
     const read = readProject(edit(files, "canvas.json", (t) => t.replace(/"points":\s*\[\[.*?\]\]/s, '"points": []')));

@@ -213,7 +213,6 @@ describe("tools", () => {
         handleFill: "#fff",
         guide: "#0ff",
         snap: "#f0f",
-        grid: "#eee",
         ring: "#000",
         region: "#0f0",
         perspective: "#0a0",

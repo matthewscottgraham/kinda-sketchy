@@ -240,6 +240,8 @@ export interface VanishingPoint {
   readonly x: number;
   /** Left out when it sits on the horizon. */
   readonly y?: number;
+  /** The colour its lines are drawn in, as `#rrggbb`. Left out, it takes the usual one for its place. */
+  readonly colour?: string;
 }
 
 /**
@@ -253,8 +255,23 @@ export interface Perspective {
   readonly points: readonly VanishingPoint[];
   /** How many lines each point draws out across the canvas. */
   readonly rays: number;
+  /** How plainly the lines are drawn, from see-through to solid. */
+  readonly opacity: number;
+  /** Whether a drawn line is pulled onto a receding line it is already close to. */
+  readonly snap: boolean;
+  /** Stops the vanishing points and the eye line being taken hold of by accident. */
+  readonly locked: boolean;
   readonly extra?: Extra;
 }
+
+/**
+ * The colour each vanishing point starts in, after the three axes of a view into depth: across in red,
+ * up in green and back in blue. A fourth point is impossible, so three is all it ever needs.
+ */
+export const VANISHING_COLOURS: readonly string[] = ["#e05252", "#52b45e", "#5a86e0"];
+
+/** How plainly a new perspective's lines are drawn. */
+export const DEFAULT_PERSPECTIVE_OPACITY = 0.5;
 
 /**
  * Copies of new artwork, mirrored or turned about a point. A canvas has one or none, and having one means

@@ -18,7 +18,6 @@ export function lookOf(preferences: CanvasPreferences): { look: Look; overlay: O
       // Guides and snap lines need to stand out from both the artwork and the selection.
       guide: "#2bb5c9",
       snap: "#e0457b",
-      grid: "#8080803a",
       ring: "#000000b3",
       region: "#9b6cf0",
       perspective: "#4a9b6e80",

@@ -212,7 +212,10 @@ interface Sequence {
   left alone, and the marks come off the moment the symmetry moves, changes or goes, so a copy only ever follows a
   mirror that is on the canvas. While a stroke is still being drawn the copies are shown as one throwaway group on
   the live overlay, which is the only place a group of strokes reaches the renderer that way. Whether the perspective is drawn, and whether any guide's
-  handles can be taken hold of, belong to the app rather than the project, as the grid does. A new canvas can also
+  handles can be taken hold of, belong to the app rather than the project, as the grid does: the grid carries its
+  spacing, how many parts each cell is split into, its colour, its opacity, whether things snap to it and its own
+  lock, and snapping uses its finest line, so subdivisions are snapped to as the cells are. The grid and the
+  perspective each have their own panel settings; symmetry has a panel of its own. A new canvas can also
   be laid out as a sheet of named regions: `regionSheet` sizes it for a count of regions at the chosen size, as
   close to square as the count allows, and gives each one a name and a box with no scope. No sequence is made, so
   the regions start as images to export, and New Sequence from Regions turns them into frames. `regionRows` lays

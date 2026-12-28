@@ -4,6 +4,7 @@ import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { PalettesPanel } from "../colour/PalettesPanel";
 import { GuidesPanel } from "../canvas/GuidesPanel";
+import { SymmetryPanel } from "../canvas/SymmetryPanel";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
 import { RegionsPanel } from "../canvas/RegionsPanel";
 import { LayersPanel, NewLayerButton } from "../canvas/LayersPanel";
@@ -125,6 +126,13 @@ export function ProjectScreen({
       title: "Guides",
       home: "right",
       content: <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} />,
+    },
+    {
+      id: "symmetry",
+      startFolded: true,
+      title: "Symmetry",
+      home: "right",
+      content: <SymmetryPanel project={project} editing={parts.editing} />,
     },
     !!kit && {
       id: "timeline",

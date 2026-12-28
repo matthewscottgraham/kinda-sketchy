@@ -13,7 +13,7 @@ import {
   type Segment,
 } from "@kinda-sketchy/geometry";
 import { gradientEnds } from "./gradient";
-import { perspectiveLines, vanishingAt } from "./perspective";
+import { perspectiveLines, vanishingAt, vanishingColour } from "./perspective";
 import { symmetryLines } from "./symmetry";
 import { pivotPoint, regionHandlePoint, regionHandles } from "./regions";
 import { pointTarget } from "./points";
@@ -38,15 +38,25 @@ export interface OverlayColours {
   handleFill: string;
   guide: string;
   snap: string;
-  grid: string;
   /** The circle showing a brush or eraser's size. */
   ring: string;
   /** Region outlines. */
   region: string;
-  /** The eye line and the lines receding to each vanishing point. */
+  /** The eye line, and any vanishing point with no colour of its own. */
   perspective: string;
   /** The mirror or turn new artwork is copied about. */
   symmetry: string;
+}
+
+/** How a grid is drawn: its cells in canvas pixels, how finely each is split, and in what colour. */
+export interface GridLook {
+  size: number;
+  /** How many parts each cell is split into. One draws no inner lines. */
+  subdivisions: number;
+  /** `#rrggbb`. */
+  colour: string;
+  /** From see-through to solid. */
+  opacity: number;
 }
 
 export interface OverlayInput {
@@ -58,8 +68,8 @@ export interface OverlayInput {
   points: readonly number[];
   tool: ToolOverlay;
   colours: OverlayColours;
-  /** Grid spacing in canvas pixels, or null when hidden. */
-  grid: number | null;
+  /** How the grid is drawn, or null when it is hidden. */
+  grid: GridLook | null;
   /** The picked region. */
   region: Id | null;
   /** Show regions even when the tool does not ask to. */
@@ -96,17 +106,40 @@ const MOST_OUTLINES = 500;
 /** Grid lines are never closer than this on screen. Wider steps are used when zoomed out. */
 const GRID_GAP = 8;
 
-function gridMarks({ view, size, grid, colours }: OverlayInput): OverlayMark[] {
-  if (!grid) return [];
-  let step = grid;
-  while (step * view.zoom < GRID_GAP) step *= 2;
+/** How much fainter an inner subdivision line is drawn than the line around a whole cell. */
+const SUBDIVISION_FADE = 0.45;
+
+/** A colour with an opacity folded into it, as the renderer is given colours as text. */
+const fade = (colour: string, opacity: number): string =>
+  `${colour.slice(0, 7)}${Math.round(Math.max(0, Math.min(1, opacity)) * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
+
+/** Every line of one step of the grid across the pane, or nothing when they would be too close together. */
+function gridStep(input: OverlayInput, step: number, colour: string): OverlayMark[] {
+  const { view, size } = input;
+  if (step * view.zoom < GRID_GAP) return [];
   const from = toCanvas(view, { x: 0, y: 0 });
   const to = toCanvas(view, { x: size.width, y: size.height });
   const across: number[] = [];
   const down: number[] = [];
   for (let x = Math.ceil(from.x / step) * step; x <= to.x; x += step) across.push((x - view.x) * view.zoom);
   for (let y = Math.ceil(from.y / step) * step; y <= to.y; y += step) down.push((y - view.y) * view.zoom);
-  return [{ path: [...lines("x", across, size), ...lines("y", down, size)], stroke: colours.grid, width: 1 }];
+  return [{ path: [...lines("x", across, size), ...lines("y", down, size)], stroke: colour, width: 1 }];
+}
+
+/**
+ * The grid: the lines around each cell, with the subdivisions inside them drawn fainter and underneath.
+ * Zoomed out, the cells double until they are far enough apart to read, and the subdivisions drop out first.
+ */
+function gridMarks(input: OverlayInput): OverlayMark[] {
+  const grid = input.grid;
+  if (!grid) return [];
+  let step = grid.size;
+  while (step * input.view.zoom < GRID_GAP) step *= 2;
+  const parts = Math.max(1, Math.round(grid.subdivisions));
+  const inner = parts > 1 ? gridStep(input, step / parts, fade(grid.colour, grid.opacity * SUBDIVISION_FADE)) : [];
+  return [...inner, ...gridStep(input, step, fade(grid.colour, grid.opacity))];
 }
 
 function pointMarks(input: OverlayInput): OverlayMark[] {
@@ -154,23 +187,32 @@ function pointMarks(input: OverlayInput): OverlayMark[] {
 function perspectiveMarks({ canvas, view, size, colours, ...shown }: OverlayInput): OverlayMark[] {
   const perspective = canvas.perspective;
   if (!perspective || !shown.perspective) return [];
-  const rays = perspectiveLines(perspective, view, size).flatMap((l): Segment[] => [
-    { kind: "move", to: l.from },
-    { kind: "line", to: l.to },
-  ]);
-  const marks: OverlayMark[] = [{ path: rays, stroke: colours.perspective, width: 1 }];
+  const colourOf = (v: (typeof perspective.points)[number]) =>
+    fade(vanishingColour(perspective, v) ?? colours.perspective, perspective.opacity);
+  const drawn = perspectiveLines(perspective, view, size);
+  // One mark per vanishing point, so each point's lines carry its own colour.
+  const marks: OverlayMark[] = perspective.points.map((v) => ({
+    path: drawn
+      .filter((l) => l.point === v.id)
+      .flatMap((l): Segment[] => [
+        { kind: "move", to: l.from },
+        { kind: "line", to: l.to },
+      ]),
+    stroke: colourOf(v),
+    width: 1,
+  }));
   marks.push({
     path: lines("y", [(perspective.horizon - view.y) * view.zoom], size),
-    stroke: colours.perspective,
+    stroke: fade(colours.perspective, perspective.opacity),
     width: 1,
     dash: [8, 4],
   });
-  if (shown.guidesLocked) return marks;
+  if (shown.guidesLocked || perspective.locked) return marks;
   for (const v of perspective.points) {
     const at = apply(viewMatrix(view), vanishingAt(perspective, v));
     marks.push(
-      { path: dot(at, 6), fill: colours.handleFill, stroke: colours.perspective, width: 1 },
-      { path: dot(at, 2), fill: colours.perspective },
+      { path: dot(at, 6), fill: colours.handleFill, stroke: colourOf(v), width: 1 },
+      { path: dot(at, 2), fill: colourOf(v) },
     );
   }
   return marks;

@@ -5,6 +5,7 @@ import {
   ASSET_KINDS,
   DEFAULT_EXPORT,
   DEFAULT_FPS,
+  DEFAULT_PERSPECTIVE_OPACITY,
   DEFAULT_RAYS,
   DEFAULT_WAYS,
   RAYS_MAX,
@@ -80,14 +81,43 @@ const guideFrom = (json: unknown): Guide => {
   };
 };
 
-const PERSPECTIVE = ["horizon", "points", "rays"];
-/** A point is [x] on the horizon, or [x, y] away from it. */
-const vanishingTo = (v: Perspective["points"][number]) =>
-  v.y === undefined ? [v.id, px(v.x)] : [v.id, px(v.x), px(v.y)];
+const PERSPECTIVE = ["horizon", "points", "rays", "opacity", "snap", "locked"];
+/**
+ * A point is [id, x] on the horizon, or [id, x, y] away from it. A colour follows as a fourth item, with
+ * `null` standing in for the height of a point still on the horizon.
+ */
+const vanishingTo = (v: Perspective["points"][number]) => {
+  const place = v.y === undefined ? [v.id, px(v.x)] : [v.id, px(v.x), px(v.y)];
+  return v.colour === undefined ? place : [v.id, px(v.x), v.y === undefined ? null : px(v.y), v.colour];
+};
 const isRays = (v: unknown): v is number =>
   Number.isInteger(v) && (v as number) >= RAYS_MIN && (v as number) <= RAYS_MAX;
 const perspectiveTo = (p: Perspective | null): Json | undefined =>
-  p === null ? undefined : { horizon: px(p.horizon), points: p.points.map(vanishingTo), rays: p.rays, ...p.extra };
+  p === null
+    ? undefined
+    : {
+        horizon: px(p.horizon),
+        points: p.points.map(vanishingTo),
+        rays: p.rays,
+        opacity: p.opacity === DEFAULT_PERSPECTIVE_OPACITY ? undefined : fine(p.opacity),
+        snap: p.snap ? undefined : false,
+        locked: p.locked || undefined,
+        ...p.extra,
+      };
+const vanishingFrom = (row: unknown): Perspective["points"][number] => {
+  const wrong = () => new ShapeError('"perspective" has a point that is not valid');
+  if (!is.list(row) || row.length < 2 || row.length > 4 || !isId(row[0])) throw wrong();
+  const [id, x, y, colour] = row as [string, unknown, unknown, unknown];
+  if (!is.number(x)) throw wrong();
+  if (y !== undefined && y !== null && !is.number(y)) throw wrong();
+  if (colour !== undefined && !is.color(colour)) throw wrong();
+  return {
+    id,
+    x,
+    ...(y === undefined || y === null ? {} : { y }),
+    ...(colour === undefined ? {} : { colour }),
+  };
+};
 const perspectiveFrom = (json: unknown): Perspective | null => {
   if (json === undefined || json === null) return null;
   if (!isRecord(json)) throw new ShapeError('"perspective" is not valid');
@@ -95,13 +125,11 @@ const perspectiveFrom = (json: unknown): Perspective | null => {
   if (!points.length || points.length > 3) throw new ShapeError('"perspective" needs one to three points');
   return {
     horizon: field(json, "horizon", is.number),
-    points: points.map((row) => {
-      if (!is.list(row) || row.length < 2 || row.length > 3 || !isId(row[0]) || !row.slice(1).every(is.number))
-        throw new ShapeError('"perspective" has a point that is not valid');
-      const [id, x, y] = row as [string, number, number | undefined];
-      return y === undefined ? { id, x } : { id, x, y };
-    }),
+    points: points.map(vanishingFrom),
     rays: field(json, "rays", isRays, DEFAULT_RAYS),
+    opacity: field(json, "opacity", is.share, DEFAULT_PERSPECTIVE_OPACITY),
+    snap: field(json, "snap", is.flag, true),
+    locked: field(json, "locked", is.flag, false),
     ...extraOf(json, PERSPECTIVE),
   };
 };
