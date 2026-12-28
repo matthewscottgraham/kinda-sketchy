@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { CanvasKit } from "canvaskit-wasm";
 import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
-import { PalettesPanel } from "../colour/PalettesPanel";
+import { NewPaletteButton, PalettesPanel } from "../colour/PalettesPanel";
 import { ArrangeFields } from "../canvas/ArrangeFields";
 import { GuidesPanel } from "../canvas/GuidesPanel";
+import { PanelAddButton } from "../canvas/PanelAddButton";
 import { ToolOptionsPanel } from "../canvas/ToolOptionsPanel";
 import { SymmetryPanel } from "../canvas/SymmetryPanel";
 import { ReferencesPanel } from "../canvas/ReferencesPanel";
@@ -111,6 +112,7 @@ export function ProjectScreen({
       id: "palettes",
       title: "Palettes",
       home: "right",
+      action: <NewPaletteButton project={project} editing={parts.editing} />,
       content: (
         <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
       ),
@@ -120,19 +122,29 @@ export function ProjectScreen({
       startFolded: true,
       title: "References",
       home: "right",
-      content: (
-        <ReferencesPanel
-          project={project}
+      action: (
+        <PanelAddButton
+          command="canvas.import-reference"
+          commands={commands}
           editing={parts.editing}
-          onImport={() => commands.run("canvas.import-reference")}
+          label="Import Reference…"
         />
       ),
+      content: <ReferencesPanel project={project} editing={parts.editing} />,
     },
     {
       id: "regions",
       startFolded: true,
       title: "Regions",
       home: "right",
+      action: (
+        <PanelAddButton
+          command="region.from-selection"
+          commands={commands}
+          editing={parts.editing}
+          label="Region from Selection"
+        />
+      ),
       content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
     },
     {
@@ -155,6 +167,7 @@ export function ProjectScreen({
       id: "timeline",
       title: "Timeline",
       home: "bottom",
+      action: <PanelAddButton command="frame.new-sequence" commands={commands} editing={parts.editing} />,
       open: timelineOpen,
       onToggle: () => parts.preferences.setState({ timeline: !timelineOpen }),
       content: <Timeline kit={kit} project={project} editing={parts.editing} commands={commands} />,

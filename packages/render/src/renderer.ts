@@ -459,6 +459,31 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     );
   }
 
+  /**
+   * The reference pictures alone, bottom first. A reference is there to work against, so the part of one
+   * hanging off the canvas is drawn on the pasteboard rather than cut off at the edge. The caller clips this
+   * to outside the canvas; inside it the references are drawn again by `drawLayers`, in their own order among
+   * the artwork. Blend modes and clipping are left to that pass, as there is nothing out here to mix with.
+   */
+  function drawReferences(c: CK.Canvas, layers: readonly Layer[], visible: Rect) {
+    const walk = (list: readonly SceneObject[], parent: Matrix) => {
+      for (const o of list) {
+        if (o.type === "unknown" || !o.visible) continue;
+        if (o.type === "reference") drawObject(c, o, parent, visible);
+        else if (o.type === "group") {
+          c.save();
+          c.concat(ck3x3(o.transform));
+          withOpacity(c, o.opacity, () => walk(o.children, multiply(parent, o.transform)));
+          c.restore();
+        }
+      }
+    };
+    for (const layer of layers) {
+      if (!layer.visible) continue;
+      withOpacity(c, layer.opacity, () => walk(layer.objects, [1, 0, 0, 1, 0, 0]));
+    }
+  }
+
   function checker({ size, light, dark }: Look["checker"]): CK.Shader {
     const key = `${size} ${light} ${dark}`;
     let shader = checkers.get(key);
@@ -571,9 +596,15 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     c.save();
     if (stale) c.clipRect(ck.XYWHRect(stale.x, stale.y, stale.width, stale.height), ck.ClipOp.Intersect, false);
     c.clear(ck.parseColorString(look.pasteboard));
+    const rect = ck.XYWHRect(0, 0, canvas.width, canvas.height);
+    // References hang over the edge onto the pasteboard, so there is something to line the artwork up against.
     c.save();
     c.concat(ck3x3(view));
-    const rect = ck.XYWHRect(0, 0, canvas.width, canvas.height);
+    c.clipRect(rect, ck.ClipOp.Difference, true);
+    drawReferences(c, canvas.layers, visible);
+    c.restore();
+    c.save();
+    c.concat(ck3x3(view));
     c.clipRect(rect, ck.ClipOp.Intersect, true);
     if (canvas.background === null) {
       // The squares stay the same size on screen at every zoom.

@@ -43,12 +43,38 @@ const nextName = (base: string, taken: readonly string[]) => {
   return `${base} ${n}`;
 };
 
+/** Makes a palette and opens it. Lives in the panel's header. */
+export function NewPaletteButton({ project, editing }: { project: OpenProject; editing: Editing }) {
+  const palettes = project.state.project.palettes;
+  return (
+    <button
+      type="button"
+      className="icon-only ghost"
+      aria-label="New Palette"
+      title="New Palette"
+      disabled={project.readOnly !== null}
+      onClick={() => {
+        const made = createPalette(
+          nextName(
+            "Palette",
+            palettes.map((p) => p.name),
+          ),
+        );
+        project.doc.editProject(addPalette(made));
+        editing.setPalette(made.id);
+      }}
+    >
+      <PlusIcon />
+    </button>
+  );
+}
+
 export function PalettesPanel({ project, editing, brushes, colours }: Props) {
   const palettes = project.state.project.palettes;
   const tool = useStore(editing.store, (s) => s.tool);
   const fill = useStore(editing.store, (s) => s.style.fill);
   const brushColour = useStore(brushes.store, (s) => s.color);
-  const [chosen, setChosen] = useState<Id | null>(null);
+  const chosen = useStore(editing.store, (s) => s.palette);
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (n: string) => void } | null>(null);
   const [editingSwatch, setEditingSwatch] = useState<{ place: Place; anchor: HTMLElement } | null>(null);
   const gesture = useRef(newId());
@@ -64,17 +90,6 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
   const swatchAt = (place: Place): Swatch | undefined =>
     palettes.find((p) => p.id === place.palette)?.groups.find((g) => g.id === place.group)?.swatches[place.index];
 
-  const newPalette = () => {
-    const made = createPalette(
-      nextName(
-        "Palette",
-        palettes.map((p) => p.name),
-      ),
-    );
-    edit(addPalette(made));
-    setChosen(made.id);
-  };
-
   const renameGroup = ({ id, name }: { id: Id; name: string }) =>
     !readOnly &&
     setRenaming({
@@ -87,20 +102,12 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
         }),
     });
 
-  if (!palette)
-    return (
-      <div className="palettes empty">
-        <p>Palettes keep the colours of a project together, shared by every canvas.</p>
-        <button type="button" disabled={readOnly} onClick={newPalette}>
-          New Palette
-        </button>
-      </div>
-    );
+  if (!palette) return <p className="hint">None.</p>;
 
   return (
     <div className="palettes">
       <div className="palette-bar">
-        <select aria-label="Palette" value={palette.id} onChange={(e) => setChosen(e.target.value)}>
+        <select aria-label="Palette" value={palette.id} onChange={(e) => editing.setPalette(e.target.value)}>
           {palettes.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -123,23 +130,13 @@ export function PalettesPanel({ project, editing, brushes, colours }: Props) {
         </button>
         <button
           type="button"
-          className="icon-only ghost small"
-          aria-label="New Palette"
-          title="New Palette"
-          disabled={readOnly}
-          onClick={newPalette}
-        >
-          <PlusIcon />
-        </button>
-        <button
-          type="button"
           className="icon-only ghost small danger-hover"
           aria-label="Delete Palette"
           title="Delete Palette"
           disabled={readOnly}
           onClick={() => {
             edit(deletePalette(palette.id));
-            setChosen(null);
+            editing.setPalette(null);
           }}
         >
           <TrashIcon />

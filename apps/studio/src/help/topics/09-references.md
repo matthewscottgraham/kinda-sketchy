@@ -6,7 +6,8 @@ A reference is a picture to draw over. It shows on the canvas and is never part 
 
 Choose {canvas.import-reference} and pick PNG or JPEG files. They are copied into the project, so the originals can move.
 
-You can move, resize and turn a reference like any object.
+You can move, resize and turn a reference like any object. A reference that hangs off the canvas keeps drawing on the
+board around it, so you can line work up against the whole picture.
 
 ## Working over one
 

@@ -934,10 +934,6 @@ button.kind.on small {
   border-color: var(--accent);
 }
 
-.palettes.empty p {
-  margin: 4px 0 8px;
-  color: var(--muted);
-}
 .palette-bar {
   display: flex;
   align-items: center;
@@ -1048,10 +1044,6 @@ button.kind.on small {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-}
-.references-note {
-  margin: 4px 0 0;
-  color: var(--muted);
 }
 .reference-list {
   align-self: stretch;

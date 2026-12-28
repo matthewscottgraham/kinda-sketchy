@@ -18,14 +18,13 @@ import type { Editing } from "./editing";
 interface Props {
   project: OpenProject;
   editing: Editing;
-  onImport: () => void;
 }
 
 function referencesIn(list: readonly SceneObject[]): Reference[] {
   return list.flatMap((o) => (o.type === "reference" ? [o] : o.type === "group" ? referencesIn(o.children) : []));
 }
 
-export function ReferencesPanel({ project, editing, onImport }: Props) {
+export function ReferencesPanel({ project, editing }: Props) {
   const pane = useStore(editing.store, (s) => s.pane);
   const gesture = useRef(newId());
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
@@ -39,11 +38,9 @@ export function ReferencesPanel({ project, editing, onImport }: Props) {
 
   return (
     <div className="references">
-      <p className="references-note">Pictures to draw over. They show on the canvas and are never part of an export.</p>
-      <button type="button" disabled={readOnly || !canvas} onClick={onImport}>
-        Import Reference…
-      </button>
-      {list.length > 0 && (
+      {list.length === 0 ? (
+        <p className="hint">None.</p>
+      ) : (
         <ul className="reference-list">
           {list.map((r) => {
             const selected = pane?.selection.includes(r.id);

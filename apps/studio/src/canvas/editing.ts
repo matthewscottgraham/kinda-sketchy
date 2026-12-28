@@ -37,6 +37,8 @@ export interface EditingState {
   pane: Pane;
   /** The layer new shapes go into, for each canvas. */
   layers: Readonly<Record<Id, Id>>;
+  /** The palette open in the palettes panel, or null for the first one. */
+  palette: Id | null;
   /** What the gradient tool gives shapes. */
   gradient: GradientChoice;
   /** The widest gap between line ends the fill tool closes, in canvas pixels. */
@@ -61,6 +63,8 @@ export interface Editing {
   setPlaying(playing: boolean): void;
   setView(canvas: Id, view: View): void;
   setLayer(canvas: Id, layer: Id): void;
+  /** Opens a palette in the palettes panel, or goes back to the first one with null. */
+  setPalette(palette: Id | null): void;
   /** The layer new shapes go into: the one chosen, or the top one. */
   layerOf(canvas: Canvas): Id | null;
   /** What the pane is showing. */
@@ -103,6 +107,7 @@ export function createEditing(workspace: Workspace): Editing {
     style: STYLE,
     pane: blank(workspace.store.getState().project?.canvas ?? null),
     layers: {},
+    palette: null,
     gradient: GRADIENT,
     fillGap: FILL_GAP,
     onion: ONION,
@@ -117,11 +122,11 @@ export function createEditing(workspace: Workspace): Editing {
   workspace.store.subscribe(({ project }) => {
     if (!project) {
       path = null;
-      return store.setState({ pane: blank(null), layers: {} });
+      return store.setState({ pane: blank(null), layers: {}, palette: null });
     }
     if (project.path !== path) {
       path = project.path;
-      return store.setState({ pane: blank(project.canvas), layers: {} });
+      return store.setState({ pane: blank(project.canvas), layers: {}, palette: null });
     }
     const { canvases } = project.state;
     updatePane((p) => {
@@ -166,6 +171,7 @@ export function createEditing(workspace: Workspace): Editing {
     setPlaying: (playing) => store.setState({ playing }),
     setView: (canvas, view) => updatePane((p) => ({ ...p, views: { ...p.views, [canvas]: view } })),
     setLayer: (canvas, layer) => change((s) => ({ layers: { ...s.layers, [canvas]: layer } })),
+    setPalette: (palette) => store.setState({ palette }),
     layerOf(canvas) {
       const chosen = store.getState().layers[canvas.id];
       return canvas.layers.some((l) => l.id === chosen) ? chosen! : (canvas.layers.at(-1)?.id ?? null);

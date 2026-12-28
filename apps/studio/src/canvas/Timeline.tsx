@@ -185,16 +185,6 @@ export function Timeline({ kit, project, editing, commands }: Props) {
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        className="icon-only ghost small"
-        aria-label="New sequence"
-        title="New Sequence"
-        disabled={readOnly}
-        onClick={() => commands.run("frame.new-sequence")}
-      >
-        <PlusIcon />
-      </button>
       {sequence && (
         <>
           <label className="timeline-field">
@@ -327,7 +317,7 @@ export function Timeline({ kit, project, editing, commands }: Props) {
       <section className="timeline" aria-label="Timeline">
         {head}
         <p className="timeline-empty">
-          Select artwork and choose New Sequence to animate it in place, or make a sequence from the regions on a sheet.
+          <span className="hint">None.</span>
           <button
             type="button"
             disabled={readOnly || !canvas.regions.some((r) => r.include)}

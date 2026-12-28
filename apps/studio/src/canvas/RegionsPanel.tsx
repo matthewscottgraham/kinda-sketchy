@@ -175,24 +175,13 @@ export function RegionsPanel({ project, editing, commands }: Props) {
 
   return (
     <div className="regions">
-      <p className="references-note">Named parts of the canvas. Each exports as an image.</p>
       <div className="region-actions">
-        <button
-          type="button"
-          disabled={!commands.get("region.from-selection").isEnabled?.()}
-          onClick={() => commands.run("region.from-selection")}
-        >
-          From Selection
-        </button>
         <button type="button" onClick={() => commands.run("canvas.export")}>
           Export…
         </button>
       </div>
       {canvas.regions.length === 0 ? (
-        <p className="hint">
-          Use the region tool to drag out a region, or select artwork and choose From Selection. With no regions, the
-          whole canvas exports as one image.
-        </p>
+        <p className="hint">None.</p>
       ) : (
         <ul className="region-list">
           {groupRegions(canvas).map((g) => {
