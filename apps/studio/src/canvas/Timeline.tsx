@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { Commands } from "../commands/commands";
 import type { OpenProject } from "../project/workspace";
+import { numberDragOf } from "../shell/numberDrag";
 import type { Editing } from "./editing";
 import { drawSequencePictures, type FramePicture, type SequencePictures } from "./framePictures";
 
@@ -120,6 +121,16 @@ export function Timeline({ kit, project, editing, commands }: Props) {
   const edit = (e: Edit<Canvas>, gesture?: string) => {
     if (canvas && !readOnly) project.doc.editCanvas(canvas.id, e, gesture);
   };
+  /** The frame rate, kept inside what a sequence allows. A whole drag of the field is one undo step. */
+  const setFps = (input: HTMLInputElement, id: string, was: number, gesture?: string) => {
+    const fps = Math.min(120, Math.max(1, Number(input.value) || was));
+    if (fps !== was)
+      edit(
+        changeSequence("Change Frame Rate", id, (q) => void (q.fps = fps)),
+        gesture,
+      );
+    else if (!gesture) input.value = String(was);
+  };
   const show = (sequenceId: string, frame: string) => {
     editing.setPlaying(false);
     editing.showFrame({ sequence: sequenceId, frame });
@@ -210,12 +221,12 @@ export function Timeline({ kit, project, editing, commands }: Props) {
               max={120}
               defaultValue={sequence.fps}
               disabled={readOnly}
-              onBlur={(e) => {
-                const fps = Math.min(120, Math.max(1, Number(e.target.value) || sequence.fps));
-                if (fps !== sequence.fps)
-                  edit(changeSequence("Change Frame Rate", sequence.id, (s) => void (s.fps = fps)));
-                else e.target.value = String(sequence.fps);
+              onChange={(e) => {
+                // Dragging it shows the new rate as it goes; typing waits, so a half-typed number is not used.
+                const drag = numberDragOf(e.target);
+                if (drag) setFps(e.target, sequence.id, sequence.fps, `fps-${drag}`);
               }}
+              onBlur={(e) => setFps(e.target, sequence.id, sequence.fps)}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             />
             fps

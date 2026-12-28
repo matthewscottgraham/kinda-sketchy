@@ -39,6 +39,15 @@ function put(input: HTMLInputElement, value: number) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/**
+ * Whether this field is being dragged right now, and which drag it is. Fields that otherwise wait for Return
+ * or for the cursor to leave read this and keep up instead: a dragged value is always a whole number, which is
+ * the only reason they wait. The name is the same for the whole drag, so what it changes is one undo step.
+ */
+export const numberDragOf = (input: HTMLInputElement) => input.dataset.numberDrag ?? null;
+
+let drags = 0;
+
 export function installNumberDrag() {
   document.addEventListener("pointerdown", (e: PointerEvent) => {
     if (e.button !== 0 || e.defaultPrevented) return;
@@ -56,7 +65,12 @@ export function installNumberDrag() {
       if (!dragging) {
         if (Math.abs(by) < SLACK) return;
         dragging = true;
-        input.setPointerCapture(e.pointerId);
+        input.dataset.numberDrag = `drag-${++drags}`;
+        try {
+          input.setPointerCapture(e.pointerId);
+        } catch {
+          // A pointer that has already gone: the drag still follows the window's own events.
+        }
         document.body.classList.add("dragging-number");
       }
       const step = stepOf(input, m);
@@ -68,6 +82,7 @@ export function installNumberDrag() {
       window.removeEventListener("pointercancel", done);
       if (!dragging) return;
       document.body.classList.remove("dragging-number");
+      delete input.dataset.numberDrag;
       if (input.hasPointerCapture(e.pointerId)) input.releasePointerCapture(e.pointerId);
       // The fields that wait for Enter or for the cursor to leave hear the same here.
       input.dispatchEvent(new Event("change", { bubbles: true }));
