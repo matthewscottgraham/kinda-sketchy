@@ -169,7 +169,7 @@ it("makes a group from the canvas panel's empty space, and a canvas inside it", 
   );
   await press("New Group…");
   await press("Create");
-  expect(document.querySelector(".canvas-group-name")!.textContent).toBe("Group 1");
+  expect(document.querySelector(".canvas-group-label")!.textContent).toBe("Group 1");
   // The group starts empty: the open canvas is not taken in.
   expect(document.querySelector(".canvas-group-empty")).toBeTruthy();
   await act(
@@ -184,4 +184,27 @@ it("makes a group from the canvas panel's empty space, and a canvas inside it", 
   await press("Sprite");
   await press("Create");
   expect(document.querySelector(".canvas-group .plain-list")!.textContent).toBe("Canvas 2");
+});
+
+it("folds a canvas group away and opens it again", async () => {
+  await press("New Project");
+  const header = () => document.querySelector<HTMLButtonElement>(".canvas-group-name")!;
+  const rowsShown = () => document.querySelectorAll(".canvas-group .canvas-row").length;
+  await act(
+    async () =>
+      void document.querySelector(".sidebar")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })),
+  );
+  await press("New Group…");
+  await press("Create");
+  // An empty group has nothing to fold away.
+  expect(header().disabled).toBe(true);
+  await rightPress("Canvas 1");
+  await press("Group 1");
+  expect(rowsShown()).toBe(1);
+  expect(header().ariaExpanded).toBe("true");
+  await act(async () => header().click());
+  expect(header().ariaExpanded).toBe("false");
+  expect(rowsShown()).toBe(0);
+  await act(async () => header().click());
+  expect(rowsShown()).toBe(1);
 });

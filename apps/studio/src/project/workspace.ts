@@ -31,6 +31,8 @@ export interface OpenProject {
   state: DocumentState;
   /** The canvas on screen, or null when the project has none. */
   canvas: Id | null;
+  /** The groups folded away in the canvas list. Not part of the project: a group opens again with it. */
+  folded: readonly Id[];
   save: SaveState;
   /** Why the project can only be looked at. */
   readOnly: string | null;
@@ -68,6 +70,8 @@ export interface Workspace {
   /** Writing exported images. These do not touch the project's own files, so they run alongside saving. */
   exports: ExportStorage;
   selectCanvas(id: Id): void;
+  /** Folds a canvas group away in the list, or opens it again. */
+  foldGroup(id: Id, folded: boolean): void;
   answer(answer: string): void;
   dismissError(): void;
 }
@@ -156,7 +160,7 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
     letGo();
     const doc = createDocument(state, readOnly !== null);
     const canvas = stillOpen(before?.path === path ? before.canvas : null, before?.state ?? null, state);
-    store.setState({ project: { path, doc, state, canvas, readOnly, problems, save: { kind: "saved" } } });
+    store.setState({ project: { path, doc, state, canvas, folded: [], readOnly, problems, save: { kind: "saved" } } });
     if (readOnly === null) autosave = createAutosave({ doc, saved, save: (c) => storage.save(c), onState: onSave });
     detach = doc.subscribe(() => {
       const { canvas, state } = current()!;
@@ -395,6 +399,11 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
       finishExportFolder: (name, index, keep) => storage.finishExportFolder(name, index, keep),
     },
     selectCanvas: (id) => change({ canvas: id }),
+    foldGroup: (id, folded) => {
+      const open = current();
+      if (!open) return;
+      change({ folded: folded ? [...open.folded.filter((g) => g !== id), id] : open.folded.filter((g) => g !== id) });
+    },
     answer(answer) {
       store.setState({ question: null });
       reply(answer);

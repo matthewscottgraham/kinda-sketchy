@@ -204,13 +204,32 @@
 }
 .canvas-group-name {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+}
+.canvas-group-name:disabled {
+  opacity: 1;
+}
+.canvas-group-name .disclosure {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  text-align: left;
+}
+.canvas-group-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
 }
 .canvas-group-count {
   font-size: 11px;

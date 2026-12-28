@@ -62,6 +62,9 @@ export function CanvasList({ project, commands, workspace, editing, heading = tr
   const close = useCallback(() => setMenu(null), []);
   const { groups, canvases } = project.state.project;
   const readOnly = project.readOnly !== null;
+  /** A folded group shows its heading and its count, and keeps its canvases out of the way. */
+  const isFolded = (group: Id) => project.folded.includes(group);
+  const fold = (group: Id, folded: boolean) => workspace.foldGroup(group, folded);
   const edit = (e: Parameters<typeof project.doc.editProject>[0]) => !readOnly && project.doc.editProject(e);
   const item = (id: string, label: string, danger = false) => ({
     label,
@@ -82,9 +85,10 @@ export function CanvasList({ project, commands, workspace, editing, heading = tr
 
   /** A canvas naming a group that is gone is shown with the ungrouped ones, so nothing can go missing. */
   const known = (group: Id | undefined) => group !== undefined && groups.some((g) => g.id === group);
+  const inGroup = (group: Id) => canvases.filter((c) => c.group === group);
   const sections: { group: CanvasGroup | null; rows: readonly CanvasEntry[] }[] = [
     { group: null, rows: canvases.filter((c) => !known(c.group)) },
-    ...groups.map((group) => ({ group, rows: canvases.filter((c) => c.group === group.id) })),
+    ...groups.map((group) => ({ group, rows: inGroup(group.id) })),
   ];
 
   /** Dropping on a row puts the dragged canvas in its place, in that row's group. */
@@ -128,6 +132,11 @@ export function CanvasList({ project, commands, workspace, editing, heading = tr
     const at = groups.indexOf(group);
     return [
       { label: "New Canvas", disabled: readOnly, onSelect: () => setAdding(group.id) },
+      {
+        label: isFolded(group.id) ? "Expand" : "Collapse",
+        disabled: inGroup(group.id).length === 0,
+        onSelect: () => fold(group.id, !isFolded(group.id)),
+      },
       { label: "Rename", disabled: readOnly, onSelect: () => setNaming({ group }) },
       { label: "Move Up", disabled: readOnly || at === 0, onSelect: () => edit(moveGroup(group.id, at - 1)) },
       {
@@ -206,18 +215,30 @@ export function CanvasList({ project, commands, workspace, editing, heading = tr
         {sections.map(({ group, rows }) => {
           if (!group) return rows.map((entry) => row(entry, undefined));
           const key = `group:${group.id}`;
+          const shown = !isFolded(group.id);
           return (
             <li key={group.id} className="canvas-group" onContextMenu={openMenu({ group: group.id })}>
               <div
                 className={`canvas-group-header${over === key ? " drop-over" : ""}`}
-                {...dropTarget(key, () => dropOn(null, group.id))}
+                // A canvas dropped on a folded group opens it, so the canvas is not put somewhere out of sight.
+                {...dropTarget(key, () => (fold(group.id, false), dropOn(null, group.id)))}
               >
-                <span className="canvas-group-name" title={group.name}>
-                  {group.name}
-                </span>
+                <button
+                  type="button"
+                  className="canvas-group-name"
+                  title={group.name}
+                  aria-expanded={shown}
+                  disabled={rows.length === 0}
+                  onClick={() => fold(group.id, shown)}
+                >
+                  <span className="disclosure" aria-hidden="true">
+                    {shown ? "\u25be" : "\u25b8"}
+                  </span>
+                  <span className="canvas-group-label">{group.name}</span>
+                </button>
                 <span className="canvas-group-count">{rows.length}</span>
               </div>
-              {rows.length === 0 ? (
+              {!shown ? null : rows.length === 0 ? (
                 <p className="hint canvas-group-empty">Drag a canvas here.</p>
               ) : (
                 <ul className="plain-list" aria-label={group.name}>
