@@ -228,10 +228,28 @@ export function regionSheet(
   base = "Region",
 ): { width: number; height: number; regions: Region[] } {
   const n = Math.max(1, Math.round(count));
-  const columns = sheetColumns(n, width, height);
-  const rows = Math.ceil(n / columns);
-  const regions = Array.from({ length: n }, (_, i) =>
-    createRegion(`${base} ${i + 1}`, {
+  return regionGrid(
+    Array.from({ length: n }, (_, i) => `${base} ${i + 1}`),
+    width,
+    height,
+  );
+}
+
+/**
+ * The same grid, for boxes that have names of their own rather than a number each: a portrait per emotion, say.
+ * The names are laid out in order, left to right and then down, and an empty list still makes one box, since a
+ * canvas of no size is no use.
+ */
+export function regionGrid(
+  names: readonly string[],
+  width: number,
+  height: number,
+): { width: number; height: number; regions: Region[] } {
+  const wanted = names.length ? names : ["Region 1"];
+  const columns = sheetColumns(wanted.length, width, height);
+  const rows = Math.ceil(wanted.length / columns);
+  const regions = wanted.map((name, i) =>
+    createRegion(name, {
       x: (i % columns) * width,
       y: Math.floor(i / columns) * height,
       width,
@@ -254,6 +272,20 @@ export interface LaidRow {
   readonly regions: readonly Region[];
 }
 
+/** The rows that will be laid out: those asked for a box or more, with whole counts. */
+const wantedRows = (rows: readonly SheetRow[]): { name: string; count: number }[] =>
+  rows.map((row) => ({ name: row.name, count: Math.max(0, Math.round(row.count)) })).filter((row) => row.count > 0);
+
+/**
+ * The canvas `regionRows` needs for these rows, without laying them out: the longest row sets the width and the
+ * rows that stay set the height. For a dialog that has to say how big a canvas would be before making it.
+ */
+export function rowsSize(rows: readonly SheetRow[], width: number, height: number): { width: number; height: number } {
+  const wanted = wantedRows(rows);
+  const longest = wanted.reduce((most, row) => Math.max(most, row.count), 0);
+  return { width: Math.max(1, longest * width), height: Math.max(1, wanted.length * height) };
+}
+
 /**
  * A canvas laid out as rows of boxes, one row per name: a character's walk and idle, a view to a row, each row as
  * long as it needs to be. A short row leaves the rest of its line empty rather than wrapping into the next, so a
@@ -267,9 +299,7 @@ export function regionRows(
   width: number,
   height: number,
 ): { width: number; height: number; rows: LaidRow[]; regions: Region[] } {
-  const wanted = rows
-    .map((row) => ({ name: row.name, count: Math.max(0, Math.round(row.count)) }))
-    .filter((row) => row.count > 0);
+  const wanted = wantedRows(rows);
   const laid = wanted.map((row, line) => ({
     name: row.name,
     regions: Array.from({ length: row.count }, (_, i) =>
@@ -281,10 +311,8 @@ export function regionRows(
       }),
     ),
   }));
-  const longest = wanted.reduce((most, row) => Math.max(most, row.count), 0);
   return {
-    width: Math.max(1, longest * width),
-    height: Math.max(1, laid.length * height),
+    ...rowsSize(wanted, width, height),
     rows: laid,
     regions: laid.flatMap((row) => row.regions),
   };

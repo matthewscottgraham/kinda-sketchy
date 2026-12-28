@@ -4,18 +4,25 @@ A project can hold many canvases, listed on the left. Each has its own size, lay
 
 ## Canvases
 
-- {canvas.new} makes one, up to 16,384 pixels a side. Choose what it is for, from a background, portrait, sprite, prop, tile or icon, and it starts at a size to suit: on white for a background or a tile, see-through for the rest. A width and height of your own can be typed in instead.
-- Regions says how many regions the canvas is laid out for. Leave it at one for a plain canvas. Above one, the size chosen is the size of each region: the canvas is made large enough to hold them all side by side, as close to square as the count allows, with one sequence over them all, ready to animate. The regions abut, so what is drawn inside a box is exactly what it exports.
-- {canvas.rename}, {canvas.up}, {canvas.down} and {canvas.delete} work on the one that is open. They are also under the button beside its name.
+- {canvas.new} makes one, up to 16,384 pixels a side. Choose what it is for and the whole canvas is laid out for that job: its size, its regions, what they export as and, for a character, a sequence over each row. Everything it sets can be changed afterwards, and the dialog says what it will make before you make it.
+- **Background** is a whole scene in one region, 1920 x 1080 on white.
+- **Portraits** is a character's face, one region for each emotion you list, 768 x 1024 and see-through. Write the emotions separated by commas; the regions are named as you write them.
+- **Character** is a character in the world, 512 x 512 and see-through: a row of frames for walking and a row for standing still, in each of four views, with a sequence over each row named Walk Front, Idle Front and so on. Tick **One side only** for a game that draws the other side mirrored, which leaves the left rows out. No idle frames leaves those rows out as well.
+- **Props** is a number of objects, 512 x 512 and see-through, named Prop 1 and up.
+- **Something else** is a size and a count of regions of your own, such as a tile or an icon.
+- The size given is the size of each region. Where there is more than one, the canvas is made large enough to hold them all: side by side in rows for a character, and otherwise as close to square as the count allows. The regions abut, so what is drawn inside a box is exactly what it exports. A sheet that is not a character's starts without a sequence, and {frame.sequence-from-regions} turns its regions into frames.
+- {canvas.rename}, {canvas.up}, {canvas.down} and {canvas.delete} work on the one that is open. Right-click a canvas in the list for the same, wherever the press lands.
 - {canvas.settings} sets the size and the background colour, or makes the background see-through. A canvas can be resized whenever you like: artwork, guides and regions keep where they are, so a smaller canvas cuts off whatever falls outside it rather than moving anything.
 
 ## Groups
 
 Canvases can be gathered into groups, one for each character or place: Wren's portraits and her walk in one, the forest path in another. A canvas is in one group or none, and the ones in no group are listed at the top.
 
-- {canvas.new-group} makes a group and puts the open canvas straight into it. The button beside a canvas's name has the same, and a **Move to** list of the groups to send it to one that is already there.
+- {canvas.new-group} makes a group and puts the open canvas straight into it. A canvas's own right-click menu has the same, and a **Move to** list of the groups to send it to one that is already there.
+- Right-click the empty space in the panel for **New Canvas** and a **New Group** that starts empty, taking no canvas in.
 - Drag a canvas onto another to put it in that one's place, in that one's group. Drop it on a group's heading to add it at the end of that group, or on No Group, which appears under the list while you drag.
-- {canvas.rename-group} and {canvas.ungroup} work on the group of the open canvas. A group's own button renames it, moves it up or down, and deletes it.
+- {canvas.rename-group} and {canvas.ungroup} work on the group of the open canvas. Right-click a group for a canvas made straight in it, renaming, moving it up or down, and deleting it.
+- Click a group's heading to fold it away, leaving the heading and how many canvases are in it, and again to open it. A canvas dropped on a folded group opens it. Which groups are folded belongs to the project on screen rather than the project file, so it is neither saved nor undone.
 - {canvas.delete-group} keeps the canvases of the group and leaves them in no group.
 - {canvas.up} and {canvas.down} move a canvas within its own group.
 

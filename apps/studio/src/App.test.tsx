@@ -10,6 +10,7 @@ let root: Root;
 type TestApp = ReturnType<typeof testApp>;
 let view: TestApp["view"];
 let appearance: TestApp["appearance"];
+let workspace: TestApp["workspace"];
 
 /** The button with this name, or else the first whose name starts with it. */
 const button = (name: string) => {
@@ -32,7 +33,7 @@ beforeEach(async () => {
   };
   // jsdom cannot run WebGL, so the canvas never finishes loading here. The renderer has its own tests.
   const app = testApp();
-  ({ view, appearance } = app);
+  ({ view, appearance, workspace } = app);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(<App {...app} />));
 });
@@ -106,7 +107,7 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("New Project");
   expect(document.querySelector(".sidebar li")!.textContent).toBe("Canvas 1");
   await press("New Canvas");
-  await press("Sprite");
+  await press("Background");
   await press("Create");
   expect(document.querySelector(".sidebar [aria-current]")!.textContent).toBe("Canvas 2");
   expect(document.querySelector(".layers [aria-current]")!.textContent).toBe("Layer 1");
@@ -181,7 +182,7 @@ it("makes a group from the canvas panel's empty space, and a canvas inside it", 
   // The panel's header has a New Canvas button of its own, so this presses the one in the menu.
   const inMenu = [...document.querySelectorAll<HTMLButtonElement>(".popover button")];
   await act(async () => inMenu.find((b) => b.textContent === "New Canvas")!.click());
-  await press("Sprite");
+  await press("Background");
   await press("Create");
   expect(document.querySelector(".canvas-group .plain-list")!.textContent).toBe("Canvas 2");
 });
@@ -207,4 +208,63 @@ it("folds a canvas group away and opens it again", async () => {
   expect(rowsShown()).toBe(0);
   await act(async () => header().click());
   expect(rowsShown()).toBe(1);
+});
+
+it("lays a character's canvas out in rows, a sequence over each", async () => {
+  await press("New Project");
+  await press("New Canvas");
+  await press("Character");
+  const hint = () => document.querySelector(".kinds .hint")!.textContent!;
+  // Four views walking and four standing still, at four and two frames.
+  expect(hint()).toContain("8 rows of 512 × 512 on a 2048 × 4096 canvas");
+  expect(hint()).toContain("Walk Front to Idle Right");
+  await press("Create");
+  const open = workspace.store.getState().project!;
+  const canvas = open.state.canvases[open.canvas!]!;
+  expect([canvas.width, canvas.height]).toEqual([2048, 4096]);
+  expect(canvas.regions).toHaveLength(24);
+  expect(canvas.sequences.map((s) => s.name)).toEqual([
+    "Walk Front",
+    "Walk Back",
+    "Walk Left",
+    "Walk Right",
+    "Idle Front",
+    "Idle Back",
+    "Idle Left",
+    "Idle Right",
+  ]);
+  // Every frame of a sequence points at a region of its own row, in order.
+  expect(canvas.sequences.flatMap((s) => s.frames.map((f) => f.region))).toEqual(canvas.regions.map((r) => r.id));
+  expect(canvas.export.defaultKind).toBe("sprite");
+});
+
+it("says how big a canvas the choices need, and refuses one no graphics card will hold", async () => {
+  await press("New Project");
+  await press("New Canvas");
+  await press("Portraits");
+  const field = (label: string) =>
+    // The tool bar has a Width of its own, so this looks inside the dialog only.
+    [...document.querySelectorAll("dialog label")]
+      .find((l) => l.textContent!.startsWith(label))!
+      .querySelector("input")!;
+  const type = (label: string, text: string) =>
+    act(async () => {
+      const input = field(label);
+      // React listens for the native setter, so a plain value assignment never reaches it.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await type("Emotions", "Neutral, Happy");
+  expect(document.querySelector(".kinds .hint")!.textContent).toContain(
+    "2 regions of 768 × 1024 on a 1536 × 1024 canvas, named Neutral, Happy",
+  );
+  // Tall boxes keep a sheet of portraits to one column, so the size that no card will hold is a long walk.
+  await press("Character");
+  await type("Width", "1000");
+  await type("Height", "1000");
+  await type("Walk frames", "24");
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("24,000 × 8,000 pixels");
+  expect(button("Create").disabled).toBe(true);
+  await type("Walk frames", "4");
+  expect(button("Create").disabled).toBe(false);
 });

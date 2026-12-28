@@ -7,6 +7,7 @@ import {
   frameAt,
   frameGroup,
   frameMs,
+  regionGrid,
   regionRows,
   regionSheet,
   hiddenByFrame,
@@ -334,6 +335,26 @@ describe("a canvas laid out as a sheet of frames", () => {
       sheet.regions.map((r) => r.id),
     );
     expect(sequenceKind({ ...canvas, sequences: [sequence] }, sequence)).toBe("sheet");
+  });
+});
+
+describe("a canvas laid out as a grid of named boxes", () => {
+  it("lays the names out in order, as square as the count allows", () => {
+    const sheet = regionGrid(["Neutral", "Happy", "Sad", "Angry"], 768, 1024);
+    // Tall boxes two across come out closer to square than four across or one.
+    expect([sheet.width, sheet.height]).toEqual([1536, 2048]);
+    expect(sheet.regions.map((r) => [r.name, r.x, r.y])).toEqual([
+      ["Neutral", 0, 0],
+      ["Happy", 768, 0],
+      ["Sad", 0, 1024],
+      ["Angry", 768, 1024],
+    ]);
+  });
+
+  it("stands at one box with no names at all, rather than a canvas of no size", () => {
+    const sheet = regionGrid([], 512, 512);
+    expect([sheet.width, sheet.height]).toEqual([512, 512]);
+    expect(sheet.regions.map((r) => r.name)).toEqual(["Region 1"]);
   });
 });
 
