@@ -97,23 +97,6 @@ function HeaderSwitches({
   );
 }
 
-/** Snapping altogether, over every section's own magnet. Lives in the panel's header. */
-export function SnappingButton({ preferences }: { preferences: StoreApi<CanvasPreferences> }) {
-  const on = useStore(preferences, (s) => s.snap);
-  return (
-    <button
-      type="button"
-      className="icon-only ghost"
-      aria-label={on ? "Stop snapping" : "Snap while dragging"}
-      aria-pressed={on}
-      title={on ? "Stop snapping" : "Snap while dragging"}
-      onClick={() => preferences.setState({ snap: !on })}
-    >
-      <MagnetIcon />
-    </button>
-  );
-}
-
 export function GuidesPanel({ project, editing, preferences, docks, commands }: Props) {
   const pane = useStore(editing.store, (s) => s.pane);
   const prefs = useStore(preferences);
@@ -128,6 +111,13 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
   const guides = prefs.guides;
   const setGuides = (change: Partial<GuidePreferences>) =>
     preferences.setState((s) => ({ guides: { ...s.guides, ...change } }));
+  // Snapping can also be turned off altogether, from the View menu. A magnet shows what dragging will
+  // actually do, so it reads as off while that is off, and turning one on turns snapping back on with it.
+  const snapsNow = (on: boolean) => on && prefs.snap;
+  const turnSnap = (set: (on: boolean) => void) => (on: boolean) => {
+    if (on && !prefs.snap) preferences.setState({ snap: true });
+    set(on);
+  };
 
   return (
     <div className="guides-panel">
@@ -139,10 +129,10 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
           <HeaderSwitches
             what="grid"
             shown={grid.show}
-            snap={grid.snap}
+            snap={snapsNow(grid.snap)}
             locked={grid.locked}
             onShow={(show) => setGrid({ show })}
-            onSnap={(snap) => setGrid({ snap })}
+            onSnap={turnSnap((snap) => setGrid({ snap }))}
             onLock={(locked) => setGrid({ locked })}
           />
         }
@@ -205,10 +195,10 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
           <HeaderSwitches
             what="guides"
             shown={guides.show}
-            snap={guides.snap}
+            snap={snapsNow(guides.snap)}
             locked={prefs.guidesLocked}
             onShow={(show) => setGuides({ show })}
-            onSnap={(snap) => setGuides({ snap })}
+            onSnap={turnSnap((snap) => setGuides({ snap }))}
             onLock={(guidesLocked) => preferences.setState({ guidesLocked })}
           />
         }
@@ -269,11 +259,11 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
           <HeaderSwitches
             what="perspective"
             shown={prefs.perspective}
-            snap={!!perspective?.snap}
+            snap={snapsNow(!!perspective?.snap)}
             locked={!!perspective?.locked}
             disabled={!perspective || readOnly}
             onShow={(on) => preferences.setState({ perspective: on })}
-            onSnap={(on) => edit(changePerspective("Perspective Snapping", (p) => void (p.snap = on)))}
+            onSnap={turnSnap((on) => edit(changePerspective("Perspective Snapping", (p) => void (p.snap = on))))}
             onLock={(on) => edit(changePerspective("Lock Perspective", (p) => void (p.locked = on)))}
           />
         }

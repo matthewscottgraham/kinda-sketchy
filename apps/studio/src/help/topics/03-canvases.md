@@ -48,14 +48,15 @@ Where the panels sit is kept on this computer rather than in the project, so it 
 ## Grid, guides and snapping
 
 The Guides panel on the left holds the grid, the straight guides and the perspective, each folding away on its
-own. Every one of the three carries an eye and a padlock in its heading: the eye draws it or puts it away, and
-the padlock leaves it drawn but stops it being changed or taken hold of by accident.
+own. Every one of the three carries an eye, a magnet and a padlock in its heading: the eye draws it or puts it
+away, the magnet decides whether things snap to it, and the padlock leaves it drawn but stops it being changed
+or taken hold of by accident.
 
 - {view.grid} shows a grid. Its fold sets the spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}.
 - {view.guide-vertical} and {view.guide-horizontal} add a guide through the selection, or through the middle of the view, and so do Add down and Add across in the fold. Drag a guide with the Select tool to move it.
 - {view.guides} puts every straight guide away without losing it.
 - {view.clear-guides} removes them all.
-- {view.snap} turns snapping on and off. Hold {key:mod} while dragging to stop it for a moment.
+- {view.snap} turns snapping on and off altogether, over all three magnets. Hold {key:mod} while dragging to stop it for a moment. While snapping is off the magnets read as off, and turning one on turns snapping back on with it.
 
 Things snap to points, edges, centres and guides, and to the grid while it is shown and set to snap. The grid snaps to its subdivisions, not only to whole cells. Points, edges, centres and guides win over the grid, as its lines are close together.
 
