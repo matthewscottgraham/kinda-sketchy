@@ -62,10 +62,12 @@ export const LassoIcon = (p: Props) => (
     <path d="M5.5 11.5c-.5 1-.3 2.2.8 2.5" />
   </Icon>
 );
+/** A brush held at an angle: thin handle, ferrule, and a head that tapers to its tip. */
 export const BrushIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M13.5 2.5 9 7" />
-    <path d="M7.8 5.8 4 9.6a1.7 1.7 0 0 0 2.4 2.4l3.8-3.8z" />
+    <path d="M14.2 1.8 8.9 7.1" strokeWidth="1.3" />
+    <path d="M8.5 7.7 7.9 8.3" strokeWidth="2" />
+    <path d="M5.4 7.4 8.6 10.6l-4.3 2.5a1 1 0 0 1-1.4-1.4z" fill="currentColor" stroke="none" />
   </Icon>
 );
 export const EraserIcon = (p: Props) => (
@@ -96,20 +98,24 @@ export const NudgeIcon = (p: Props) => (
     <path d="m5.8 5.6 2.4 2.4-2.4 2.4" />
   </Icon>
 );
+/** A pipette, bulb to tip, solid so the two parts hold apart at this size. */
 export const EyedropperIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M13.6 2.4a1.9 1.9 0 0 0-2.7 0L9.5 3.8l2.7 2.7 1.4-1.4a1.9 1.9 0 0 0 0-2.7z" />
-    <path d="M10.3 4.6 2.2 13.8 11.4 5.7z" />
+    <path d="M12.9 2.5 11.3 4.1" strokeWidth="4.2" />
+    <path d="M9.3 4.9 11 6.6 2.3 13.7z" fill="currentColor" stroke="none" />
   </Icon>
-);
+); /** A bucket tipped over with a drop coming off it, solid so it reads as a bucket and not a diamond. */
 export const FillIcon = (p: Props) => (
   <Icon {...p}>
-    <path d="M6.6 2.1 12 7.5 7 12.5 1.6 7.1z" />
-    <path d="M3.3 5.4a1.5 1.5 0 0 1 2.1-2.1" />
-    <path d="M13.3 10.3c.9 1.2 1.2 1.9 1.2 2.4a1.2 1.2 0 0 1-2.4 0c0-.5.3-1.2 1.2-2.4z" />
+    <path d="M3.6 5.1a1.8 1.8 0 0 1 2.5-2.5l1.2 1.2" strokeWidth="1.4" />
+    <path d="M7 2.8 12.9 8.7 7.6 14 1.7 8.1z" fill="currentColor" stroke="none" />
+    <path
+      d="M14.1 10.2c1 1.4 1.4 2.2 1.4 2.7a1.4 1.4 0 0 1-2.8 0c0-.5.4-1.3 1.4-2.7z"
+      fill="currentColor"
+      stroke="none"
+    />
   </Icon>
-);
-/** A square fading out, so the ramp itself shows what the tool makes. */
+); /** A square fading out, so the ramp itself shows what the tool makes. */
 export const GradientIcon = (p: Props) => {
   const id = useId();
   return (
