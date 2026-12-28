@@ -7,9 +7,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 4px 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+/* The open project's name, kept quieter than the app's own. */
+.bar-project {
+  font-weight: normal;
+  color: var(--muted);
+}
+.top-bar .bar-end {
+  margin-left: auto;
 }
 .stage {
   flex: 1;
@@ -275,12 +284,6 @@
 .start h2 {
   padding: 0 10px 6px;
 }
-.start-version {
-  margin: 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-}
 .recent-row .row {
   flex-direction: column;
   align-items: flex-start;
@@ -299,16 +302,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.project-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 38px;
-  padding: 4px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
 }
 .version {
   color: var(--muted);
@@ -411,8 +404,6 @@
   gap: 2px;
   padding: 4px;
   overflow-y: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
 }
 .tool-palette button {
   flex: none;
@@ -789,9 +780,6 @@ button.kind.on small {
 }
 .compact-range {
   width: 64px;
-}
-.tool-hint {
-  color: var(--muted);
 }
 
 /* Colour picker */
@@ -1357,13 +1345,17 @@ button.kind.on small {
   border-top: 1px solid var(--line);
 }
 .fold h3 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   margin: 0;
   font-size: 12px;
   font-weight: 600;
 }
-/* The whole heading is the grip, as a panel's own header is. */
-.fold h3 button {
-  width: 100%;
+/* The title opens and closes the fold; what follows it is the section's own switches. */
+.fold h3 > button {
+  flex: 1;
+  min-width: 0;
   gap: 0;
   padding: 2px 0;
   justify-content: flex-start;
@@ -1374,9 +1366,18 @@ button.kind.on small {
   text-align: left;
   color: var(--muted);
 }
-.fold h3 button:hover:not(:disabled) {
+.fold h3 > button:hover:not(:disabled) {
   background: none;
   color: var(--text);
+}
+.fold-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.fold-actions button[aria-pressed="true"] {
+  color: var(--accent);
 }
 .fold-body {
   display: flex;
@@ -1400,8 +1401,22 @@ button.kind.on small {
 /* A colour for each vanishing point, side by side so the three read as one set. */
 .point-colours {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 8px;
+}
+/* Fields side by side where they are short enough to read as a pair. */
+.field-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.field-row .text-field input {
+  min-width: 0;
 }
 
 /* The three docks a panel can sit in, around the work. A column each side, a strip along the foot. */

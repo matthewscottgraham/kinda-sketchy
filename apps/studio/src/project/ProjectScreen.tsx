@@ -17,9 +17,7 @@ import { Stage } from "../canvas/Stage";
 import { Timeline } from "../canvas/Timeline";
 import { useThemeKey } from "../canvas/theme";
 import type { Commands } from "../commands/commands";
-import { VersionTag } from "../shell/version";
 import { CanvasList, NewCanvasButton } from "./CanvasList";
-import { SaveStatus } from "./SaveStatus";
 import type { OpenProject, Workspace } from "./workspace";
 
 const SHOWN_PROBLEMS = 20;
@@ -29,14 +27,11 @@ export function ProjectScreen({
   commands,
   workspace,
   parts,
-  version,
 }: {
   project: OpenProject;
   commands: Commands;
   workspace: Workspace;
   parts: CanvasParts;
-  /** The app's version, when there is no bar above this one to show it. */
-  version?: string | null;
 }) {
   const { problems, readOnly } = project;
   const theme = useThemeKey();
@@ -85,6 +80,16 @@ export function ProjectScreen({
       content: <ArrangeFields project={project} editing={parts.editing} />,
     },
     {
+      id: "palettes",
+      startFolded: true,
+      title: "Palettes",
+      home: "left",
+      action: <NewPaletteButton project={project} editing={parts.editing} />,
+      content: (
+        <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
+      ),
+    },
+    {
       id: "canvases",
       title: "Canvases",
       home: "left",
@@ -101,21 +106,34 @@ export function ProjectScreen({
       ),
     },
     {
+      id: "guides",
+      startFolded: true,
+      title: "Guides",
+      home: "left",
+      content: (
+        <GuidesPanel
+          project={project}
+          editing={parts.editing}
+          preferences={parts.preferences}
+          docks={parts.docks}
+          commands={commands}
+        />
+      ),
+    },
+    {
+      id: "symmetry",
+      startFolded: true,
+      title: "Symmetry",
+      home: "left",
+      content: <SymmetryPanel project={project} editing={parts.editing} />,
+    },
+    {
       id: "layers",
       title: "Layers",
       home: "right",
       fill: true,
       action: <NewLayerButton project={project} editing={parts.editing} />,
       content: <LayersPanel project={project} editing={parts.editing} heading={false} />,
-    },
-    {
-      id: "palettes",
-      title: "Palettes",
-      home: "right",
-      action: <NewPaletteButton project={project} editing={parts.editing} />,
-      content: (
-        <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
-      ),
     },
     {
       id: "references",
@@ -147,22 +165,6 @@ export function ProjectScreen({
       ),
       content: <RegionsPanel project={project} editing={parts.editing} commands={commands} />,
     },
-    {
-      id: "guides",
-      startFolded: true,
-      title: "Guides",
-      home: "right",
-      content: (
-        <GuidesPanel project={project} editing={parts.editing} preferences={parts.preferences} docks={parts.docks} />
-      ),
-    },
-    {
-      id: "symmetry",
-      startFolded: true,
-      title: "Symmetry",
-      home: "right",
-      content: <SymmetryPanel project={project} editing={parts.editing} />,
-    },
     !!kit && {
       id: "timeline",
       title: "Timeline",
@@ -177,13 +179,6 @@ export function ProjectScreen({
   return (
     <ColourSourcesContext.Provider value={colours}>
       <div className="project">
-        <div className="project-bar">
-          <strong>{project.state.project.name}</strong>
-          <div className="bar-end">
-            <SaveStatus project={project} workspace={workspace} />
-            <VersionTag version={version} />
-          </div>
-        </div>
         {readOnly !== null && (
           <section className="notice" aria-label="Why this project is read-only">
             <p>This project is read-only. {readOnly}</p>

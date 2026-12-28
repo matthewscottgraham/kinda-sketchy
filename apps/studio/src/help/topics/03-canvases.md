@@ -45,12 +45,15 @@ The panels sit in three docks around the work: a column down each side and a str
 
 Where the panels sit is kept on this computer rather than in the project, so it stays the same whichever project is opened, and sharing a project never moves anybody else's panels.
 
-## Two views at once
-
 ## Grid, guides and snapping
 
-- {view.grid} shows a grid. The Guides panel on the right sets its spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}. Lock grid leaves it drawn but stops those settings being changed by accident.
-- {view.guide-vertical} and {view.guide-horizontal} add a guide through the selection, or through the middle of the view. Drag a guide with the Select tool to move it.
+The Guides panel on the left holds the grid, the straight guides and the perspective, each folding away on its
+own. Every one of the three carries an eye and a padlock in its heading: the eye draws it or puts it away, and
+the padlock leaves it drawn but stops it being changed or taken hold of by accident.
+
+- {view.grid} shows a grid. Its fold sets the spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}.
+- {view.guide-vertical} and {view.guide-horizontal} add a guide through the selection, or through the middle of the view, and so do Add down and Add across in the fold. Drag a guide with the Select tool to move it.
+- {view.guides} puts every straight guide away without losing it.
 - {view.clear-guides} removes them all.
 - {view.snap} turns snapping on and off. Hold {key:mod} while dragging to stop it for a moment.
 
@@ -58,7 +61,7 @@ Things snap to points, edges, centres and guides, and to the grid while it is sh
 
 ## Perspective
 
-A canvas can carry one set of receding lines, drawn to work against and never exported. The Guides panel on the right sets them up, and so does the View menu.
+A canvas can carry one set of receding lines, drawn to work against and never exported. The Guides panel on the left sets them up, and so does the View menu.
 
 - {view.perspective-1} is for looking straight at a wall, with depth running back to one point.
 - {view.perspective-2} is for looking at a corner, each wall running to its own point.

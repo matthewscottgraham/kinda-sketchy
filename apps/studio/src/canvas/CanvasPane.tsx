@@ -271,6 +271,7 @@ export function CanvasPane({
         grid: pr.grid.show ? pr.grid : null,
         region: p.region,
         showRegions: pr.regions,
+        guides: pr.guides,
         perspective: pr.perspective,
         guidesLocked: pr.guidesLocked,
       }).map((m) => ({

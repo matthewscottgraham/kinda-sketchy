@@ -48,20 +48,25 @@ it("offers its own menu only when there is no system menu bar", async () => {
   expect(button("Menu")).toBeUndefined();
 });
 
-it("shows the version once, in whichever part of the window can show it", async () => {
-  const shown = () => [...document.querySelectorAll(".version, .start-version")].map((e) => e.textContent);
+it("shows the version once, in the one bar along the top", async () => {
+  const shown = () => [...document.querySelectorAll(".version")].map((e) => e.textContent);
   expect(VERSION).toMatch(/^\d+\.\d+\.\d+/);
-  // The bar above the start screen.
   expect(shown()).toEqual([VERSION]);
-  // The system menu bar takes that bar away, so the start screen says it instead.
+  // The system menu bar takes the app's own menu away, and the bar stays.
   await act(async () => view.setState({ nativeMenu: true }));
-  expect(shown()).toEqual([`Kinda Sketchy ${VERSION}`]);
-  await press("New Project");
   expect(shown()).toEqual([VERSION]);
-  expect(document.querySelector(".project-bar .version")).toBeTruthy();
-  await act(async () => view.setState({ nativeMenu: false }));
+  await press("New Project");
   expect(document.querySelector(".top-bar .version")).toBeTruthy();
   expect(shown()).toEqual([VERSION]);
+  await act(async () => view.setState({ nativeMenu: false }));
+  expect(shown()).toEqual([VERSION]);
+});
+
+it("names the open project in the bar along the top", async () => {
+  expect(document.querySelector(".bar-project")).toBeNull();
+  await press("New Project");
+  expect(document.querySelector(".top-bar")!.textContent).toContain("Untitled Project");
+  expect(document.querySelector(".top-bar .save-status")).toBeTruthy();
 });
 
 it("runs a command from the menu, which then closes", async () => {

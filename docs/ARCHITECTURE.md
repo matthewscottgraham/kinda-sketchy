@@ -211,12 +211,13 @@ interface Sequence {
   made to the whole set. Name, hidden and locked stay each copy's own, a set whose copies all changed at once is
   left alone, and the marks come off the moment the symmetry moves, changes or goes, so a copy only ever follows a
   mirror that is on the canvas. While a stroke is still being drawn the copies are shown as one throwaway group on
-  the live overlay, which is the only place a group of strokes reaches the renderer that way. Whether the perspective is drawn, and whether any guide's
-  handles can be taken hold of, belong to the app rather than the project, as the grid does: the grid carries its
+  the live overlay, which is the only place a group of strokes reaches the renderer that way. Whether the straight guides and the perspective are drawn,
+  and whether any guide's handles can be taken hold of, belong to the app rather than the project, as the grid does: the grid carries its
   spacing, how many parts each cell is split into, its colour, its opacity, whether things snap to it and its own
   lock, and snapping uses its finest line, so subdivisions are snapped to as the cells are. The grid and the
   perspective each have their own settings, in folds of the Guides panel that open and close on their own and
-  are remembered beside the panels' own folds; symmetry has a panel of its own. What the current tool is set
+  are remembered beside the panels' own folds, each fold carrying its own show and lock switches in its heading;
+  symmetry has a panel of its own. What the current tool is set
   to, and the selection's place and size, are panels as well rather than a bar over the canvas: the options panel
   shows only the fields the tool in use needs, so a polygon offers Sides, a line offers its colour and width
   outright, an outline width appears once there is an outline, and the picking tools show the fields the

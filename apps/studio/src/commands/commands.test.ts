@@ -51,6 +51,7 @@ describe("the app's commands", () => {
       "app.automatic-updates",
       "appearance.dark",
       "tool.select",
+      "view.guides",
       "view.onion",
       "view.perspective",
       "view.snap",

@@ -55,7 +55,7 @@ export function ArrangeFields({ project, editing }: { project: OpenProject; edit
   const pane = useStore(editing.store, (s) => s.pane);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const now = canvas && pane?.selection.length ? arrangement(canvas, pane.selection) : null;
-  if (!now) return <span className="tool-hint">Select something to place and size it by hand.</span>;
+  if (!now) return null;
   const set = (key: Key, value: number) => {
     const edit = canvas && pane && arrangeEdit(canvas, pane.selection, { [key]: value });
     if (canvas && edit) project.doc.editCanvas(canvas.id, edit);

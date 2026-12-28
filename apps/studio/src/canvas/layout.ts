@@ -10,7 +10,7 @@ export interface Layout {
   bottom: number;
 }
 
-const USUAL: Layout = { left: 200, right: 260, bottom: 200 };
+const USUAL: Layout = { left: 220, right: 240, bottom: 200 };
 const KEY = "layout";
 export const LIMITS = { left: [140, 400], right: [180, 480], bottom: [120, 600] } as const;
 

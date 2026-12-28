@@ -264,6 +264,13 @@ export function objectCommands(
       () => preferences.setState((s) => ({ perspective: !s.perspective })),
     ),
     toggle(
+      "view.guides",
+      "Show Guides",
+      undefined,
+      () => preferences.getState().guides,
+      () => preferences.setState((s) => ({ guides: !s.guides })),
+    ),
+    toggle(
       "view.lock-guides",
       "Lock Guides",
       undefined,

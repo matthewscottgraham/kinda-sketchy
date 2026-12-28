@@ -128,7 +128,6 @@ export function NudgeOptions({ brushes }: { brushes: Brushes }) {
           style={{ "--filled": `${strength * 100}%` } as React.CSSProperties}
         />
       </label>
-      <span className="tool-hint">Drag across lines to push them about.</span>
     </>
   );
 }

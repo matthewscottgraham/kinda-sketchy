@@ -130,6 +130,7 @@ export const MENUS: MenuGroup[] = [
       { command: "view.regions" },
       { command: "view.onion" },
       { command: "view.timeline" },
+      { command: "view.guides" },
       { command: "view.guide-vertical" },
       { command: "view.guide-horizontal" },
       { command: "view.clear-guides" },

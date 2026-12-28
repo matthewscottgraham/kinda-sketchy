@@ -220,6 +220,7 @@ describe("tools", () => {
       },
       grid: null,
       perspective: false,
+      guides: true,
       guidesLocked: false,
       region: null,
       showRegions: false,

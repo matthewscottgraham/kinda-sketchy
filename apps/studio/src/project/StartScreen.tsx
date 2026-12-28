@@ -6,13 +6,10 @@ export function StartScreen({
   recent,
   commands,
   workspace,
-  version,
 }: {
   recent: ProjectLocation[];
   commands: Commands;
   workspace: Workspace;
-  /** The app's version, when there is no bar above to show it. */
-  version?: string | null;
 }) {
   return (
     <div className="start">
@@ -45,7 +42,6 @@ export function StartScreen({
           </ul>
         </section>
       )}
-      {version && <p className="start-version">Kinda Sketchy {version}</p>}
     </div>
   );
 }

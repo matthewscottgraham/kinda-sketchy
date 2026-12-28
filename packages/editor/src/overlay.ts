@@ -74,8 +74,10 @@ export interface OverlayInput {
   region: Id | null;
   /** Show regions even when the tool does not ask to. */
   showRegions: boolean;
-  /** Whether the canvas's perspective is drawn, and whether every guide's handles are locked. */
+  /** Whether the canvas's straight guides and its perspective are drawn. */
+  guides: boolean;
   perspective: boolean;
+  /** Whether every guide's handles are locked. */
   guidesLocked: boolean;
 }
 
@@ -290,12 +292,13 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
   const marks: OverlayMark[] = [...gridMarks(input), ...perspectiveMarks(input), ...symmetryMarks(input)];
-  for (const axis of ["x", "y"] as const) {
-    const at = canvas.guides
-      .filter((g) => g.axis === axis)
-      .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
-    if (at.length) marks.push({ path: lines(axis, at, size), stroke: colours.guide, width: 1 });
-  }
+  if (input.guides)
+    for (const axis of ["x", "y"] as const) {
+      const at = canvas.guides
+        .filter((g) => g.axis === axis)
+        .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
+      if (at.length) marks.push({ path: lines(axis, at, size), stroke: colours.guide, width: 1 });
+    }
   if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
   if (tool.points) marks.push(...pointMarks(input));
   else {

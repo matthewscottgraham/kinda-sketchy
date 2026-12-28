@@ -191,26 +191,16 @@ export function ToolOptionsPanel({
               }}
             />
           </label>
-          <span className="tool-hint">Click inside line art or a shape. Alt-click picks up a colour.</span>
         </>
       );
-    if (tool === "eyedropper")
-      return (
-        <span className="tool-hint">
-          Click to pick up a colour for fills and brushes. Shift-click picks it for outlines.
-        </span>
-      );
+    if (tool === "eyedropper") return null;
     if (tool === "region")
       return (
-        <>
-          <span className="tool-hint">Drag out a region, then drag its edges or its pivot.</span>
-          <button type="button" className="small" onClick={() => commands.run("canvas.export")}>
-            Export…
-          </button>
-        </>
+        <button type="button" className="small" onClick={() => commands.run("canvas.export")}>
+          Export…
+        </button>
       );
-    if (tool === "width")
-      return <span className="tool-hint">Drag away from a stroke to widen it there, towards it to narrow it.</span>;
+    if (tool === "width") return null;
     // A line is a stroke and nothing else, so it has a colour outright rather than an outline to turn on.
     if (tool === "line")
       return (
@@ -231,11 +221,9 @@ export function ToolOptionsPanel({
           {widthField}
         </>
       );
-    if (tool === "hand")
-      return <span className="tool-hint">Drag to move the view. Holding Space does the same with any tool.</span>;
+    if (tool === "hand") return null;
     const shown = needs();
-    if (shown) return shapeOptions(shown);
-    return <span className="tool-hint">Select something to change its fill, outline or width.</span>;
+    return shown ? shapeOptions(shown) : null;
   };
 
   return (

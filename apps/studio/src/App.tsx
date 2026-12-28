@@ -16,7 +16,8 @@ import { QuestionDialog } from "./project/QuestionDialog";
 import { StartScreen } from "./project/StartScreen";
 import type { Workspace } from "./project/workspace";
 import { MenuButton } from "./shell/MenuButton";
-import { VersionTag, VERSION } from "./shell/version";
+import { SaveStatus } from "./project/SaveStatus";
+import { VersionTag } from "./shell/version";
 import { UpdateNotice } from "./updates/UpdateNotice";
 import type { UpdateChecks } from "./updates/updates";
 import type { View } from "./view";
@@ -38,13 +39,18 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
   const parts = { commands, workspace };
   return (
     <div className="app">
-      {!nativeMenu && (
-        <header className="top-bar">
-          <MenuButton commands={commands} />
-          <strong>Kinda Sketchy</strong>
+      {/* One bar for the whole window: what this is, which project is open, and how it stands. */}
+      <header className="top-bar">
+        {!nativeMenu && <MenuButton commands={commands} />}
+        <strong>
+          Kinda Sketchy
+          {project && <span className="bar-project"> - {project.state.project.name}</span>}
+        </strong>
+        <div className="bar-end">
+          {project && <SaveStatus project={project} workspace={workspace} />}
           <VersionTag />
-        </header>
-      )}
+        </div>
+      </header>
       {error !== null && (
         <div className="notice warn error-bar" role="alert">
           <p>{error}</p>
@@ -59,10 +65,10 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
         </main>
       ) : project ? (
         // With the system menu bar there is no bar above, so the project bar carries the version instead.
-        <ProjectScreen project={project} parts={canvas} version={nativeMenu ? VERSION : null} {...parts} />
+        <ProjectScreen project={project} parts={canvas} {...parts} />
       ) : (
         <main className="stage">
-          <StartScreen recent={recent} version={nativeMenu ? VERSION : null} {...parts} />
+          <StartScreen recent={recent} {...parts} />
         </main>
       )}
       {project && (
