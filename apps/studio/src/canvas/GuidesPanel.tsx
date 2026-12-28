@@ -12,7 +12,7 @@ import {
   type Edit,
 } from "@kinda-sketchy/document";
 import { createPerspective, vanishingColour } from "@kinda-sketchy/editor";
-import { EyeIcon, EyeOffIcon, LockIcon, Slider, TrashIcon, UnlockIcon } from "@kinda-sketchy/ui";
+import { EyeIcon, EyeOffIcon, LockIcon, MagnetIcon, Slider, TrashIcon, UnlockIcon } from "@kinda-sketchy/ui";
 import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { Commands } from "../commands/commands";
@@ -27,6 +27,7 @@ import {
   GRID_PARTS_MIN,
   type CanvasPreferences,
   type GridPreferences,
+  type GuidePreferences,
 } from "./preferences";
 
 interface Props {
@@ -46,20 +47,24 @@ const KINDS: readonly { kind: 1 | 2 | 3; label: string; note: string }[] = [
 /** A share of one as a whole number of per cent, which is how the sliders show it. */
 const perCent = (share: number) => Math.round(share * 100);
 
-/** The pair of switches a section's header carries: whether it is drawn, and whether it can be changed. */
-function ShowAndLock({
+/** The switches a section's header carries: whether it is drawn, snapped to, and able to be changed. */
+function HeaderSwitches({
   what,
   shown,
+  snap,
   locked,
   disabled,
   onShow,
+  onSnap,
   onLock,
 }: {
   what: string;
   shown: boolean;
+  snap: boolean;
   locked: boolean;
   disabled?: boolean;
   onShow: (on: boolean) => void;
+  onSnap: (on: boolean) => void;
   onLock: (on: boolean) => void;
 }) {
   return (
@@ -73,6 +78,14 @@ function ShowAndLock({
         {shown ? <EyeIcon /> : <EyeOffIcon />}
       </FoldToggle>
       <FoldToggle
+        label={snap ? `Stop snapping to the ${what}` : `Snap to the ${what}`}
+        on={snap}
+        disabled={disabled}
+        onChange={onSnap}
+      >
+        <MagnetIcon />
+      </FoldToggle>
+      <FoldToggle
         label={locked ? `Unlock the ${what}` : `Lock the ${what}`}
         on={locked}
         disabled={disabled}
@@ -81,6 +94,23 @@ function ShowAndLock({
         {locked ? <LockIcon /> : <UnlockIcon />}
       </FoldToggle>
     </>
+  );
+}
+
+/** Snapping altogether, over every section's own magnet. Lives in the panel's header. */
+export function SnappingButton({ preferences }: { preferences: StoreApi<CanvasPreferences> }) {
+  const on = useStore(preferences, (s) => s.snap);
+  return (
+    <button
+      type="button"
+      className="icon-only ghost"
+      aria-label={on ? "Stop snapping" : "Snap while dragging"}
+      aria-pressed={on}
+      title={on ? "Stop snapping" : "Snap while dragging"}
+      onClick={() => preferences.setState({ snap: !on })}
+    >
+      <MagnetIcon />
+    </button>
   );
 }
 
@@ -95,6 +125,9 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
   const grid = prefs.grid;
   const setGrid = (change: Partial<GridPreferences>) =>
     preferences.setState((s) => ({ grid: { ...s.grid, ...change } }));
+  const guides = prefs.guides;
+  const setGuides = (change: Partial<GuidePreferences>) =>
+    preferences.setState((s) => ({ guides: { ...s.guides, ...change } }));
 
   return (
     <div className="guides-panel">
@@ -103,11 +136,13 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
         title="Grid"
         docks={docks}
         action={
-          <ShowAndLock
+          <HeaderSwitches
             what="grid"
             shown={grid.show}
+            snap={grid.snap}
             locked={grid.locked}
             onShow={(show) => setGrid({ show })}
+            onSnap={(snap) => setGrid({ snap })}
             onLock={(locked) => setGrid({ locked })}
           />
         }
@@ -160,18 +195,6 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
             onChange={(e) => setGrid({ colour: e.target.value })}
           />
         </label>
-        <label className="swatch-field">
-          <input type="checkbox" checked={grid.snap} onChange={(e) => setGrid({ snap: e.target.checked })} />
-          Snap to the grid
-        </label>
-        <label className="swatch-field">
-          <input
-            type="checkbox"
-            checked={prefs.snap}
-            onChange={(e) => preferences.setState({ snap: e.target.checked })}
-          />
-          Snapping
-        </label>
       </Fold>
 
       <Fold
@@ -179,11 +202,13 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
         title="Straight guides"
         docks={docks}
         action={
-          <ShowAndLock
+          <HeaderSwitches
             what="guides"
-            shown={prefs.guides}
+            shown={guides.show}
+            snap={guides.snap}
             locked={prefs.guidesLocked}
-            onShow={(guides) => preferences.setState({ guides })}
+            onShow={(show) => setGuides({ show })}
+            onSnap={(snap) => setGuides({ snap })}
             onLock={(guidesLocked) => preferences.setState({ guidesLocked })}
           />
         }
@@ -206,23 +231,33 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
             Add across
           </button>
         </div>
-        {canvas.guides.length === 0 ? (
-          <p className="hint">None.</p>
-        ) : (
-          <>
-            <p className="hint">
-              {canvas.guides.filter((g) => g.axis === "x").length} down,{" "}
-              {canvas.guides.filter((g) => g.axis === "y").length} across. Drag one off the pane to remove it.
-            </p>
-            <button
-              type="button"
-              className="ghost small"
-              disabled={readOnly}
-              onClick={() => edit(deleteGuides(canvas.guides.map((g) => g.id)))}
-            >
-              <TrashIcon /> Clear guides
-            </button>
-          </>
+        <Slider
+          label="Opacity"
+          min={0}
+          max={100}
+          step={1}
+          value={perCent(guides.opacity)}
+          disabled={prefs.guidesLocked}
+          onChange={(v) => setGuides({ opacity: v / 100 })}
+        />
+        <label className="swatch-field">
+          Colour
+          <input
+            type="color"
+            value={guides.colour}
+            disabled={prefs.guidesLocked}
+            onChange={(e) => setGuides({ colour: e.target.value })}
+          />
+        </label>
+        {canvas.guides.length > 0 && (
+          <button
+            type="button"
+            className="ghost small"
+            disabled={readOnly}
+            onClick={() => edit(deleteGuides(canvas.guides.map((g) => g.id)))}
+          >
+            <TrashIcon /> Clear guides
+          </button>
         )}
       </Fold>
 
@@ -231,12 +266,14 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
         title="Perspective"
         docks={docks}
         action={
-          <ShowAndLock
+          <HeaderSwitches
             what="perspective"
             shown={prefs.perspective}
+            snap={!!perspective?.snap}
             locked={!!perspective?.locked}
             disabled={!perspective || readOnly}
             onShow={(on) => preferences.setState({ perspective: on })}
+            onSnap={(on) => edit(changePerspective("Perspective Snapping", (p) => void (p.snap = on)))}
             onLock={(on) => edit(changePerspective("Lock Perspective", (p) => void (p.locked = on)))}
           />
         }
@@ -280,7 +317,7 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
               disabled={readOnly || perspective.locked}
               onChange={(v) => edit(changePerspective("Perspective Opacity", (p) => void (p.opacity = v / 100)))}
             />
-            <div className="point-colours">
+            <div className="point-colours swatch-field">
               <span>Colours</span>
               {perspective.points.map((v, i) => (
                 <input
@@ -294,17 +331,6 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
                 />
               ))}
             </div>
-            <label className="swatch-field">
-              <input
-                type="checkbox"
-                checked={perspective.snap}
-                disabled={readOnly}
-                onChange={(e) =>
-                  edit(changePerspective("Perspective Snapping", (p) => void (p.snap = e.target.checked)))
-                }
-              />
-              Snap to the receding lines
-            </label>
           </>
         )}
       </Fold>

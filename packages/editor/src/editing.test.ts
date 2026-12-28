@@ -166,14 +166,14 @@ describe("snapping", () => {
     const { ctx, doc, id } = setup();
     const layer = ctx.canvas().layers[0]!.id;
     doc.editCanvas(id, addObject(layer, rect("a", [1, 0, 0, 1, 100, 100])));
-    const targets = snapTargets(ctx.canvas(), new Set(), null);
+    const targets = snapTargets(ctx.canvas(), new Set(), { grid: null, guides: true });
     // A box whose left edge is 2 pixels short of the rectangle's right edge (120).
     const s = snapBox({ x: 118, y: 300 - 52, width: 10, height: 50 }, targets, 4);
     expect(s.dx).toBe(2);
     expect(s.lines).toContainEqual({ axis: "x", at: 120 });
     // Its bottom lines up with the canvas's bottom edge.
     expect(s.dy).toBe(2);
-    const grid = snapTargets(ctx.canvas(), new Set(["a"]), 25);
+    const grid = snapTargets(ctx.canvas(), new Set(["a"]), { grid: 25, guides: true });
     expect(snapPoint({ x: 52, y: 74 }, grid, 4).point).toEqual({ x: 50, y: 75 });
     // Corners of other objects win over lines.
     expect(snapPoint({ x: 101, y: 109 }, targets, 4).point).toEqual({ x: 100, y: 110 });
@@ -320,7 +320,7 @@ describe("snapping priority", () => {
   it("prefers a nearby guide to a nearer grid line", () => {
     const { ctx, doc, id } = setup();
     doc.editCanvas(id, addGuide({ id: "u", axis: "x", at: 103 }));
-    const targets = snapTargets(ctx.canvas(), new Set(), 4);
+    const targets = snapTargets(ctx.canvas(), new Set(), { grid: 4, guides: true });
     expect(snapPoint({ x: 101, y: 51 }, targets, 3).point).toEqual({ x: 103, y: 52 });
   });
 });

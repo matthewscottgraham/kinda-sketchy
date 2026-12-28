@@ -305,7 +305,7 @@ export function selectTool(): Tool {
                 frame,
                 placed,
                 gesture,
-                targets: snapTargets(canvas, new Set(selected), ctx.snapping().grid),
+                targets: snapTargets(canvas, new Set(selected), ctx.snapping()),
                 snaps: [],
               }
             : { kind: "rotate", frame, placed, start: at, gesture };
@@ -329,7 +329,7 @@ export function selectTool(): Tool {
           id: guide.id,
           axis: guide.axis,
           gesture: `guide-${newId()}`,
-          targets: snapTargets(canvas, new Set(), ctx.snapping().grid),
+          targets: snapTargets(canvas, new Set(), ctx.snapping()),
           snaps: [],
         };
         return;
@@ -370,7 +370,7 @@ export function selectTool(): Tool {
               ctx.edit(addAbove("Duplicate", copies), drag.gesture);
               ctx.select(copies.map((c) => c.object.id));
             }
-            drag.targets = snapTargets(ctx.canvas(), new Set(ctx.selection()), ctx.snapping().grid);
+            drag.targets = snapTargets(ctx.canvas(), new Set(ctx.selection()), ctx.snapping());
           }
           let [dx, dy] = [at.x - drag.origin.x, at.y - drag.origin.y];
           // Shift keeps the move straight across or straight down.
@@ -567,7 +567,7 @@ export function shapeTool(type: Shape["type"]): Tool {
       snaps = [];
       return at;
     }
-    targets ??= snapTargets(ctx.canvas(), new Set(), ctx.snapping().grid);
+    targets ??= snapTargets(ctx.canvas(), new Set(), ctx.snapping());
     const s = snapPoint(at, targets, SNAP_REACH / view.zoom);
     snaps = s.lines;
     return s.point;

@@ -16,7 +16,6 @@ export function lookOf(preferences: CanvasPreferences): { look: Look; overlay: O
       boxFill: `${accent.slice(0, 7)}22`,
       handleFill: "#ffffff",
       // Guides and snap lines need to stand out from both the artwork and the selection.
-      guide: "#2bb5c9",
       snap: "#e0457b",
       ring: "#000000b3",
       region: "#9b6cf0",

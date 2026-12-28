@@ -8,8 +8,8 @@ export interface CanvasPreferences {
   grid: GridPreferences;
   /** Snapping to points, edges, centres, guides and the grid. */
   snap: boolean;
-  /** Whether a canvas's straight guides are drawn. The symmetry is always drawn. */
-  guides: boolean;
+  /** How the straight guides are drawn and used. The symmetry is always drawn. */
+  guides: GuidePreferences;
   /** Whether a canvas's perspective is drawn. */
   perspective: boolean;
   /** Stops the guides, the vanishing points and the symmetry centre being picked up by accident. */
@@ -18,6 +18,17 @@ export interface CanvasPreferences {
   regions: boolean;
   /** The timeline is open along the bottom of the canvas area, rather than folded away. */
   timeline: boolean;
+}
+
+/** How the straight guides are drawn and used. The lines themselves belong to the canvas. */
+export interface GuidePreferences {
+  show: boolean;
+  /** Whether a drag is pulled onto a guide, on top of the snapping switch. */
+  snap: boolean;
+  /** From see-through to solid. */
+  opacity: number;
+  /** `#rrggbb`. */
+  colour: string;
 }
 
 /** How the grid is drawn and used. The same in every project, as the grid belongs to the app. */
@@ -39,9 +50,9 @@ export interface GridPreferences {
 
 const USUAL: CanvasPreferences = {
   checker: { size: 8, light: "#ffffff", dark: "#d6d6d6" },
-  grid: { show: false, size: 16, subdivisions: 1, snap: true, opacity: 0.35, colour: "#808080", locked: false },
+  grid: { show: false, size: 64, subdivisions: 8, snap: true, opacity: 0.35, colour: "#808080", locked: false },
   snap: true,
-  guides: true,
+  guides: { show: true, snap: true, opacity: 1, colour: "#2bb5c9" },
   perspective: true,
   guidesLocked: false,
   regions: false,
@@ -81,6 +92,17 @@ function grid(saved: Partial<GridPreferences> | undefined): GridPreferences {
   };
 }
 
+/** A saved set of guide settings, field by field, so one saved before the colour keeps the rest. */
+function guides(saved: Partial<GuidePreferences> | undefined): GuidePreferences {
+  if (typeof saved !== "object" || saved === null) return USUAL.guides;
+  return {
+    show: typeof saved.show === "boolean" ? saved.show : USUAL.guides.show,
+    snap: typeof saved.snap === "boolean" ? saved.snap : USUAL.guides.snap,
+    opacity: isShare(saved.opacity) ? (saved.opacity as number) : USUAL.guides.opacity,
+    colour: isHex(saved.colour) ? (saved.colour as string) : USUAL.guides.colour,
+  };
+}
+
 /** Settings saved by an older version keep what they have and take the usual value for the rest. */
 function load(): CanvasPreferences {
   const saved = loadRemembered<Partial<CanvasPreferences>>(KEY, USUAL, valid);
@@ -89,7 +111,7 @@ function load(): CanvasPreferences {
     grid: grid(saved.grid),
     snap: typeof saved.snap === "boolean" ? saved.snap : USUAL.snap,
     perspective: typeof saved.perspective === "boolean" ? saved.perspective : USUAL.perspective,
-    guides: typeof saved.guides === "boolean" ? saved.guides : USUAL.guides,
+    guides: guides(saved.guides),
     guidesLocked: typeof saved.guidesLocked === "boolean" ? saved.guidesLocked : USUAL.guidesLocked,
     regions: typeof saved.regions === "boolean" ? saved.regions : USUAL.regions,
     timeline: typeof saved.timeline === "boolean" ? saved.timeline : USUAL.timeline,

@@ -188,10 +188,10 @@ export function CanvasPane({
       region: () => editing.store.getState().pane.region,
       selectRegion: (region) => editing.selectRegion(region),
       snapping: () => {
-        const { snap, grid } = live.current.prefs;
+        const { snap, grid, guides } = live.current.prefs;
         // The grid snaps to its finest line, so subdivisions are snapped to as the cells are.
         const step = grid.size / Math.max(1, Math.round(grid.subdivisions));
-        return { enabled: snap, grid: grid.show && grid.snap ? step : null };
+        return { enabled: snap, grid: grid.show && grid.snap ? step : null, guides: guides.show && guides.snap };
       },
       guides: () => ({ perspective: live.current.prefs.perspective, locked: live.current.prefs.guidesLocked }),
       edit: (edit, gesture) => {
@@ -271,7 +271,7 @@ export function CanvasPane({
         grid: pr.grid.show ? pr.grid : null,
         region: p.region,
         showRegions: pr.regions,
-        guides: pr.guides,
+        guides: pr.guides.show ? pr.guides : null,
         perspective: pr.perspective,
         guidesLocked: pr.guidesLocked,
       }).map((m) => ({

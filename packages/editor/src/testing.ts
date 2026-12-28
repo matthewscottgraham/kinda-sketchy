@@ -25,7 +25,7 @@ function setup() {
       { at: 1, colour: "#0000ff" },
     ],
   };
-  const snap = { enabled: false, grid: null as number | null };
+  const snap = { enabled: false, grid: null as number | null, guides: true };
   const guides = { perspective: true, locked: false };
   /** What the eyedropper finds anywhere on the canvas, and what it picked. */
   const sample = { colour: "#aa5500" as string | null };

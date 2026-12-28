@@ -36,7 +36,6 @@ export interface OverlayColours {
   boxFill: string;
   /** Inside handles and points that are not picked. */
   handleFill: string;
-  guide: string;
   snap: string;
   /** The circle showing a brush or eraser's size. */
   ring: string;
@@ -46,6 +45,12 @@ export interface OverlayColours {
   perspective: string;
   /** The mirror or turn new artwork is copied about. */
   symmetry: string;
+}
+
+/** How the straight guides are drawn. */
+export interface GuideLook {
+  colour: string;
+  opacity: number;
 }
 
 /** How a grid is drawn: its cells in canvas pixels, how finely each is split, and in what colour. */
@@ -74,8 +79,8 @@ export interface OverlayInput {
   region: Id | null;
   /** Show regions even when the tool does not ask to. */
   showRegions: boolean;
-  /** Whether the canvas's straight guides and its perspective are drawn. */
-  guides: boolean;
+  /** How the straight guides are drawn, or null when they are hidden. */
+  guides: GuideLook | null;
   perspective: boolean;
   /** Whether every guide's handles are locked. */
   guidesLocked: boolean;
@@ -292,13 +297,15 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
   const marks: OverlayMark[] = [...gridMarks(input), ...perspectiveMarks(input), ...symmetryMarks(input)];
-  if (input.guides)
+  if (input.guides) {
+    const stroke = fade(input.guides.colour, input.guides.opacity);
     for (const axis of ["x", "y"] as const) {
       const at = canvas.guides
         .filter((g) => g.axis === axis)
         .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
-      if (at.length) marks.push({ path: lines(axis, at, size), stroke: colours.guide, width: 1 });
+      if (at.length) marks.push({ path: lines(axis, at, size), stroke, width: 1 });
     }
+  }
   if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
   if (tool.points) marks.push(...pointMarks(input));
   else {

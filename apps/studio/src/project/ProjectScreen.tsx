@@ -4,7 +4,7 @@ import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { NewPaletteButton, PalettesPanel } from "../colour/PalettesPanel";
 import { ArrangeFields } from "../canvas/ArrangeFields";
-import { GuidesPanel } from "../canvas/GuidesPanel";
+import { GuidesPanel, SnappingButton } from "../canvas/GuidesPanel";
 import { PanelAddButton } from "../canvas/PanelAddButton";
 import { ToolOptionsPanel } from "../canvas/ToolOptionsPanel";
 import { SymmetryPanel } from "../canvas/SymmetryPanel";
@@ -110,6 +110,7 @@ export function ProjectScreen({
       startFolded: true,
       title: "Guides",
       home: "left",
+      action: <SnappingButton preferences={parts.preferences} />,
       content: (
         <GuidesPanel
           project={project}

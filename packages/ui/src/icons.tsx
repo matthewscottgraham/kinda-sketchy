@@ -180,6 +180,13 @@ export const UnlockIcon = (p: Props) => (
     <path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" />
   </Icon>
 );
+/** A horseshoe magnet, for pulling a drag onto a line. */
+export const MagnetIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3.5 12.5V7a4.5 4.5 0 0 1 9 0v5.5" />
+    <path d="M3.5 9.5h3M9.5 9.5h3" />
+  </Icon>
+);
 export const TrashIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />

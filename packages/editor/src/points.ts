@@ -117,7 +117,7 @@ export function pointTool(): Tool {
 
   function targetsFor(ctx: ToolContext, path: PathShape, matrix: Matrix, leaveOut: readonly number[]) {
     const own = path.nodes.filter((_, i) => !leaveOut.includes(i)).map((n) => apply(matrix, n));
-    return snapTargets(ctx.canvas(), new Set([path.id]), ctx.snapping().grid, own);
+    return snapTargets(ctx.canvas(), new Set([path.id]), ctx.snapping(), own);
   }
 
   return {

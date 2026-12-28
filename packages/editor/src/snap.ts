@@ -6,8 +6,10 @@ import { apply, IDENTITY, isEmpty, multiply, type Matrix, type Point, type Rect 
 export interface SnapSettings {
   /** Off while the snapping key is held, or when turned off in the View menu. */
   readonly enabled: boolean;
-  /** Grid spacing in canvas pixels, or null when the grid is hidden. */
+  /** Grid spacing in canvas pixels, or null when the grid is hidden or not snapped to. */
   readonly grid: number | null;
+  /** Whether a drag is pulled onto the canvas's straight guides. */
+  readonly guides: boolean;
 }
 
 export interface SnapTargets {
@@ -43,13 +45,13 @@ function cornersOf(o: SceneObject, parent: Matrix, into: Point[]) {
 export function snapTargets(
   canvas: Canvas,
   leaveOut: ReadonlySet<Id>,
-  grid: number | null,
+  snap: Pick<SnapSettings, "grid" | "guides">,
   extra: Point[] = [],
 ): SnapTargets {
   const xs = [0, canvas.width / 2, canvas.width];
   const ys = [0, canvas.height / 2, canvas.height];
   const points: Point[] = [...extra];
-  for (const g of canvas.guides) (g.axis === "x" ? xs : ys).push(g.at);
+  if (snap.guides) for (const g of canvas.guides) (g.axis === "x" ? xs : ys).push(g.at);
   for (const layer of canvas.layers) {
     if (!layer.visible) continue;
     for (const o of layer.objects) {
@@ -61,7 +63,7 @@ export function snapTargets(
       cornersOf(o, IDENTITY, points);
     }
   }
-  return { xs: Float64Array.from(xs).sort(), ys: Float64Array.from(ys).sort(), points, grid };
+  return { xs: Float64Array.from(xs).sort(), ys: Float64Array.from(ys).sort(), points, grid: snap.grid };
 }
 
 /** The value in a sorted list closest to `v`. */

@@ -92,7 +92,7 @@ export function regionTool(): Tool {
       snaps = [];
       return at;
     }
-    targets ??= snapTargets(ctx.canvas(), new Set(), ctx.snapping().grid);
+    targets ??= snapTargets(ctx.canvas(), new Set(), ctx.snapping());
     const s = snapPoint(at, targets, SNAP_REACH / ctx.view().zoom);
     snaps = s.lines;
     return s.point;
@@ -179,7 +179,7 @@ export function regionTool(): Tool {
       let [dx, dy] = [at.x - drag.start.x, at.y - drag.start.y];
       if (snapsNow(ctx, p)) {
         const leaveOut = new Set<Id>();
-        targets ??= snapTargets(ctx.canvas(), leaveOut, ctx.snapping().grid);
+        targets ??= snapTargets(ctx.canvas(), leaveOut, ctx.snapping());
         const box = { x: origin.x + dx, y: origin.y + dy, width: origin.width, height: origin.height };
         const s = snapBox(box, targets, SNAP_REACH / ctx.view().zoom);
         [dx, dy, snaps] = [dx + s.dx, dy + s.dy, s.lines];

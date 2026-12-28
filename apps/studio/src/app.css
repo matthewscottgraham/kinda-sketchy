@@ -349,7 +349,8 @@
   gap: 6px;
   color: var(--muted);
 }
-.swatch-field input[type="color"] {
+.swatch-field input[type="color"],
+.point-colours input[type="color"] {
   width: 28px;
   height: 22px;
   padding: 0;
@@ -384,8 +385,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The tools down the side and the panes beside them. */
+/* The tools float down the side, over the work, so the canvas runs the full width behind them. */
 .stage.working {
+  position: relative;
   display: flex;
   place-items: stretch;
   min-width: 0;
@@ -398,12 +400,20 @@
   min-width: 0;
 }
 .tool-palette {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   flex: none;
   gap: 2px;
   padding: 4px;
   overflow-y: auto;
+  /* The strip itself catches nothing, so the canvas under it can still be drawn on around the buttons. */
+  pointer-events: none;
+}
+.tool-palette button {
+  pointer-events: auto;
 }
 .tool-palette button {
   flex: none;

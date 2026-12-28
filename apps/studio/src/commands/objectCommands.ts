@@ -267,8 +267,8 @@ export function objectCommands(
       "view.guides",
       "Show Guides",
       undefined,
-      () => preferences.getState().guides,
-      () => preferences.setState((s) => ({ guides: !s.guides })),
+      () => preferences.getState().guides.show,
+      () => preferences.setState((s) => ({ guides: { ...s.guides, show: !s.guides.show } })),
     ),
     toggle(
       "view.lock-guides",
