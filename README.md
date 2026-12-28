@@ -76,9 +76,10 @@ needs an Apple Developer account and these Actions secrets:
 The team ID and the certificate stay out of the repository: the app's own config names no identity, so a build without
 the secrets is simply unsigned.
 
-Both workflows check the signature after building, so a build Gatekeeper would refuse fails in CI rather than on
-someone's Mac. With the certificate but not the Apple ID the app is signed and not notarised, which macOS still blocks,
-and the run says so.
+The certificate is given to the build step alone (`scripts/mac-sign-env.sh`), so no later step in the run can read it.
+Both workflows then check the signature, so a build Gatekeeper would refuse fails in CI rather than on someone's Mac.
+With the certificate but not the Apple ID the app is signed and not notarised, which macOS still blocks, and the run
+says so.
 
 Windows is a separate certificate and is not set up, so the installer is unsigned and SmartScreen warns the first time.
 

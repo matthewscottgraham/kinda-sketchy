@@ -31,18 +31,27 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - if: matrix.name == 'macos'
-        uses: ./.github/actions/mac-signing
-        with:
-          certificate: ${{ secrets.APPLE_CERTIFICATE }}
-          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          apple-id: ${{ secrets.APPLE_ID }}
-          apple-password: ${{ secrets.APPLE_PASSWORD }}
-          team-id: ${{ secrets.APPLE_TEAM_ID }}
-      - run: npm run app -- build --bundles ${{ matrix.bundles }}
+      # The certificate reaches this step alone, so nothing after the build can read it.
+      - name: Build the app
+        shell: bash
+        env:
+          SECRET_APPLE_CERTIFICATE: ${{ matrix.name == 'macos' && secrets.APPLE_CERTIFICATE || '' }}
+          SECRET_APPLE_CERTIFICATE_PASSWORD: ${{ matrix.name == 'macos' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          SECRET_APPLE_SIGNING_IDENTITY: ${{ matrix.name == 'macos' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          SECRET_APPLE_ID: ${{ matrix.name == 'macos' && secrets.APPLE_ID || '' }}
+          SECRET_APPLE_PASSWORD: ${{ matrix.name == 'macos' && secrets.APPLE_PASSWORD || '' }}
+          SECRET_APPLE_TEAM_ID: ${{ matrix.name == 'macos' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [ "${{ matrix.name }}" = macos ]; then source scripts/mac-sign-env.sh; fi
+          npm run app -- build --bundles ${{ matrix.bundles }}
+      # Notarising the image needs the Apple ID, which is not the certificate.
       - name: Notarise the disk image and check Gatekeeper
         if: matrix.name == 'macos'
+        env:
+          SIGNED: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: scripts/mac-gatekeeper.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
