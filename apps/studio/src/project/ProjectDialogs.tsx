@@ -1,16 +1,7 @@
-import {
-  addGroup,
-  createCanvas,
-  newId,
-  regionSheet,
-  renameCanvas,
-  renameGroup,
-  renameProject,
-  setCanvasGroup,
-} from "@kinda-sketchy/document";
+import { addGroup, newId, renameCanvas, renameGroup, renameProject, setCanvasGroup } from "@kinda-sketchy/document";
 import type { DialogId } from "../view";
 import { NameDialog } from "./NameDialog";
-import { NewCanvasDialog } from "./NewCanvasDialog";
+import { CreateCanvasDialog } from "./CreateCanvasDialog";
 import type { Editing } from "../canvas/editing";
 import type { OpenProject, Workspace } from "./workspace";
 
@@ -23,7 +14,8 @@ interface Props {
 }
 
 /** The dialogs that change the open project. */
-export function ProjectDialogs({ dialog, project: { doc, state, canvas }, workspace, editing, onClose }: Props) {
+export function ProjectDialogs({ dialog, project, workspace, editing, onClose }: Props) {
+  const { doc, state, canvas } = project;
   const { name, canvases, groups } = state.project;
   /** The group of the open canvas, for the commands that work on it from the menu bar. */
   const group = groups.find((g) => g.id === canvases.find((c) => c.id === canvas)?.group) ?? null;
@@ -82,29 +74,5 @@ export function ProjectDialogs({ dialog, project: { doc, state, canvas }, worksp
     );
   }
   if (dialog !== "new-canvas") return null;
-  const taken = new Set(canvases.map((c) => c.name));
-  let number = canvases.length + 1;
-  while (taken.has(`Canvas ${number}`)) number++;
-  return (
-    <NewCanvasDialog
-      suggestedName={`Canvas ${number}`}
-      onCreate={({ name: canvasName, width, height, opaque, regions, kind }) => {
-        // More than one region lays the canvas out as a sheet of named regions, each exporting as its own image.
-        const sheet = regions > 1 ? regionSheet(regions, width, height) : null;
-        const blank = createCanvas(sheet?.width ?? width, sheet?.height ?? height);
-        const made = {
-          ...blank,
-          background: opaque ? "#ffffff" : null,
-          ...(sheet ? { regions: sheet.regions } : {}),
-          // What the canvas is for becomes the kind its regions export as, so an export says so without more work.
-          ...(kind ? { export: { ...blank.export, defaultKind: kind } } : {}),
-        };
-        doc.addCanvas(made, canvasName);
-        workspace.selectCanvas(made.id);
-        // A canvas made with regions opens on the first of them, so the regions list reads from the top.
-        if (sheet?.regions[0]) editing.selectRegion(editing.store.getState().focused, sheet.regions[0].id);
-      }}
-      onClose={onClose}
-    />
-  );
+  return <CreateCanvasDialog project={project} workspace={workspace} editing={editing} onClose={onClose} />;
 }

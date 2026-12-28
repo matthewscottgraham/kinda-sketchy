@@ -196,9 +196,10 @@ What differed from the proposal above, in the order it was built:
   dialog beside the kinds filter. The Regions panel shows what it gives, as "Automatic (portrait)", rather than
   setting it in two places.
 - **Groups are edited in the canvas list**, not through commands. A canvas's own menu has Move to, which lists the
-  groups, No Group and New Group…; a group's heading has Rename, Move Up, Move Down and Delete. Only Move Canvas Up
-  and Move Canvas Down changed as commands, and they now move a canvas within its own group, which is what the list
-  shows.
+  groups, No Group and New Group…; a group's heading has New Canvas, Rename, Move Up, Move Down and Delete; the
+  panel's empty space offers New Canvas and New Group…. Every one of them opens on a right-click, where the press
+  landed, as the canvas's own menu does. Only Move Canvas Up and Move Canvas Down changed as commands, and they now
+  move a canvas within its own group, which is what the list shows.
 - **One flat list of canvases, still.** A canvas names its group, and the list is kept in the order the panel draws,
   so a group is a heading rather than a container. Nothing has to be moved when a group goes, and a canvas naming a
   group that is gone is simply shown with the ungrouped ones.

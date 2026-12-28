@@ -17,6 +17,9 @@ const button = (name: string) => {
   return (all.find(([, n]) => n === name) ?? all.find(([, n]) => n.startsWith(name)) ?? [])[0] as HTMLButtonElement;
 };
 const press = (name: string) => act(async () => button(name).click());
+/** Right-clicks the button with this name, which is how the lists open their menus. */
+const rightPress = (name: string) =>
+  act(async () => void button(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -107,7 +110,7 @@ it("makes a project, adds and deletes a canvas, and undoes it", async () => {
   await press("Create");
   expect(document.querySelector(".sidebar [aria-current]")!.textContent).toBe("Canvas 2");
   expect(document.querySelector(".layers [aria-current]")!.textContent).toBe("Layer 1");
-  await press("Options for Canvas 2");
+  await rightPress("Canvas 2");
   await press("Delete");
   expect(button("Canvas 2")).toBeUndefined();
   await press("Menu");
@@ -156,4 +159,29 @@ it("offers nothing that needs a project when none is open", async () => {
       b.textContent!.startsWith("New Project"),
     )!.disabled,
   ).toBe(false);
+});
+
+it("makes a group from the canvas panel's empty space, and a canvas inside it", async () => {
+  await press("New Project");
+  await act(
+    async () =>
+      void document.querySelector(".sidebar")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })),
+  );
+  await press("New Group…");
+  await press("Create");
+  expect(document.querySelector(".canvas-group-name")!.textContent).toBe("Group 1");
+  // The group starts empty: the open canvas is not taken in.
+  expect(document.querySelector(".canvas-group-empty")).toBeTruthy();
+  await act(
+    async () =>
+      void document
+        .querySelector(".canvas-group-header")!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })),
+  );
+  // The panel's header has a New Canvas button of its own, so this presses the one in the menu.
+  const inMenu = [...document.querySelectorAll<HTMLButtonElement>(".popover button")];
+  await act(async () => inMenu.find((b) => b.textContent === "New Canvas")!.click());
+  await press("Sprite");
+  await press("Create");
+  expect(document.querySelector(".canvas-group .plain-list")!.textContent).toBe("Canvas 2");
 });

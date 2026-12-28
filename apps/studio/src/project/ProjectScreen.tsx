@@ -73,7 +73,15 @@ export function ProjectScreen({
       home: "left",
       fill: true,
       action: <NewCanvasButton project={project} commands={commands} />,
-      content: <CanvasList project={project} commands={commands} workspace={workspace} heading={false} />,
+      content: (
+        <CanvasList
+          project={project}
+          commands={commands}
+          workspace={workspace}
+          editing={parts.editing}
+          heading={false}
+        />
+      ),
     },
     {
       id: "layers",

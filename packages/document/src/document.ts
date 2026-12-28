@@ -11,7 +11,8 @@ export interface SketchDocument {
   readonly readOnly: boolean;
   editProject(edit: Edit<Project>, gesture?: string): void;
   editCanvas(id: Id, edit: Edit<Canvas>, gesture?: string): void;
-  addCanvas(canvas: Canvas, name: string): void;
+  /** Lists a new canvas, in a group when one is given, so the group is part of the same undo step. */
+  addCanvas(canvas: Canvas, name: string, group?: Id): void;
   /** What undo and redo would do while this canvas is open, or null when there is nothing. */
   undoLabel(openCanvas: Id | null): string | null;
   redoLabel(openCanvas: Id | null): string | null;
@@ -114,10 +115,10 @@ export function createDocument(initial: DocumentState, readOnly = false): Sketch
       dropRedo();
       changed();
     },
-    addCanvas(canvas, name) {
+    addCanvas(canvas, name, group) {
       guard();
       canvases.set(canvas.id, startHistory(canvas));
-      this.editProject(listCanvas({ id: canvas.id, name }));
+      this.editProject(listCanvas({ id: canvas.id, name, ...(group === undefined ? {} : { group }) }));
     },
     undoLabel: (open) => {
       const slot = undoSlot(open);
