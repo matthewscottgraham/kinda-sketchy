@@ -407,10 +407,17 @@
   flex-direction: column;
   flex: none;
   gap: 2px;
+  gap: 10px;
   padding: 4px;
   overflow-y: auto;
   /* The strip itself catches nothing, so the canvas under it can still be drawn on around the buttons. */
   pointer-events: none;
+}
+/* Tools that do like work stand together, with a gap to the next lot. */
+.tool-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .tool-palette button {
   pointer-events: auto;

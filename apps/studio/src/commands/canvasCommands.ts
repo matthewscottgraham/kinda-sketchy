@@ -30,24 +30,41 @@ import type { View } from "../view";
 import type { Command } from "./commands";
 import { createCanvasFocus } from "./canvasFocus";
 
-const TOOLS: { id: ToolId; title: string; shortcut: string }[] = [
-  { id: "select", title: "Select", shortcut: "V" },
-  { id: "point", title: "Edit Points", shortcut: "A" },
-  { id: "lasso", title: "Lasso", shortcut: "Q" },
-  { id: "brush", title: "Brush", shortcut: "B" },
-  { id: "eraser", title: "Eraser", shortcut: "E" },
-  { id: "width", title: "Width", shortcut: "W" },
-  { id: "opacity", title: "Opacity", shortcut: "Y" },
-  { id: "nudge", title: "Nudge", shortcut: "N" },
-  { id: "fill", title: "Fill", shortcut: "K" },
-  { id: "gradient", title: "Gradient", shortcut: "G" },
-  { id: "eyedropper", title: "Eyedropper", shortcut: "I" },
-  { id: "region", title: "Region", shortcut: "C" },
-  { id: "rect", title: "Rectangle", shortcut: "R" },
-  { id: "ellipse", title: "Ellipse", shortcut: "O" },
-  { id: "polygon", title: "Polygon", shortcut: "P" },
-  { id: "line", title: "Line", shortcut: "L" },
+/**
+ * The tools, in the order they stand in the palette, gathered into groups of like work: picking what is there,
+ * drawing freehand, reworking what has been drawn, laying down shapes, colour, and marking out what exports.
+ * A gap is drawn between groups.
+ */
+const TOOL_GROUPS: { id: ToolId; title: string; shortcut: string }[][] = [
+  [
+    { id: "select", title: "Select", shortcut: "V" },
+    { id: "point", title: "Edit Points", shortcut: "A" },
+    { id: "lasso", title: "Lasso", shortcut: "Q" },
+  ],
+  [
+    { id: "brush", title: "Brush", shortcut: "B" },
+    { id: "eraser", title: "Eraser", shortcut: "E" },
+  ],
+  [
+    { id: "width", title: "Width", shortcut: "W" },
+    { id: "opacity", title: "Opacity", shortcut: "Y" },
+    { id: "nudge", title: "Nudge", shortcut: "N" },
+  ],
+  [
+    { id: "rect", title: "Rectangle", shortcut: "R" },
+    { id: "ellipse", title: "Ellipse", shortcut: "O" },
+    { id: "polygon", title: "Polygon", shortcut: "P" },
+    { id: "line", title: "Line", shortcut: "L" },
+  ],
+  [
+    { id: "fill", title: "Fill", shortcut: "K" },
+    { id: "gradient", title: "Gradient", shortcut: "G" },
+    { id: "eyedropper", title: "Eyedropper", shortcut: "I" },
+  ],
+  [{ id: "region", title: "Region", shortcut: "C" }],
 ];
+const TOOLS = TOOL_GROUPS.flat();
+export { TOOL_GROUPS };
 export const TOOL_LIST = TOOLS;
 
 type Size = { width: number; height: number };

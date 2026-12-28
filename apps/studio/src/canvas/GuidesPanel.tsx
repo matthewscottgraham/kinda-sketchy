@@ -295,9 +295,7 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
             </button>
           ))}
         </div>
-        {!perspective ? (
-          <p className="hint">Pick one to lay vanishing points over the canvas. They are never exported.</p>
-        ) : (
+        {perspective && (
           <>
             <Slider
               label="Lines"

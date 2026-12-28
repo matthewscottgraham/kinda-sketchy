@@ -20,7 +20,7 @@ import {
   SelectIcon,
 } from "@kinda-sketchy/ui";
 import { useStore } from "zustand";
-import { TOOL_LIST } from "../commands/canvasCommands";
+import { TOOL_GROUPS } from "../commands/canvasCommands";
 import { fullTitle, type Commands } from "../commands/commands";
 import { shortcutLabel } from "../commands/shortcuts";
 import { IS_MAC } from "../shell/platform";
@@ -60,23 +60,27 @@ export function ToolPalette({ editing, commands }: { editing: Editing; commands:
 
   return (
     <div className="tool-palette" role="toolbar" aria-label="Tools" aria-orientation="vertical" onKeyDown={moveFocus}>
-      {TOOL_LIST.map(({ id, shortcut }) => {
-        const command = commands.get(`tool.${id}`);
-        return (
-          <button
-            key={id}
-            type="button"
-            className={`icon-only${tool === id ? " on" : ""}`}
-            aria-pressed={tool === id}
-            tabIndex={tool === id ? 0 : -1}
-            aria-label={fullTitle(command)}
-            title={`${command.title} (${shortcutLabel(shortcut, IS_MAC)})`}
-            onClick={() => commands.run(`tool.${id}`)}
-          >
-            {ICONS[id]}
-          </button>
-        );
-      })}
+      {TOOL_GROUPS.map((group, g) => (
+        <div key={g} className="tool-group">
+          {group.map(({ id, shortcut }) => {
+            const command = commands.get(`tool.${id}`);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`icon-only${tool === id ? " on" : ""}`}
+                aria-pressed={tool === id}
+                tabIndex={tool === id ? 0 : -1}
+                aria-label={fullTitle(command)}
+                title={`${command.title} (${shortcutLabel(shortcut, IS_MAC)})`}
+                onClick={() => commands.run(`tool.${id}`)}
+              >
+                {ICONS[id]}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
