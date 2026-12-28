@@ -7,6 +7,7 @@ import {
   frameAt,
   frameGroup,
   frameMs,
+  regionRows,
   regionSheet,
   hiddenByFrame,
   hideItems,
@@ -333,5 +334,94 @@ describe("a canvas laid out as a sheet of frames", () => {
       sheet.regions.map((r) => r.id),
     );
     expect(sequenceKind({ ...canvas, sequences: [sequence] }, sequence)).toBe("sheet");
+  });
+});
+
+describe("a canvas laid out as rows", () => {
+  it("gives each row a line of its own, as long as that row needs", () => {
+    const sheet = regionRows(
+      [
+        { name: "Walk Front", count: 4 },
+        { name: "Idle Front", count: 2 },
+      ],
+      512,
+      512,
+    );
+    // The longest row sets the width, so the short one leaves the rest of its line empty.
+    expect([sheet.width, sheet.height]).toEqual([2048, 1024]);
+    expect(sheet.regions.map((r) => [r.x, r.y])).toEqual([
+      [0, 0],
+      [512, 0],
+      [1024, 0],
+      [1536, 0],
+      [0, 512],
+      [512, 512],
+    ]);
+    expect(sheet.regions.map((r) => r.name)).toEqual([
+      "Walk Front 1",
+      "Walk Front 2",
+      "Walk Front 3",
+      "Walk Front 4",
+      "Idle Front 1",
+      "Idle Front 2",
+    ]);
+    // No scope, so each region draws whatever is in its box, as a sheet means.
+    expect(sheet.regions.every((r) => r.scope === undefined && r.include)).toBe(true);
+  });
+
+  it("names a row of one for the row, since a lone box is the first of nothing", () => {
+    const sheet = regionRows(
+      [
+        { name: "Neutral", count: 1 },
+        { name: "Happy", count: 1 },
+      ],
+      768,
+      1024,
+    );
+    expect([sheet.width, sheet.height]).toEqual([768, 2048]);
+    expect(sheet.regions.map((r) => r.name)).toEqual(["Neutral", "Happy"]);
+  });
+
+  it("leaves out a row asked for nothing, line and all", () => {
+    const sheet = regionRows(
+      [
+        { name: "Walk Left", count: 2 },
+        { name: "Idle Left", count: 0 },
+        { name: "Walk Right", count: 2 },
+      ],
+      100,
+      100,
+    );
+    expect(sheet.rows.map((r) => r.name)).toEqual(["Walk Left", "Walk Right"]);
+    expect([sheet.width, sheet.height]).toEqual([200, 200]);
+    // The rows that stay close up, rather than leaving a blank line where the idle was.
+    expect(sheet.regions.map((r) => r.y)).toEqual([0, 0, 100, 100]);
+  });
+
+  it("keeps the rows beside their regions, so a sequence can be made of each", () => {
+    const sheet = regionRows(
+      [
+        { name: "Walk Front", count: 3 },
+        { name: "Walk Back", count: 3 },
+      ],
+      64,
+      64,
+    );
+    const canvas = { ...createCanvas(sheet.width, sheet.height), regions: sheet.regions };
+    const sequences = sheet.rows.map(
+      (row) =>
+        newSequenceFromRegions(
+          row.name,
+          row.regions.map((r) => r.id),
+        ).sequence,
+    );
+    expect(sequences.map((s) => s.name)).toEqual(["Walk Front", "Walk Back"]);
+    expect(sequences.every((s) => sequenceKind({ ...canvas, sequences }, s) === "sheet")).toBe(true);
+    expect(sequences.flatMap((s) => s.frames.map((f) => f.region))).toEqual(sheet.regions.map((r) => r.id));
+  });
+
+  it("stands at one box with no rows at all, rather than a canvas of no size", () => {
+    const sheet = regionRows([], 512, 512);
+    expect([sheet.width, sheet.height, sheet.regions.length]).toEqual([1, 1, 0]);
   });
 });

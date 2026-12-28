@@ -3,6 +3,7 @@ import {
   createCanvas,
   createLayer,
   createRegion,
+  regionRows,
   type Canvas,
   type Group,
   type KnownObject,
@@ -122,6 +123,21 @@ describe("names", () => {
       "Hero-2-2",
       "other",
     ]);
+  });
+
+  it("leaves the names a row layout gives alone, so the files are the ones expected", () => {
+    const { regions } = regionRows(
+      [
+        { name: "Walk Front", count: 2 },
+        { name: "Neutral", count: 1 },
+        { name: "Prop 1", count: 1 },
+      ],
+      64,
+      64,
+    );
+    const names = regions.map((r) => r.name);
+    expect(names.map(safeName)).toEqual(names);
+    expect(uniqueNames(names.map(safeName))).toEqual(names);
   });
 
   it("fills in a pattern and keeps unknown words", () => {

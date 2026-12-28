@@ -241,6 +241,55 @@ export function regionSheet(
   return { width: columns * width, height: rows * height, regions };
 }
 
+/** A row of a sheet: a name, and how many boxes of it there are. */
+export interface SheetRow {
+  readonly name: string;
+  /** None leaves the row out, so a character with nothing to stand still for has no idle rows. */
+  readonly count: number;
+}
+
+/** A row of the laid-out sheet: the name it was asked for, and the regions it got, in order. */
+export interface LaidRow {
+  readonly name: string;
+  readonly regions: readonly Region[];
+}
+
+/**
+ * A canvas laid out as rows of boxes, one row per name: a character's walk and idle, a view to a row, each row as
+ * long as it needs to be. A short row leaves the rest of its line empty rather than wrapping into the next, so a
+ * row reads as one thing to animate. Rows asked for no boxes are left out, line and all.
+ *
+ * A row of one is named for the row, since a lone box has nothing to be the first of; a longer row numbers its
+ * boxes from 1. The regions abut within a row, as `regionSheet` makes them abut in a grid.
+ */
+export function regionRows(
+  rows: readonly SheetRow[],
+  width: number,
+  height: number,
+): { width: number; height: number; rows: LaidRow[]; regions: Region[] } {
+  const wanted = rows
+    .map((row) => ({ name: row.name, count: Math.max(0, Math.round(row.count)) }))
+    .filter((row) => row.count > 0);
+  const laid = wanted.map((row, line) => ({
+    name: row.name,
+    regions: Array.from({ length: row.count }, (_, i) =>
+      createRegion(row.count === 1 ? row.name : `${row.name} ${i + 1}`, {
+        x: i * width,
+        y: line * height,
+        width,
+        height,
+      }),
+    ),
+  }));
+  const longest = wanted.reduce((most, row) => Math.max(most, row.count), 0);
+  return {
+    width: Math.max(1, longest * width),
+    height: Math.max(1, laid.length * height),
+    rows: laid,
+    regions: laid.flatMap((row) => row.regions),
+  };
+}
+
 /** Starts a sequence of frames laid out as a sheet, one frame for each region given, in order. */
 export function newSequenceFromRegions(
   name: string,
