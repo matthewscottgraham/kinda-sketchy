@@ -41,6 +41,8 @@ A Mac build made here is not signed, so a copy of it carried to another machine 
 
 CI checks every push and pull request. The Build workflow makes test bundles for both platforms weekly, or whenever you run it, and attaches them to its own run.
 
+All three workflows build on macOS, and GitHub often cannot spare a Mac runner: it drops the job before it starts, fifteen minutes later, having run nothing. Rather than wait for someone to press the button, a run asks for the dropped jobs again itself, up to four attempts (`scripts/rerun-dropped-jobs.sh`). A job that never reached a runner holds no steps at all, which is how the script knows it from a build that really broke, and a real failure is left to stand. Tagging 0.4.0 took three goes by hand before this.
+
 ### Update key
 
 Installed copies look for `latest.json` on this repository's latest release and install what it names, so every
@@ -94,11 +96,6 @@ gh workflow run Release -f tag=v0.4.0
 ```
 
 It only runs when you start it, from the Actions tab or the line above, so a tag on its own builds nothing.
-
-GitHub often cannot spare a Mac runner and drops that job before it starts, which cost three goes by
-hand at 0.4.0. The run now asks for the dropped jobs again itself, up to four attempts. It tells a
-drought from a real failure by whether any step ran, so a build that breaks still fails and waits to
-be read.
 
 The workflow refuses a tag that disagrees with those four versions. It then builds the Mac app for Apple silicon and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. With the signing key set it also attaches the signed update bundles and a `latest.json` naming them. Read it over, write what changed, and publish it yourself: nothing is public until you do, and publishing is what offers the update to everyone running an older copy. Running it again against the same tag rebuilds and replaces what it attached before.
 

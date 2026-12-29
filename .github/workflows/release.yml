@@ -133,10 +133,9 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # GitHub sometimes never finds a Mac runner and drops the job before it starts: "not acquired by
-  # Runner of type hosted", fifteen minutes, no steps run. Nothing is wrong with the build, and 0.4.0
-  # took three goes by hand, so the run asks for the dropped jobs again itself. A job that started and
-  # then failed is left alone: that is a real failure, to be read rather than repeated.
+  # GitHub often cannot spare a Mac runner and drops the job before it starts, costing fifteen
+  # minutes and running nothing. The script tells that from a build that really broke, and asks only
+  # for the jobs that never started. Four attempts in all, then it stands and waits to be read.
   retry:
     name: retry
     needs: build
@@ -146,28 +145,14 @@ jobs:
     permissions:
       actions: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts
       - name: Ask again for the jobs that never started
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          # A job that never got a runner holds no steps at all. One that ran and failed holds the
-          # step it failed on, so finding none is what tells the two apart.
-          dropped=$(gh api \
-            "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --paginate --jq '
-              [.jobs[]
-               | select(.conclusion == "cancelled" or .conclusion == "failure")
-               | select(.steps | length == 0)
-               | .name]
-              | join(", ")')
-          if [ -z "$dropped" ]; then
-            echo "The build itself failed, so it is left to stand." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo "No runner for $dropped, so attempt $((GITHUB_RUN_ATTEMPT + 1)) starts now." \
-            >> "$GITHUB_STEP_SUMMARY"
-          gh run rerun "$GITHUB_RUN_ID" --failed
+        run: scripts/rerun-dropped-jobs.sh
 
   draft:
     name: draft
