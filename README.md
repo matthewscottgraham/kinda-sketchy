@@ -95,6 +95,11 @@ gh workflow run Release -f tag=v0.4.0
 
 It only runs when you start it, from the Actions tab or the line above, so a tag on its own builds nothing.
 
+GitHub often cannot spare a Mac runner and drops that job before it starts, which cost three goes by
+hand at 0.4.0. The run now asks for the dropped jobs again itself, up to four attempts. It tells a
+drought from a real failure by whether any step ran, so a build that breaks still fails and waits to
+be read.
+
 The workflow refuses a tag that disagrees with those four versions. It then builds the Mac app for Apple silicon and the Windows installer, and gathers them with their SHA-256 sums into a **draft** release. With the signing key set it also attaches the signed update bundles and a `latest.json` naming them. Read it over, write what changed, and publish it yourself: nothing is public until you do, and publishing is what offers the update to everyone running an older copy. Running it again against the same tag rebuilds and replaces what it attached before.
 
 With the Apple secrets set the Mac app and its disk image are signed and notarised, so they open without a warning. The Windows installer is unsigned, so SmartScreen warns the first time.
