@@ -1,0 +1,36 @@
+# Asks a failed run of CI, Build or Release to try again when a job never reached a runner.
+#
+# GitHub often cannot spare a Mac runner and drops the job before it starts, costing fifteen minutes
+# and running nothing. A run cannot ask for itself again while it is still going, so this waits for
+# the run to finish and then asks on its behalf. The script tells a dropped job from a build that
+# really broke, and asks only for the jobs that never started. Four attempts in all, then it stands
+# and waits to be read.
+#
+# A run cancelled by the concurrency rule ends as cancelled rather than failed, so it is left alone.
+name: Retry
+on:
+  workflow_run:
+    workflows: [CI, Build, Release]
+    types: [completed]
+
+jobs:
+  retry:
+    name: retry
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts
+      - name: Ask again for the jobs that never started
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: scripts/rerun-dropped-jobs.sh

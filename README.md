@@ -41,7 +41,7 @@ A Mac build made here is not signed, so a copy of it carried to another machine 
 
 CI checks every push and pull request. The Build workflow makes test bundles for both platforms weekly, or whenever you run it, and attaches them to its own run.
 
-All three workflows build on macOS, and GitHub often cannot spare a Mac runner: it drops the job before it starts, fifteen minutes later, having run nothing. Rather than wait for someone to press the button, a run asks for the dropped jobs again itself, up to four attempts (`scripts/rerun-dropped-jobs.sh`). A job that never reached a runner holds no steps at all, which is how the script knows it from a build that really broke, and a real failure is left to stand. Tagging 0.4.0 took three goes by hand before this.
+All three workflows build on macOS, and GitHub often cannot spare a Mac runner: it drops the job before it starts, fifteen minutes later, having run nothing. Rather than wait for someone to press the button, the Retry workflow picks up a failed run once it has finished and asks for the dropped jobs again, up to four attempts (`scripts/rerun-dropped-jobs.sh`). A job that never reached a runner holds no steps at all, which is how the script knows it from a build that really broke, and a real failure is left to stand. Tagging 0.4.0 took three goes by hand before this.
 
 ### Update key
 

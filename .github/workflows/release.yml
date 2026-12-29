@@ -133,27 +133,6 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # GitHub often cannot spare a Mac runner and drops the job before it starts, costing fifteen
-  # minutes and running nothing. The script tells that from a build that really broke, and asks only
-  # for the jobs that never started. Four attempts in all, then it stands and waits to be read.
-  retry:
-    name: retry
-    needs: build
-    if: always() && !cancelled() && needs.build.result != 'success' && github.run_attempt < 4
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          sparse-checkout: scripts
-      - name: Ask again for the jobs that never started
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: scripts/rerun-dropped-jobs.sh
-
   draft:
     name: draft
     needs: build

@@ -10,11 +10,16 @@
 # broke on. That is what tells the two apart here, so a build that really breaks still stops and
 # waits to be read.
 #
-# Wants GH_TOKEN with actions:write, and the run it belongs to in GITHUB_RUN_ID and
-# GITHUB_RUN_ATTEMPT. How many attempts are enough is the caller's to decide, in the job's `if`.
+# A run cannot ask for itself again while it is still going, so this runs from a workflow of its
+# own once the run has finished, and is told which run to look at in RUN_ID and RUN_ATTEMPT.
+#
+# Wants GH_TOKEN with actions:write. How many attempts are enough is the caller's to decide, in the
+# job's `if`.
 set -euo pipefail
 
 repo="${GH_REPO:-${GITHUB_REPOSITORY:?no repository}}"
+run="${RUN_ID:?no run}"
+attempt="${RUN_ATTEMPT:?no attempt}"
 say() {
   echo "$1"
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "$1" >> "$GITHUB_STEP_SUMMARY"
@@ -22,7 +27,7 @@ say() {
 }
 
 dropped=$(
-  gh api "repos/$repo/actions/runs/${GITHUB_RUN_ID:?}/attempts/${GITHUB_RUN_ATTEMPT:?}/jobs" \
+  gh api "repos/$repo/actions/runs/$run/attempts/$attempt/jobs" \
     --paginate --jq '
       [.jobs[]
        | select(.conclusion == "cancelled" or .conclusion == "failure")
@@ -36,5 +41,5 @@ if [ -z "$dropped" ]; then
   exit 0
 fi
 
-say "No runner for $dropped, so attempt $((GITHUB_RUN_ATTEMPT + 1)) starts now."
-gh run rerun "$GITHUB_RUN_ID" --failed
+say "No runner for $dropped, so attempt $((attempt + 1)) starts now."
+gh run rerun "$run" --failed
