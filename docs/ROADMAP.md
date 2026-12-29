@@ -123,7 +123,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 4. Object editing (M)
 
-**Status:** built and checked on macOS in the browser preview and the release app. Scale, turn and flip work inside turned and stretched groups, every edit undoes in one step, and holding Cmd (Ctrl on Windows) holds snapping off. Guides are added from the View menu and moved by dragging, as there are no rulers yet.
+**Status:** built and checked on macOS in the browser preview and the release app. Scale, turn and flip work inside turned and stretched groups, every edit undoes in one step, and holding Cmd (Ctrl on Windows) holds snapping off. Guides are added from the View menu and moved by dragging, as there are no rulers yet. Edit menu: Make Corner and Make Curve, which set the picked points sharp or curved while the Edit Points tool has some picked.
 
 - **Objective:** precise editing of everything on the canvas.
 - **Includes:** multiple and lasso selection, scale, rotate, flip, duplicate, copy and paste, group, point and handle editing, align and distribute, grid, straight guides, snapping to points, edges, centres and guides, numeric position and size.
@@ -137,7 +137,13 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 5. Brushes (L)
 
-**Status:** built and checked in the browser preview with replayed mouse and pen input. Wacom pressure works through a native bridge. Feel will be tuned over later rounds of feedback, as planned. Tools: Brush (B), Eraser (E, parts of strokes or whole objects), Width (W), Nudge (N, pushes drawn lines about). Ellipse moved from E to O. Object menu: Smooth Strokes, Simplify Strokes, Convert to Outline. Brush size with [ and ]. Presets: Ink, Fine Liner, Brush Pen, Sketch, Soft Shading, Marker, Flat Colour, with favourites. Not yet: the toothy pencil preset, saving your own presets, editing the points of holes after Convert to Outline.
+**Status:** built and checked in the browser preview with replayed mouse and pen input. Wacom pressure works through a native bridge. Feel will be tuned over later rounds of feedback, as planned. Tools: Brush (B), Eraser (E, parts of strokes or whole objects), Width (W), Opacity (Y), Nudge (N, pushes drawn lines and shapes about). Ellipse moved from E to O. Object menu: Smooth Strokes, Simplify Strokes, Convert to Outline. Brush size with [ and ]. Presets: Ink, Fine Liner, Brush Pen, Sketch, Soft Shading, Marker, Flat Colour, with favourites. Not yet: the toothy pencil preset, saving your own presets, editing the points of holes after Convert to Outline.
+
+These came out of feedback rather than the brief:
+
+- Opacity (Y) fades a line along its length, giving each point its own opacity the way Width gives it its own width. A stroke left alone draws exactly as before.
+- Nudge bends shapes as well as strokes, converting an editable shape to a path first.
+- The Hand tool went. Space and the middle button already pan, so it only took a slot in the toolbar.
 
 - **Objective:** drawing that feels good.
 - **Includes:** ink, sketch and colour brushes, stabilising, speed and pressure width, presets and favourites, object and cut eraser, smooth, simplify, width editing, nudging lines about, convert to outline.
