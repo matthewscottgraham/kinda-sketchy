@@ -296,7 +296,7 @@ Parallax and simulated camera stay off the list until Crumbs can use them. Story
 **Decided 18 December 2026, later:**
 
 - The pen is a Wacom tablet.
-- There is no Windows machine to test on. Until there is one, Windows is checked only by building it. The choices are a Windows virtual machine on this Mac (UTM runs Windows 11 for Arm), or turning on the Windows job in GitHub Actions, which builds and runs the tests there. Either has to happen before the first release, which promises Windows.
+- There is no Windows machine to test on. The Windows job in GitHub Actions is now on: every push and pull request runs the tests, Clippy and the Rust build on a Windows runner, alongside the weekly Windows build. That reads the code only Windows compiles, the pen bridge's arm for everything but macOS and the retry and flush that folder saving takes there. It is not a substitute for sitting at the app: the first release test on Windows still wants a machine or a Windows 11 virtual machine on this Mac (UTM runs it for Arm).
 
 **Found during milestone 5:** the Wacom tablet's pressure does not reach the macOS web view. macOS sees 244 pressure levels, but WebKit passes the pen on as a mouse with pressure fixed at 0.5 ([decision 0004](decisions/0004-stroke-storage.md)). The native side of the app now reads it and passes it to the page, and it works with the Wacom in the release app. Windows still to check: its web view is expected to report pen pressure itself.
 

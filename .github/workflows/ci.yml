@@ -33,13 +33,42 @@ jobs:
       - run: cargo test --workspace --locked
       - run: npm run licences -- --check
 
+  # The Mac job covers typecheck, lint and licences, which do not depend on the system, so this one
+  # runs only what does. Windows is the other system the first release promises, and some code is
+  # only ever compiled here: the pen bridge's arm for everything but macOS, and the retry and flush
+  # that folder saving takes on Windows alone. Until there is a Windows machine to sit at, this job
+  # is the only thing that reads them.
+  windows:
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # The runner would otherwise check out with CRLF, which changes the files the tests read.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build # the Rust build embeds the result
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, 2026-12-14
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
   # GitHub often cannot spare a Mac runner and drops the job before it starts, costing fifteen
   # minutes and running nothing. The script tells that from a build that really broke, and asks only
   # for the jobs that never started. Four attempts in all, then it stands and waits to be read.
   retry:
     name: retry
-    needs: check
-    if: always() && !cancelled() && needs.check.result != 'success' && github.run_attempt < 4
+    needs: [check, windows]
+    if: always() && !cancelled() && github.run_attempt < 4
+      && (needs.check.result != 'success' || needs.windows.result != 'success')
       && github.event.pull_request.head.repo.fork != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
