@@ -2,6 +2,8 @@
 // here, and this test fails if the exporter would now write them differently. To write them again after a deliberate
 // change: WRITE_SAMPLES=1 npx vitest run packages/exchange
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   ASSET_KINDS,
@@ -168,12 +170,14 @@ async function exportedFolder() {
 /** Every file in a sample folder, by its path under that folder, so a folder of packages reads as one map. */
 function read(folder: string) {
   const dir = new URL(`${folder}/`, SAMPLES);
-  const inside = decodeURIComponent(dir.pathname);
+  // parentPath is a path of the system, so it is compared as one. A URL's pathname is not: on
+  // Windows it carries a leading slash and forward slashes, which took a character off every name.
+  const inside = fileURLToPath(dir);
   return new Map(
     readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
       .map((e) => {
-        const under = e.parentPath.slice(inside.length);
+        const under = relative(inside, e.parentPath).split(sep).join("/");
         const path = under ? `${under}/${e.name}` : e.name;
         return [path, readFileSync(new URL(`${folder}/${path}`, SAMPLES))] as const;
       }),

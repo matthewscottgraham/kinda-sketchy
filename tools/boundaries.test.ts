@@ -1,5 +1,6 @@
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
+import { forbidden } from "./boundaries.mjs";
 
 const eslint = new ESLint();
 const errors = async (filePath: string, code: string) => {
@@ -30,5 +31,26 @@ describe("package boundaries", () => {
     ["apps/studio/src/a.ts", 'import "react"; import "@tauri-apps/api/core"; import "@kinda-sketchy/ui";'],
   ])("allows %s: %s", async (file, code) => {
     expect(await errors(file, code)).toEqual([]);
+  });
+});
+
+// ESLint hands the rule a path of the system, so on Windows it arrives with backslashes. Checking
+// that spelling here means a Mac catches it too, without waiting for the Windows job.
+describe("paths as Windows spells them", () => {
+  it.each([
+    ["packages\\render\\src\\testing.ts", "node:path"],
+    ["packages\\geometry\\src\\a.test.ts", "vitest"],
+    ["packages\\document\\src\\a.ts", "immer"],
+    ["packages\\document\\src\\a.ts", "./b"],
+  ])("allows %s: %s", (file, source) => {
+    expect(forbidden(file, source)).toBeNull();
+  });
+
+  it.each([
+    ["packages\\render\\src\\a.ts", "node:fs"],
+    ["packages\\document\\src\\a.ts", "react"],
+    ["packages\\geometry\\src\\a.ts", "../../document/src/b"],
+  ])("rejects %s: %s", (file, source) => {
+    expect(forbidden(file, source)).toEqual(expect.any(String));
   });
 });

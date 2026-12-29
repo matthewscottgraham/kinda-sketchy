@@ -27,10 +27,12 @@ const packageName = (source) =>
 
 /** Why a file may not import `source`, or null when it may. `file` is relative to the repository. */
 export function forbidden(file, source) {
-  const parts = file.split(path.sep);
-  const home = parts.slice(0, 2).join("/");
+  // Windows hands the file over with backslashes, so everything below reads one spelling of a path.
+  // Both separators are taken on every system, so the Windows spelling can be tested from a Mac.
+  const slashed = file.split(/[\\/]/).join("/");
+  const home = slashed.split("/").slice(0, 2).join("/");
   if (source.startsWith(".")) {
-    const target = path.posix.normalize(path.posix.join(path.posix.dirname(parts.join("/")), source));
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(slashed), source));
     return target.startsWith(`${home}/`)
       ? null
       : `${home} may not reach into other folders. Import the package by name.`;
@@ -40,7 +42,7 @@ export function forbidden(file, source) {
   if (allowed === "anything") return null;
   const name = packageName(source);
   // Tests, and the helpers only tests and scripts load, may use the test runner and Node itself.
-  if ((name === "vitest" || name.startsWith("node:")) && /(\.test\.tsx?|\/testing\.ts)$/.test(file)) return null;
+  if ((name === "vitest" || name.startsWith("node:")) && /(\.test\.tsx?|\/testing\.ts)$/.test(slashed)) return null;
   const listed = name.startsWith(SCOPE) ? name.slice(SCOPE.length) : name;
   return allowed.includes(listed) ? null : `${home} may not import ${name}. See tools/boundaries.mjs.`;
 }
