@@ -1,6 +1,6 @@
 # Kinda Sketchy
 
-A vector illustration app for making game assets, for macOS and Windows. It has pressure-sensitive brushes, shapes, layers, gradients, palettes, reference pictures, grid, guides and snapping, perspective and symmetry, frame animation, and export to PNG and to packages that games and other tools can read. It works offline, and Help > Kinda Sketchy Help explains all of it.
+A vector illustration app for making game assets, for macOS and Windows. It has pressure-sensitive brushes whose width and opacity can be reworked along a line, shapes, layers, gradients, palettes, reference pictures, grid, guides and snapping, perspective and symmetry, frame animation, and export to PNG and to packages that games and other tools can read. It works offline, and Help > Kinda Sketchy Help explains all of it.
 
 There is no public release yet. macOS comes first; Windows builds have not been tested.
 
@@ -88,9 +88,9 @@ Windows is a separate certificate and is not set up, so the installer is unsigne
 A release comes from a version tag on a commit that CI has already passed. Put the same version in `package.json`, `apps/studio/package.json`, `apps/studio/src-tauri/tauri.conf.json` and `apps/studio/src-tauri/Cargo.toml`, commit that, tag it, then run the Release workflow against the tag:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
-gh workflow run Release -f tag=v0.2.0
+git tag v0.4.0
+git push origin v0.4.0
+gh workflow run Release -f tag=v0.4.0
 ```
 
 It only runs when you start it, from the Actions tab or the line above, so a tag on its own builds nothing.
