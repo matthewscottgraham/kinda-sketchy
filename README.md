@@ -32,6 +32,7 @@ npm run app -- dev
 | `node scripts/sample-project.mjs <folder> 10 1000` | Makes a project with 10 layers of 1,000 strokes to try the app with |
 | `npm run licences` | Rewrites the licence list after a dependency change |
 | `npm run screenshots` | Rewrites the pictures above (needs Google Chrome) |
+| `npm run icons` | Rewrites the app icon from `icon.svg` (needs Google Chrome and ImageMagick) |
 | `KS_UPDATE_IMAGES=1 npx vitest run packages/render` | Saves new reference pictures after a change meant to look different. Check them by eye before committing. |
 | `VITE_DEV_TOOLS=1 npm run app -- build` | Builds the app with the development commands (5,000 test shapes or strokes, speed test) in the command list |
 

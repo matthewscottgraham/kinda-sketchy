@@ -1,20 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3d44"/><stop offset="1" stop-color="#292225"/></linearGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".38"/></filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
-  <!-- A square drawn by hand: its sides overshoot the corners, and the last one is still being drawn. -->
-  <g fill="none" stroke="#d2c9a5" stroke-width="42" stroke-linecap="round">
-    <path d="M254 334 C390 312 540 318 700 300"/>
-    <path d="M300 262 C286 420 306 590 290 768"/>
-    <path d="M238 716 C330 734 420 724 508 730"/>
-  </g>
-  <g transform="translate(530 728) rotate(42)">
-    <path d="M0 0 L-66 -136 H66 Z" fill="#d1b187"/>
-    <path d="M0 0 L-24 -50 H24 Z" fill="#292225"/>
-    <path d="M-66 -134 H66 V-340 H-66 Z" fill="#c77b58"/>
-    <path d="M-22 -134 H22 V-340 H-22 Z" fill="#ae5d40"/>
-    <path d="M-66 -338 H66 V-388 H-66 Z" fill="#8caba1"/>
-    <path d="M-66 -386 V-416 A66 50 0 0 1 66 -416 V-386 Z" fill="#79444a"/>
+  <g filter="url(#drop)"><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/></g>
+  <!-- A one eyed thing, looking sideways. Its body and legs straddle the centre line. -->
+  <g id="critter">
+    <rect x="392" y="705" width="62" height="118" rx="30" fill="#ae5d40"/>
+    <rect x="570" y="705" width="62" height="118" rx="30" fill="#ae5d40"/>
+    <path d="M512 201 C692 201 782 345 782 519 C782 689 672 769 512 769 C352 769 242 689 242 519 C242 345 332 201 512 201 Z" fill="#c77b58"/>
+    <circle cx="512" cy="489" r="152" fill="#d2c9a5"/>
+    <circle cx="458" cy="503" r="66" fill="#292225"/>
   </g>
 </svg>

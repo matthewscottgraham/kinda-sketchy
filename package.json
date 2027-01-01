@@ -19,6 +19,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "icons": "bash scripts/icons.sh",
     "licences": "node scripts/third-party-licences.mjs",
     "screenshots": "bash scripts/screenshots.sh",
     "check": "npm run typecheck && npm run lint && npm test && npm run licences -- --check"
