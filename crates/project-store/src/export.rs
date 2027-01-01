@@ -108,8 +108,12 @@ pub fn tidy_export<F: Fs>(fs: &mut F, name: &str) -> Result<()> {
     }
     if fs.has_dir(&old) {
         if fs.has_dir(name) {
-            remove_export(fs, &old)?;
+            // Only tidying: the export in place is the good one, and the leftover is hidden junk beside it. A
+            // folder we may not write, or one held open, must not stop the export that is starting now, or the
+            // leftover wedges every later export shut. A later one tries again.
+            let _ = remove_export(fs, &old);
         } else {
+            // The leftover is the only copy of the export, so bringing it back has to work.
             fs.rename_dir(&old, name)?;
         }
     }

@@ -139,7 +139,7 @@ pub fn begin_export(
     }
     let writer = ExportWriter::begin(Disk::new(&dir), &name).map_err(|e| match e {
         ExportError::Foreign(files) => foreign_message(&dir.join(&name), &files),
-        ExportError::Io(e) => format!("Could not start the export. {e}"),
+        ExportError::Io(e) => format!("Could not start the export into {}. {e}", dir.join(&name).display()),
     })?;
     *exports.active() = Some(writer);
     Ok(())
@@ -157,7 +157,7 @@ pub fn begin_export_folder(app: AppHandle, projects: State<Projects>, name: Stri
     }
     begin_folder(&mut Disk::new(&root), &name).map_err(|e| match e {
         ExportError::Foreign(files) => foreign_message(&root.join(&name), &files),
-        ExportError::Io(e) => format!("Could not start the export. {e}"),
+        ExportError::Io(e) => format!("Could not start the export into {}. {e}", root.join(&name).display()),
     })?;
     Ok(root.join(name).to_string_lossy().into_owned())
 }
