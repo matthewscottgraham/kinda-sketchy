@@ -2,6 +2,6 @@
   "name": "@kinda-sketchy/asset-package",
   "private": true,
   "license": "MIT",
-  "version": "0.0.0",
+  "version": "0.4.2",
   "type": "module"
 }

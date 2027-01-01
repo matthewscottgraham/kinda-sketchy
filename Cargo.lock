@@ -1619,7 +1619,7 @@ dependencies = [
 
 [[package]]
 name = "kinda-sketchy"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "block2",
  "objc2-app-kit",
