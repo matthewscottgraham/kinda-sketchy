@@ -7,6 +7,7 @@ import {
   holdOf,
   moveFrame,
   newId,
+  nudgeHold,
   renameSequence,
   setHold,
   type Canvas,
@@ -428,7 +429,7 @@ export function Timeline({ kit, project, editing, commands }: Props) {
                       const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
                       if (!by) return;
                       e.preventDefault();
-                      edit(setHold(sequence.id, f.id, hold + by));
+                      edit(nudgeHold(sequence.id, f.id, by));
                     }}
                   />
                 )}

@@ -460,17 +460,27 @@ function reorderRegions(c: Draft<Canvas>, s: Draft<Sequence>) {
   slots.forEach((slot, i) => (c.regions[slot] = regions[i]!));
 }
 
-/** How many frames one frame shows for. Edits in a row with the same gesture become one undo step. */
-export const setHold = (sequenceId: Id, frameId: Id, hold: number): Edit<Canvas> => ({
+const changeHold = (sequenceId: Id, frameId: Id, to: (hold: number) => number): Edit<Canvas> => ({
   label: "Change Frame Length",
   change: (c) => {
     const frame = findSequence(c, sequenceId).frames.find((f) => f.id === frameId);
     if (!frame) return;
-    const n = Math.max(1, Math.round(hold));
+    const n = Math.max(1, Math.round(to(frame.hold ?? 1)));
     if (n === 1) delete frame.hold;
     else frame.hold = n;
   },
 });
+
+/** How many frames one frame shows for. Edits in a row with the same gesture become one undo step. */
+export const setHold = (sequenceId: Id, frameId: Id, hold: number): Edit<Canvas> =>
+  changeHold(sequenceId, frameId, () => hold);
+
+/**
+ * Makes a frame longer or shorter by `by`, reading its length as the edit runs, so presses that land between
+ * redraws still add up rather than all starting from the length the panel last drew.
+ */
+export const nudgeHold = (sequenceId: Id, frameId: Id, by: number): Edit<Canvas> =>
+  changeHold(sequenceId, frameId, (was) => was + by);
 
 export const changeSequence = (label: string, id: Id, change: (s: Draft<Sequence>) => void): Edit<Canvas> => ({
   label,

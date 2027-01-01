@@ -16,6 +16,7 @@ import {
   newFrame,
   newSequence,
   newSequenceFromRegions,
+  nudgeHold,
   renameSequence,
   sequenceKind,
   setHold,
@@ -226,6 +227,18 @@ describe("timing", () => {
     t.edit(setHold(s.id, s.frames[0]!.id, 2.6));
     expect(seq(t.get()).frames[0]!.hold).toBe(3);
     t.edit(setHold(s.id, s.frames[0]!.id, 0));
+    expect(seq(t.get()).frames[0]!.hold).toBeUndefined();
+  });
+
+  it("adds up nudges, reading the hold as each one runs", () => {
+    // A nudge reads the length in the document, not the one the panel last drew, so presses that land between
+    // redraws still add up. Three in a row from one hold have to land on four, not two.
+    const t = start();
+    t.edit(newSequence("Walk", { x: 0, y: 0, width: 10, height: 10 }).edit);
+    const s = seq(t.get());
+    for (let i = 0; i < 3; i++) t.edit(nudgeHold(s.id, s.frames[0]!.id, 1));
+    expect(seq(t.get()).frames[0]!.hold).toBe(4);
+    for (let i = 0; i < 5; i++) t.edit(nudgeHold(s.id, s.frames[0]!.id, -1));
     expect(seq(t.get()).frames[0]!.hold).toBeUndefined();
   });
 });
