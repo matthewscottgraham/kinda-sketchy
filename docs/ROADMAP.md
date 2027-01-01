@@ -187,7 +187,7 @@ These came out of feedback rather than the brief:
 - "One image per layer group" became one image for each visible top-level layer. Marking groups for export can come later.
 - A region's name may contain a slash, but it becomes a dash in the file name. Subfolders can come with the asset package.
 - Not yet: progress within a single very large image (progress is counted per image), and the export runs on the main thread, so the window can pause briefly while a large image draws.
-- Found in the release app: when the swap can move the old folder aside but not delete it, the export says it succeeded and leaves a hidden `.Canvas 1.old` beside the new one. Every later export then refuses to start with "Permission denied (os error 13)", which names neither the leftover nor what to do about it, and nothing in the app clears it. It does clear itself once the permission is put right outside the app. Nothing is lost either way, so this is a message and tidying fault, not a safety one.
+- Found in the release app, fixed on 2 January 2027: when the swap can move the old folder aside but not delete it, the export said it succeeded and left a hidden `.Canvas 1.old` beside the new one, and every later export then refused to start with "Permission denied (os error 13)". Nothing was lost either way, so this was a message and tidying fault, not a safety one. A leftover the app may not delete is now moved to `.Canvas 1.stuck`, which frees the name the swap needs, and every later export tries to clear it again. Checked in the release app on the same folder that found it: three exports in a row, the middle one where the old app refused, and the leftover gone once its permission was put right.
 
 ### 8. Frame animation (M)
 

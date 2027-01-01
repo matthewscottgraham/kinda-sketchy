@@ -97,6 +97,9 @@ pub struct Sim {
     /// The change that fails. Later ones fail too unless `fail_once` is set.
     pub stop: Option<usize>,
     pub fail_once: bool,
+    /// A folder the app may not write in, as a folder with no write permission on disk. Changes to what is inside
+    /// it fail, while the folder itself can still be renamed: that is the folder above it granting the move.
+    pub locked: Option<String>,
     /// Pretend this kind of flush works while doing nothing.
     pub skip: Option<Flush>,
 }
@@ -136,6 +139,13 @@ impl Sim {
         self.ops += 1;
         match self.stop {
             Some(stop) if at == stop || (at > stop && !self.fail_once) => Err(Error::other("stopped")),
+            _ => Ok(()),
+        }
+    }
+    /// Refuses a change inside a locked folder, the way a folder with no write permission does.
+    fn writable(&self, path: &str) -> Result<()> {
+        match &self.locked {
+            Some(dir) if path.starts_with(&format!("{dir}/")) => Err(Error::from_raw_os_error(13)),
             _ => Ok(()),
         }
     }
@@ -205,6 +215,7 @@ impl Fs for Sim {
     }
     fn write(&mut self, path: &str, data: &[u8]) -> Result<()> {
         assert!(self.has_dir(parent(path)), "no folder for {path}");
+        self.writable(path)?;
         let done = self.step();
         let data = if done.is_err() { &data[..data.len() / 2] } else { data };
         self.clock += 1;
@@ -248,32 +259,43 @@ impl Fs for Sim {
         Ok(())
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<()> {
+        self.writable(from)?;
+        self.writable(to)?;
         self.step()?;
         assert!(self.now.files.contains_key(from) && self.has_dir(parent(to)));
         self.change(Op::Move(from.into(), to.into()));
         Ok(())
     }
     fn rename_dir(&mut self, from: &str, to: &str) -> Result<()> {
+        self.writable(from)?;
+        self.writable(to)?;
         self.step()?;
         assert!(self.now.dirs.contains(from) && self.has_dir(parent(to)));
         if self.now.dirs.contains(to) {
             return Err(Error::other("already there"));
         }
+        // A permission belongs to the folder, so it goes with it.
+        if self.locked.as_deref() == Some(from) {
+            self.locked = Some(to.into());
+        }
         self.change(Op::MoveDir(from.into(), to.into()));
         Ok(())
     }
     fn remove(&mut self, path: &str) -> Result<()> {
+        self.writable(path)?;
         self.step()?;
         assert!(self.now.files.contains_key(path));
         self.change(Op::Unlink(path.into()));
         Ok(())
     }
     fn make_dir(&mut self, path: &str) -> Result<()> {
+        self.writable(path)?;
         self.step()?;
         self.change(Op::MakeDir(path.into()));
         Ok(())
     }
     fn remove_empty_dir(&mut self, path: &str) -> Result<()> {
+        self.writable(path)?;
         self.step()?;
         let inside = format!("{path}/");
         if self.now.files.keys().chain(&self.now.dirs).any(|p| p.starts_with(&inside)) {

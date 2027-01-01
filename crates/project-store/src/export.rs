@@ -1,6 +1,7 @@
 //! Replaces a folder of exported images as one step. New images are written to a hidden folder beside it, then the
 //! two folders swap names. After any interruption the folder holds the old export or the new one, never a mix, and a
-//! failed export leaves the old one as it was.
+//! failed export leaves the old one as it was. A folder the app is not allowed to delete is moved aside instead, so
+//! it cannot stop a later export.
 //!
 //! The folder belongs to the app only while everything in it is listed in its `export.json`. A folder holding anything
 //! else is never replaced, so an export cannot delete files someone put there.
@@ -96,7 +97,8 @@ pub fn tidy_export<F: Fs>(fs: &mut F, name: &str) -> Result<()> {
         return Ok(());
     }
     let (new, old) = (format!(".{name}.export"), format!(".{name}.old"));
-    if !fs.has_dir(&new) && !fs.has_dir(&old) {
+    let stuck = format!(".{name}.stuck");
+    if !fs.has_dir(&new) && !fs.has_dir(&old) && !fs.has_dir(&stuck) {
         return Ok(());
     }
     if fs.has_dir(&new) {
@@ -109,13 +111,21 @@ pub fn tidy_export<F: Fs>(fs: &mut F, name: &str) -> Result<()> {
     if fs.has_dir(&old) {
         if fs.has_dir(name) {
             // Only tidying: the export in place is the good one, and the leftover is hidden junk beside it. A
-            // folder we may not write, or one held open, must not stop the export that is starting now, or the
-            // leftover wedges every later export shut. A later one tries again.
-            let _ = remove_export(fs, &old);
+            // folder we may not write, or one held open, must not stop the export that is starting now.
+            if remove_export(fs, &old).is_err() && !fs.has_dir(&stuck) {
+                // It stays, so it is moved out of the name the swap needs. A folder the app may not delete would
+                // otherwise sit in that name and wedge every later export shut.
+                let _ = fs.rename_dir(&old, &stuck);
+            }
         } else {
             // The leftover is the only copy of the export, so bringing it back has to work.
             fs.rename_dir(&old, name)?;
         }
+    }
+    // Never a copy of anything: junk the app could not delete, tried again each export. It goes once whatever held
+    // it lets go.
+    if fs.has_dir(&stuck) {
+        let _ = remove_export(fs, &stuck);
     }
     fs.sync_dir("")
 }

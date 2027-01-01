@@ -256,3 +256,29 @@ fn a_package_of_a_folder_export_is_replaced_as_one_step() {
     assert_eq!(inside.files()["Portraits/a.png"], "new a");
     assert!(!inside.files().contains_key("Portraits/c.png"));
 }
+
+/// The export folder on disk had no write permission, so the folder it was moved aside to keeps that and its files
+/// cannot be removed. The export itself is in place and good; the leftover is hidden junk beside it.
+fn stuck_leftover() -> Sim {
+    let mut sim = Sim::of(&[OLD, &[(".hero.old/export.json", LIST_OLD), (".hero.old/a.png", "old a")]].concat());
+    sim.locked = Some(".hero.old".into());
+    sim
+}
+
+#[test]
+fn a_leftover_that_cannot_be_cleared_does_not_stop_the_next_export() {
+    let mut sim = stuck_leftover();
+    export(&mut sim).unwrap();
+    let files = sim.files();
+    assert_eq!(files["hero/a.png"], "new a");
+    assert_eq!(files["hero/c.png"], "new c");
+    assert_eq!(files["hero/export.json"], LIST_NEW);
+    assert!(sim.has_dir(".hero.stuck"), "the leftover was moved aside: {:?}", sim.dirs());
+    // Exporting again is not stopped by it either.
+    export(&mut sim).unwrap();
+    assert_eq!(sim.files()["hero/a.png"], "new a");
+    // Once the folder can be written again, the next export clears the leftover away.
+    sim.locked = None;
+    export(&mut sim).unwrap();
+    assert_eq!(tidy(&mut sim), new_files());
+}
