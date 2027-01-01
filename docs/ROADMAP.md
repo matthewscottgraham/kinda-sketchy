@@ -181,12 +181,13 @@ These came out of feedback rather than the brief:
 - **Tests:** image comparison, trim offsets, overlapping and empty regions, odd names.
 - **Risks:** soft edges and blending against transparency.
 
-**Status:** built and checked in the browser preview, in light and dark: regions drawn and resized on the canvas, one made from a selection, a pivot moved, and two regions exported at 2x. Not yet checked in the release app, which is the only place the folder swap runs on a real disk. Tools: Region (C). Canvas menu: Region from Selection, Delete Region, Export Images (Cmd+E). View menu: Show Regions, which draws region outlines with every tool. The right column gains a Regions tab with each region's name, box, pivot, tags, trim, include switch and scope. These are my choices, not part of the brief:
+**Status:** built and checked in the browser preview, in light and dark: regions drawn and resized on the canvas, one made from a selection, a pivot moved, and two regions exported at 2x. Checked in the release app on 1 January 2027, where the folder swap runs on a real disk: an export matched the canvas, exporting again rewrote the files byte for byte the same, and an export into a folder it could not write refused to start, saying so and leaving the last export as it was. Tools: Region (C). Canvas menu: Region from Selection, Delete Region, Export Images (Cmd+E). View menu: Show Regions, which draws region outlines with every tool. The right column gains a Regions tab with each region's name, box, pivot, tags, trim, include switch and scope. These are my choices, not part of the brief:
 
 - Scale and naming belong to the canvas's export settings rather than to each region, so every image from one export has the same scale. Per-region scale can follow if a sheet ever needs mixed sizes.
 - "One image per layer group" became one image for each visible top-level layer. Marking groups for export can come later.
 - A region's name may contain a slash, but it becomes a dash in the file name. Subfolders can come with the asset package.
 - Not yet: progress within a single very large image (progress is counted per image), and the export runs on the main thread, so the window can pause briefly while a large image draws.
+- Found in the release app: when the swap can move the old folder aside but not delete it, the export says it succeeded and leaves a hidden `.Canvas 1.old` beside the new one. Every later export then refuses to start with "Permission denied (os error 13)", which names neither the leftover nor what to do about it, and nothing in the app clears it. It does clear itself once the permission is put right outside the app. Nothing is lost either way, so this is a message and tidying fault, not a safety one.
 
 ### 8. Frame animation (M)
 
