@@ -235,7 +235,7 @@ These came out of feedback rather than the brief:
 - **Tests:** full run on both systems, update from a previous build, check that no fixtures ship.
 - **Risks:** Windows differences found late. Use it weekly from milestone 3.
 - **Order:** part 1 fixes known gaps, part 2 is help, accessibility, large projects and the icon, part 3 is signing and updates. macOS comes first, and Windows once someone can test it there.
-- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader has not been tried yet, and the first release test with a new user is still to do.
+- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader is not needed, so that is off the list. The first release test with a new user is still to do.
 
 ## 4. After the first release
 
@@ -297,6 +297,10 @@ Parallax and simulated camera stay off the list until Crumbs can use them. Story
 
 - The pen is a Wacom tablet.
 - There is no Windows machine to test on. The Windows job in GitHub Actions is now on: every push and pull request runs the tests, Clippy and the Rust build on a Windows runner, alongside the weekly Windows build. That reads the code only Windows compiles, the pen bridge's arm for everything but macOS and the retry and flush that folder saving takes there. It is not a substitute for sitting at the app: the first release test on Windows still wants a machine or a Windows 11 virtual machine on this Mac (UTM runs it for Arm).
+
+**Decided 1 January 2027:**
+
+- A screen reader is not needed. The accessibility pass stands as it is, and nothing waits on trying one.
 
 **Found during milestone 5:** the Wacom tablet's pressure does not reach the macOS web view. macOS sees 244 pressure levels, but WebKit passes the pen on as a mouse with pressure fixed at 0.5 ([decision 0004](decisions/0004-stroke-storage.md)). The native side of the app now reads it and passes it to the page, and it works with the Wacom in the release app. Windows still to check: its web view is expected to report pen pressure itself.
 
