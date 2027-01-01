@@ -209,7 +209,10 @@ pub fn finish_folder<F: Fs>(fs: &mut F, dir: &str, index: &[u8], keep: &[String]
             continue;
         }
         let path = format!("{dir}/{package}");
-        remove_export(fs, &path)?;
+        // A package we may not delete is left where it is. Every package the index names is already in place, so
+        // refusing to write the index would only leave it describing an older export, and leave it that way for
+        // good. The folder that stays is still the app's, and the next export takes it away.
+        let _ = remove_export(fs, &path);
         let _ = fs.remove_empty_dir(&path);
     }
     // A group folder whose canvases have all gone goes too.

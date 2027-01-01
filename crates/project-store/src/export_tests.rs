@@ -282,3 +282,22 @@ fn a_leftover_that_cannot_be_cleared_does_not_stop_the_next_export() {
     export(&mut sim).unwrap();
     assert_eq!(tidy(&mut sim), new_files());
 }
+
+#[test]
+fn a_package_it_may_not_delete_does_not_stop_the_index() {
+    // The canvas was dropped from the project, but its folder on disk cannot be written. Every package already
+    // swapped in is good, so the index has to go down naming them.
+    let mut sim = Sim::of(FOLDER);
+    sim.locked = Some("Forest/Icons".into());
+    begin_folder(&mut sim, "Forest").unwrap();
+    finish_folder(&mut sim, "Forest", b"new index", &keep(&["Wren/Portraits"])).unwrap();
+    assert_eq!(sim.files()["Forest/export.json"], "new index");
+    // The folder it could not take away is still the app's, not something a later export calls foreign.
+    assert_eq!(unlisted_in_folder(&sim, "Forest").unwrap(), Vec::<String>::new());
+    // And the next export takes it away, once the folder can be written.
+    sim.locked = None;
+    finish_folder(&mut sim, "Forest", b"new index", &keep(&["Wren/Portraits"])).unwrap();
+    let files = sim.files();
+    assert!(!files.keys().any(|f| f.starts_with("Forest/Icons")), "{files:?}");
+    assert_eq!(files["Forest/Wren/Portraits/a.png"], "a");
+}
