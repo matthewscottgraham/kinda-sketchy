@@ -210,6 +210,7 @@ These came out of feedback rather than the brief:
 - Deleting a sequence keeps its regions and artwork.
 - Enter still presses a focused button; it plays only when no button or field has focus.
 - Not yet: the Regions tab lists every frame's region instead of folding them under the sequence, New Sequence from Regions takes every included region rather than offering a tag, and onion skins sit under everything, so an opaque layer outside the frames hides them.
+- Found during the milestone 7 pass, fixed on 2 January 2027: a folded sequence in the Regions tab counted its regions and called them frames, so "Walk" read 2 frames while the timeline and the manifest had 3. Duplicating a frame on a sheet shows the same region again, by design, so the two numbers differ whenever a frame is held. The row now says regions, which is what it lists and what the export writes.
 
 ### 9. Atlas and Crumbs (L, two repositories)
 

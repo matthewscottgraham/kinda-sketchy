@@ -25,6 +25,16 @@ it("lists each region once, with a sequence's frames together", () => {
   );
 });
 
+it("groups a held frame with the one it repeats, so a sequence can hold more frames than regions", () => {
+  // Duplicating a frame on a sheet shows the same region again. The panel lists a region once, and the export
+  // writes it once, while the sequence plays it twice.
+  const walk = sequence("walk", ["a", "b", "b"]);
+  const rows = groupRegions({ regions: ["a", "b"].map((id) => region(id)), sequences: [walk] });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.kind === "sequence" && rows[0]!.regions.map((r) => r.id)).toEqual(["a", "b"]);
+  expect(walk.frames).toHaveLength(3);
+});
+
 it("counts the regions with each tag", () => {
   expect(tagCounts([region("a", ["hero", "walk"]), region("b", ["walk", "walk"]), region("c")])).toEqual([
     { tag: "hero", count: 1 },

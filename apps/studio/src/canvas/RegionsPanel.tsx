@@ -194,8 +194,8 @@ export function RegionsPanel({ project, editing, commands }: Props) {
                 <div className="region-row">
                   <input
                     type="checkbox"
-                    aria-label={`Export every frame of ${sequence.name}`}
-                    title="Include every frame in the export"
+                    aria-label={`Export every region of ${sequence.name}`}
+                    title="Include every region in the export"
                     checked={included === regions.length}
                     ref={(el) => {
                       if (el) el.indeterminate = included > 0 && included < regions.length;
@@ -212,7 +212,9 @@ export function RegionsPanel({ project, editing, commands }: Props) {
                     <span aria-hidden>{shown ? "▾" : "▸"}</span> {sequence.name}
                   </button>
                   <span className="region-size">
-                    {regions.length} {regions.length === 1 ? "frame" : "frames"}
+                    {/* Regions, not frames: two frames of a sheet can show the same region, and the rows below
+                        are one to a region, which is also one image in the export. */}
+                    {regions.length} {regions.length === 1 ? "region" : "regions"}
                   </span>
                 </div>
                 {shown && <ul className="region-list">{regions.map(row)}</ul>}
