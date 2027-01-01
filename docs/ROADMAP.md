@@ -95,7 +95,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 2. Projects, saving and undo (L)
 
-**Status:** built and checked on macOS. Windows still to check. The file format is version 1 and can still be changed freely until the first release.
+**Status:** built and checked on macOS. Windows is done on CI, see section 5. The file format is version 1 and can still be changed freely until the first release.
 
 - **Objective:** documents that cannot be lost.
 - **Includes:** document types, commands, undo, folder format, autosave, journal, session backup, outside change warning, migrations, canvas list.
@@ -109,7 +109,7 @@ Every milestone also needs: tests passing, licences up to date, documentation fo
 
 ### 3. Canvas, shapes and layers (L)
 
-**Status:** built and checked on macOS: 5,000 shapes pan and zoom at 60 fps in the release app, and two canvases were edited side by side. Windows still to check. Per-layer caching is left for later (see the architecture notes).
+**Status:** built and checked on macOS: 5,000 shapes pan and zoom at 60 fps in the release app, and two canvases were edited side by side. Windows is done on CI, see section 5. Per-layer caching is left for later (see the architecture notes).
 
 - **Objective:** draw and arrange shapes on a canvas.
 - **Includes:** renderer, zoom and pan, rectangle, ellipse, line, polygon, select, move, layers and groups with visibility, locking and order, solid colours, canvas background and checkerboard settings, remembered panel sizes.
@@ -235,7 +235,7 @@ These came out of feedback rather than the brief:
 - **Tests:** full run on both systems, update from a previous build, check that no fixtures ship.
 - **Risks:** Windows differences found late. Use it weekly from milestone 3.
 - **Order:** part 1 fixes known gaps, part 2 is help, accessibility, large projects and the icon, part 3 is signing and updates. macOS comes first, and Windows once someone can test it there.
-- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader is not needed, so that is off the list. The first release test with a new user is still to do.
+- **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader is not needed, so that is off the list. Updating from a previous build is checked. The first release test with a new user is still to do.
 
 ## 4. After the first release
 
@@ -301,8 +301,11 @@ Parallax and simulated camera stay off the list until Crumbs can use them. Story
 **Decided 1 January 2027:**
 
 - A screen reader is not needed. The accessibility pass stands as it is, and nothing waits on trying one.
+- Windows counts as done on what CI gives: it builds the app, lints it and runs every test there on each
+  push. There is no machine to sit at, and the milestones no longer wait on one. Untried either way: pen
+  pressure through the Windows web view, saving to a real disk, and the first release test on Windows.
 
-**Found during milestone 5:** the Wacom tablet's pressure does not reach the macOS web view. macOS sees 244 pressure levels, but WebKit passes the pen on as a mouse with pressure fixed at 0.5 ([decision 0004](decisions/0004-stroke-storage.md)). The native side of the app now reads it and passes it to the page, and it works with the Wacom in the release app. Windows still to check: its web view is expected to report pen pressure itself.
+**Found during milestone 5:** the Wacom tablet's pressure does not reach the macOS web view. macOS sees 244 pressure levels, but WebKit passes the pen on as a mouse with pressure fixed at 0.5 ([decision 0004](decisions/0004-stroke-storage.md)). The native side of the app now reads it and passes it to the page, and it works with the Wacom in the release app. Windows is expected to report pen pressure from its own web view, which is untried, see section 5.
 
 Decisions I have made unless you object:
 
