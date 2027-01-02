@@ -15,6 +15,8 @@ export interface AtlasImage {
   readonly height: number;
   /** Unpremultiplied RGBA rows. */
   readonly pixels: Uint8Array;
+  /** Where its own pixels go, set by hand. The packer lays everything else out around it. */
+  readonly at?: { readonly page: number; readonly x: number; readonly y: number };
 }
 
 export interface AtlasPage {
@@ -38,6 +40,8 @@ export function buildAtlas(images: readonly AtlasImage[], options: AtlasOptions)
     id: i.id,
     width: i.width + 2 * extrude + padding,
     height: i.height + 2 * extrude + padding,
+    // A place set by hand says where the picture's own pixels go, so the cell starts where its copied edge does.
+    ...(i.at ? { at: { page: i.at.page, x: i.at.x - extrude, y: i.at.y - extrude } } : {}),
   });
   const packed = pack(images.map(cell), maxSize + padding);
   const pages = packed.pages.map((p) => {

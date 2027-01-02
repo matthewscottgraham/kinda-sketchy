@@ -131,6 +131,8 @@ the Regions tab as a rectangle in atlas pixels, with the packer laying the rest 
 place that overlaps another, or falls outside the largest picture size, is refused before the export starts, by
 the validator that already checks for overlaps.
 
+**Built as:** a region's Place, ticked in the Regions tab, holding a picture number and a position in that picture's own pixels; the size is the image's own, so there is nothing to mistype there. The packer puts the pinned ones down first and lays the rest out around them. The plan checks each place before anything is written, counting the copied edge as part of what has to fit, and a place that will not fit or that lands on another is dropped with a note rather than stopping the export, so a number somebody mistyped never costs them the whole run. Places are unused, with a note, when the export is loose images or one file per layer.
+
 ## Checking it
 
 - `packages/svg/samples/` holds a small file per row of the tables above, each with what it should become.

@@ -110,7 +110,14 @@ export async function runExport(plan: ExportPlan, job: ExportJob): Promise<Expor
     if (job.stopped?.()) return null;
     job.progress?.(plan.assets.length, total);
     const atlas = buildAtlas(
-      drawn.map((d) => ({ id: d.asset.id, width: d.kept.width, height: d.kept.height, pixels: d.pixels })),
+      drawn.map((d) => ({
+        id: d.asset.id,
+        width: d.kept.width,
+        height: d.kept.height,
+        pixels: d.pixels,
+        // Pages are counted from 1 where the user sets them, as the picture names are, and from 0 by the packer.
+        ...(d.asset.place ? { at: { ...d.asset.place, page: d.asset.place.page - 1 } } : {}),
+      })),
       settings,
     );
     for (const [n, page] of atlas.pages.entries()) {

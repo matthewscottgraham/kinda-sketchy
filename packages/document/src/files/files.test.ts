@@ -116,6 +116,24 @@ describe("project files", () => {
     ).toContain('"kinds" is not valid');
   });
 
+  it("reads a region's place in a packed picture back as it was, and refuses a broken one", () => {
+    const state = randomState(3);
+    const [id, canvas] = Object.entries(state.canvases).find(([, c]) => c.regions.length)!;
+    const regions = canvas.regions.map((r, i) => (i === 0 ? { ...r, place: { page: 2, x: 16, y: 32 } } : r));
+    const { files } = writeProject({ ...state, canvases: { ...state.canvases, [id]: { ...canvas, regions } } });
+    const read = readProject(files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.canvases[id]!.regions[0]!.place).toEqual({ page: 2, x: 16, y: 32 });
+    // A region with no place of its own writes no "place" field at all.
+    expect(read.state.canvases[id]!.regions[1]).toEqual(canvas.regions[1]);
+    const bad = edit(files, "canvas.json", (t) => t.replace('"place":[2,16,32]', '"place":[2,16]'));
+    expect(
+      readProject(bad)
+        .problems.map((p) => p.message)
+        .join(),
+    ).toContain('"place" is not valid');
+  });
+
   it("read a region's kind and a canvas's default kind back as they were", () => {
     const state = randomState(3);
     const [id, canvas] = Object.entries(state.canvases).find(([, c]) => c.regions.length)!;

@@ -154,7 +154,21 @@ const symmetryFrom = (json: unknown): Symmetry | null => {
   };
 };
 
-const REGION = ["id", "name", "x", "y", "width", "height", "pivot", "tags", "kind", "scope", "trim", "include"];
+const REGION = [
+  "id",
+  "name",
+  "x",
+  "y",
+  "width",
+  "height",
+  "pivot",
+  "tags",
+  "kind",
+  "scope",
+  "trim",
+  "include",
+  "place",
+];
 const regionTo = (r: Region): Json => ({
   id: r.id,
   name: r.name,
@@ -168,16 +182,19 @@ const regionTo = (r: Region): Json => ({
   scope: r.scope,
   trim: r.trim || undefined,
   include: r.include ? undefined : false,
+  place: r.place ? [r.place.page, r.place.x, r.place.y] : undefined,
   ...r.extra,
 });
 const isAssetKind = (v: unknown): v is AssetKind => ASSET_KINDS.includes(v as AssetKind);
 const whole = (v: unknown): v is number => Number.isInteger(v);
 const wholeSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 const pair = (v: unknown): v is [number, number] => is.list(v) && v.length === 2 && v.every(is.number);
+const triple = (v: unknown): v is [number, number, number] => is.list(v) && v.length === 3 && v.every(whole);
 const texts = (v: unknown): v is string[] => is.list(v) && v.every(is.text);
 const regionFrom = (json: unknown): Region => {
   if (!isRecord(json)) throw new ShapeError('"regions" is not valid');
   const pivot = json.pivot === undefined ? undefined : field(json, "pivot", pair);
+  const place = json.place === undefined ? undefined : field(json, "place", triple);
   return {
     id: field(json, "id", isId),
     name: field(json, "name", is.text),
@@ -191,6 +208,7 @@ const regionFrom = (json: unknown): Region => {
     ...(json.scope === undefined ? {} : { scope: field(json, "scope", (v): v is Id[] => is.list(v) && v.every(isId)) }),
     trim: field(json, "trim", is.flag, false),
     include: field(json, "include", is.flag, true),
+    ...(place ? { place: { page: place[0], x: place[1], y: place[2] } } : {}),
     ...extraOf(json, REGION),
   };
 };

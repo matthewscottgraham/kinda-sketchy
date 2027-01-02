@@ -4,6 +4,7 @@ import {
   frameMs,
   holdOf,
   type AssetKind,
+  type AtlasPlace,
   type Canvas,
   type Id,
   type Region,
@@ -37,6 +38,8 @@ export interface PlannedAsset {
   readonly draw: Canvas;
   /** The part of the canvas, in canvas pixels. */
   readonly box: Box;
+  /** Where its own pixels go in a packed picture, when the region has a place set by hand that can be used. */
+  readonly place?: AtlasPlace;
   readonly trim: boolean;
   /** From the region's top left, in canvas pixels. */
   readonly pivot?: RegionPoint;
@@ -90,6 +93,63 @@ export interface PlanInput {
   canvas: Canvas;
 }
 
+const grown = (box: { x: number; y: number; width: number; height: number }, by: number) => ({
+  x: box.x - by,
+  y: box.y - by,
+  width: box.width + 2 * by,
+  height: box.height + 2 * by,
+});
+
+const clashes = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * The places set by hand that the packer can use. One that reaches outside the picture, or lands on another, is
+ * dropped with a note, so an export always comes out whole rather than stopping at a number somebody mistyped.
+ */
+function placesToKeep(regions: readonly Region[], settings: ResolvedExport, notes: string[]): Map<Id, AtlasPlace> {
+  const kept = new Map<Id, AtlasPlace>();
+  const wanted = regions.filter((r) => r.place);
+  if (!wanted.length) return kept;
+  if (!settings.atlas) {
+    notes.push("Places set by hand are only used when the images are packed into one picture.");
+    return kept;
+  }
+  if (settings.byLayer) {
+    notes.push("Places set by hand are not used when each layer is exported on its own.");
+    return kept;
+  }
+  const { maxSize, extrude, scale } = settings;
+  const taken: { name: string; page: number; box: Box }[] = [];
+  for (const region of wanted) {
+    const place = region.place!;
+    const size = imageSize(region, scale);
+    // The copied edge is written outside the image's own pixels, so it has to fit on the picture too.
+    const box = grown({ x: place.x, y: place.y, width: size.width, height: size.height }, extrude);
+    if (
+      !Number.isInteger(place.page) ||
+      place.page < 1 ||
+      box.x < 0 ||
+      box.y < 0 ||
+      box.x + box.width > maxSize ||
+      box.y + box.height > maxSize
+    ) {
+      notes.push(
+        `"${region.name}" has a place that does not fit a ${maxSize} by ${maxSize} picture, so it was packed with the rest.`,
+      );
+      continue;
+    }
+    const clash = taken.find((t) => t.page === place.page && clashes(t.box, box));
+    if (clash) {
+      notes.push(`"${region.name}" has a place that lands on "${clash.name}", so it was packed with the rest.`);
+      continue;
+    }
+    taken.push({ name: region.name, page: place.page, box });
+    kept.set(region.id, place);
+  }
+  return kept;
+}
+
 export function planExport({ project, group, canvasName, canvas }: PlanInput): ExportPlan {
   const settings = resolveExport(canvas.export);
   const { scale, pattern, byLayer } = settings;
@@ -111,6 +171,7 @@ export function planExport({ project, group, canvasName, canvas }: PlanInput): E
           include: true,
         },
       ];
+  const places = placesToKeep(regions, settings, notes);
   const drafts: (Omit<PlannedAsset, "file"> & { fileName: string })[] = [];
   let left = 0;
   regions.forEach((region, index) => {
@@ -141,6 +202,7 @@ export function planExport({ project, group, canvasName, canvas }: PlanInput): E
       box: { x: region.x, y: region.y, width: region.width, height: region.height },
       trim: region.trim,
       ...(region.pivot ? { pivot: region.pivot } : {}),
+      ...(places.has(region.id) ? { place: places.get(region.id)! } : {}),
     };
     if (!byLayer) {
       drafts.push({ ...common, draw, skipEmpty: false, fileName: fillPattern(pattern, values) });

@@ -5,6 +5,8 @@ export interface PackItem {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  /** A place set by hand, which the packer keeps and lays the rest out around. */
+  readonly at?: PackPlace;
 }
 
 export interface PackPlace {
@@ -87,11 +89,24 @@ class Bin {
   }
 }
 
-/** Packs boxes into pages no larger than `size` square. A box larger than that gets a page of its own. */
+/**
+ * Packs boxes into pages no larger than `size` square. A box larger than that gets a page of its own. Boxes with a
+ * place of their own are put there first, and the rest are laid out around them. A place that overlaps another, or
+ * reaches outside the page, is not this function's to refuse: the plan checks places before it gets here.
+ */
 export function pack(items: readonly PackItem[], size: number): PackResult {
   const bins: Bin[] = [];
   const places = new Map<string, PackPlace>();
-  for (const item of [...items].sort(order)) {
+  const binAt = (n: number) => {
+    while (bins.length <= n) bins.push(new Bin(size, size));
+    return bins[n]!;
+  };
+  for (const item of [...items].filter((i) => i.at).sort(order)) {
+    const { page, x, y } = item.at!;
+    binAt(page).place({ x, y, width: item.width, height: item.height });
+    places.set(item.id, { page, x, y });
+  }
+  for (const item of [...items].filter((i) => !i.at).sort(order)) {
     if (item.width > size || item.height > size) {
       const bin = new Bin(item.width, item.height);
       bin.place({ x: 0, y: 0, width: item.width, height: item.height });

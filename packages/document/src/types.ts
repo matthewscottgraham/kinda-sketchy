@@ -333,7 +333,19 @@ export interface Region {
   readonly trim: boolean;
   /** Whether Export includes it. */
   readonly include: boolean;
+  /**
+   * Where the image goes in a packed picture, set by hand, in the picture's own pixels. Missing lets the packer
+   * choose, which is what every region does until someone pins one down. The size is the image's own.
+   */
+  readonly place?: AtlasPlace;
   readonly extra?: Extra;
+}
+
+/** A place in a packed picture, counting pages from 1 as the file names do. */
+export interface AtlasPlace {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 /**

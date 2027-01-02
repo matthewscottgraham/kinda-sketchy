@@ -294,6 +294,49 @@ describe("planning", () => {
     const c: Canvas = { ...sample(), regions: [createRegion("Hero-1", { x: 0, y: 0, width: 5, height: 5 })] };
     expect([1, 2].map(plan("Hero", c).pictureName)).toEqual(["Hero-1_.png", "Hero-2.png"]);
   });
+
+  it("carries a place set by hand through to the asset", () => {
+    const region = { ...createRegion("Pinned", { x: 0, y: 0, width: 10, height: 10 }), place: { page: 1, x: 8, y: 8 } };
+    const c: Canvas = { ...sample(), regions: [region], export: { profile: "sprites" } };
+    const made = plan("Hero", c);
+    expect(made.assets[0]!.place).toEqual({ page: 1, x: 8, y: 8 });
+    expect(made.notes).toEqual([]);
+  });
+
+  it("drops a place that does not fit the picture, and says so", () => {
+    const region = {
+      ...createRegion("Pinned", { x: 0, y: 0, width: 10, height: 10 }),
+      place: { page: 1, x: 4090, y: 0 },
+    };
+    const c: Canvas = { ...sample(), regions: [region], export: { profile: "sprites", maxSize: 4096 } };
+    const made = plan("Hero", c);
+    expect(made.assets[0]!.place).toBeUndefined();
+    expect(made.notes).toEqual([
+      `"Pinned" has a place that does not fit a 4096 by 4096 picture, so it was packed with the rest.`,
+    ]);
+  });
+
+  it("drops the second of two places that land on each other", () => {
+    const one = { ...createRegion("One", { x: 0, y: 0, width: 10, height: 10 }), place: { page: 1, x: 10, y: 10 } };
+    const two = { ...createRegion("Two", { x: 0, y: 0, width: 10, height: 10 }), place: { page: 1, x: 15, y: 15 } };
+    const away = { ...createRegion("Away", { x: 0, y: 0, width: 10, height: 10 }), place: { page: 2, x: 15, y: 15 } };
+    const c: Canvas = { ...sample(), regions: [one, two, away], export: { profile: "sprites" } };
+    const made = plan("Hero", c);
+    expect(made.assets.map((a) => a.place)).toEqual([{ page: 1, x: 10, y: 10 }, undefined, { page: 2, x: 15, y: 15 }]);
+    expect(made.notes).toEqual([`"Two" has a place that lands on "One", so it was packed with the rest.`]);
+  });
+
+  it("says when places cannot be used at all", () => {
+    const region = { ...createRegion("Pinned", { x: 0, y: 0, width: 10, height: 10 }), place: { page: 1, x: 0, y: 0 } };
+    const loose: Canvas = { ...sample(), regions: [region], export: { profile: "images" } };
+    expect(plan("Hero", loose).notes).toEqual([
+      "Places set by hand are only used when the images are packed into one picture.",
+    ]);
+    const layers: Canvas = { ...sample(), regions: [region], export: { profile: "sprites", byLayer: true } };
+    expect(plan("Hero", layers).notes).toEqual([
+      "Places set by hand are not used when each layer is exported on its own.",
+    ]);
+  });
 });
 
 describe("packing", () => {
@@ -412,6 +455,25 @@ describe("running", () => {
     const two = (await run("C", layered))!;
     expect(two.manifest.assets.map((a) => [a.texture, a.layer])).toEqual([["Sky-Back.png", "Back"]]);
     expect(two.skipped).toEqual(["Sky-Body.png"]);
+  });
+
+  it("puts a pinned region where it was told, and packs the rest around it", async () => {
+    const pinned = {
+      ...createRegion("Pinned", { x: 0, y: 0, width: 10, height: 10 }),
+      place: { page: 1, x: 40, y: 24 },
+    };
+    const other = createRegion("Other", { x: 0, y: 0, width: 10, height: 10 });
+    const c: Canvas = { ...sample(), regions: [pinned, other], export: { profile: "sprites" } };
+    const job = fakeJob();
+    const { manifest } = (await run("C", c, job))!;
+    const asset = (name: string) => manifest.assets.find((a) => a.name === name)!;
+    expect(asset("Pinned").rect).toEqual([40, 24, 10, 10]);
+    expect(asset("Pinned").texture).toBe("C-1.png");
+    // The other image is on the same picture, and not on top of the pinned one.
+    expect(asset("Other").texture).toBe("C-1.png");
+    const [x, y, w, h] = asset("Other").rect;
+    expect(x! + w! <= 40 || 50 <= x! || y! + h! <= 24 || 34 <= y!).toBe(true);
+    expect(checkManifest(manifest)).toEqual([]);
   });
 
   it("stops between images when asked", async () => {

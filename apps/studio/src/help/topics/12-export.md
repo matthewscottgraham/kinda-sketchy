@@ -43,6 +43,12 @@ You can change any setting after picking a profile. Use Profile Settings puts th
 - The kinds limit the export to portraits, sprites and so on. They leave the others out of the folder altogether.
 - **Regions set to Automatic are** sets what this canvas's regions export as when they are set to Automatic, which is how a canvas of backgrounds is said once rather than region by region. A new canvas takes it from what it is for. Any region can still be set to a kind of its own in the [Regions](regions) panel.
 
+## Putting a picture where you want it
+
+Packed exports let the packer decide where each picture goes, which is what you want nearly always. Where something has to sit at a fixed spot, tick Place on the region in the [Regions](regions) tab and give the picture number and the position, in that picture's own pixels. The packer keeps that spot and lays the rest out around it.
+
+A place is checked before anything is written. One that will not fit the largest picture size, or that lands on another, is dropped with a note and packed with the rest, so an export always comes out whole. Places are only used when the export packs into one picture, and not when each layer is exported on its own.
+
 ## As an SVG file
 
 {canvas.export-svg} writes the canvas on screen as one SVG file, for Inkscape, Illustrator, Figma or anything else that reads one. Layers come out as layers, groups as groups, and shapes keep their kind, their colours and their gradients.

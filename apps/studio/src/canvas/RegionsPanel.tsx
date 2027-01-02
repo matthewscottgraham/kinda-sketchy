@@ -125,6 +125,30 @@ export function RegionsPanel({ project, editing, commands }: Props) {
     </label>
   );
 
+  const placeNumber = (r: Region, field: "page" | "x" | "y", label: string) => (
+    <label className="number-field">
+      {label}
+      <input
+        type="number"
+        step={1}
+        min={field === "page" ? 1 : 0}
+        value={r.place?.[field] ?? 0}
+        disabled={readOnly}
+        onFocus={fresh}
+        onChange={(e) => {
+          const v = e.target.valueAsNumber;
+          if (whole(v, field === "page" ? 1 : 0))
+            change(
+              "Move in Picture",
+              r.id,
+              (d) => void (d.place = { ...d.place!, [field]: Math.round(v) }),
+              gesture.current,
+            );
+        }}
+      />
+    </label>
+  );
+
   const row = (r: Region) => (
     <li key={r.id} className={`region-row${r.id === picked?.id ? " selected" : ""}`}>
       <input
@@ -303,6 +327,37 @@ export function RegionsPanel({ project, editing, commands }: Props) {
               )
             }
           />
+          <div className="pair">
+            <label className="swatch-field">
+              <input
+                type="checkbox"
+                checked={!!picked.place}
+                disabled={readOnly}
+                onChange={(e) =>
+                  change(
+                    e.target.checked ? "Set Place in Picture" : "Let the Packer Choose",
+                    picked.id,
+                    (d) => void (e.target.checked ? (d.place = { page: 1, x: 0, y: 0 }) : delete d.place),
+                  )
+                }
+              />
+              Place
+            </label>
+            {picked.place && (
+              <>
+                {placeNumber(picked, "page", "Pic")}
+                {placeNumber(picked, "x", "X")}
+                {placeNumber(picked, "y", "Y")}
+              </>
+            )}
+          </div>
+          {picked.place && (
+            <p className="hint">
+              Where this image goes in a packed picture, in that picture's own pixels. The packer lays everything else
+              out around it. A place that will not fit, or that lands on another, is dropped with a note when you
+              export.
+            </p>
+          )}
           <label className="swatch-field" title="Cut away see-through edges. Where the image sat is kept in the list.">
             <input
               type="checkbox"

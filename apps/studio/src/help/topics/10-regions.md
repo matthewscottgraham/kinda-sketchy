@@ -17,6 +17,7 @@ The Regions tab on the right lists them. Pick one to change:
 - **Pivot.** The point an app holds the picture by, such as a character's feet. Drag it on the canvas or type it in.
 - **Kind.** What the region is for: a portrait, a sprite, a prop, a background or a plain image. An app importing the export files it by this, so a background lands among the backgrounds without being told. Automatic works it out, and says in brackets what it settled on: a kind set for the whole canvas in [Export](export), or else a sprite for a frame of a sequence and an image for anything else.
 - **Tags.** Words that travel with the picture, for whatever an importing app makes of them. A tag named after a kind still sets the kind of a region left on Automatic, which is how kinds were set before they had a list of their own.
+- **Place.** Where this picture goes when the export packs everything into one picture, set as a picture number and a position in that picture's own pixels. The packer lays everything else out around it. Off, the packer chooses, which is what every region does until you pin one down. See [Exporting](export).
 - **Trim.** Cuts away see-through edges.
 - **Everything or Chosen Layers.** Whether it draws all it covers, or only the layers and groups you tick.
 
