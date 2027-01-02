@@ -1,13 +1,12 @@
-import type { TextBox } from "@kinda-sketchy/document";
 import { describe, expect, it, vi } from "vitest";
 import { FAMILIES, fakeKit } from "../canvas/testing";
 import { isEnabled } from "./commands";
 import { testApp } from "./testing";
 
-const WORDS: TextBox = {
-  type: "text",
+const WORDS = {
+  type: "text" as const,
   id: "w1",
-  transform: [1, 0, 0, 1, 10, 10],
+  transform: [1, 0, 0, 1, 10, 10] as [number, number, number, number, number, number],
   opacity: 1,
   visible: true,
   locked: false,
@@ -16,11 +15,11 @@ const WORDS: TextBox = {
   size: 20,
   lineHeight: 1.2,
   letterSpacing: 0,
-  align: "left",
+  align: "left" as const,
   width: 100,
   height: 24,
   fill: "#000000",
-  stroke: null,
+  stroke: null as string | null,
   strokeWidth: 1,
 };
 
