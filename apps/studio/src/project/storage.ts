@@ -95,6 +95,10 @@ export interface ProjectStorage extends ExportStorage {
   importDrawing(): Promise<ImportedDrawing | null>;
   /** Asks where to put an SVG file and writes it. Gives back where it went, or null if the user cancels. */
   exportDrawing(name: string, text: string): Promise<string | null>;
+  /** Asks for a palette file and reads it. Null if the user cancels. */
+  importPalette(): Promise<ImportedDrawing | null>;
+  /** Asks where to put a palette file and writes it. `name` carries the ending the format wants. */
+  exportPalette(name: string, text: string): Promise<string | null>;
   readReference(file: string): Promise<Uint8Array>;
   /** The font families on this computer, with the styles of each. */
   listFonts(): Promise<FontFamilyFiles[]>;

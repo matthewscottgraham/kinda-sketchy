@@ -43,3 +43,14 @@ strokes and text are all covered, and how see-through a colour is stays as it wa
 Map to Palette fills in all of them at once, each going to the swatch of a palette it looks most like. Looks most
 like goes by how the eye reads a colour, not by its numbers, so a dark blue does not land on a dark green. Nothing
 is changed until you accept, and one accept is one step in the history.
+
+## Palettes from other apps
+
+{project.import-palette} reads a palette file and adds it to the project. Three kinds are read:
+
+- `.gpl`, GIMP's palette, which Krita, Inkscape, Aseprite and others write.
+- `.hex`, one colour per line, six or eight hex digits.
+- `.json`, this app's own, which keeps the groups and the names of the colours.
+
+{project.export-palette} writes the first palette out, in whichever of those you pick. Only the JSON keeps groups
+and names; the other two are a flat list of colours. Adobe's `.ase` is not read or written.

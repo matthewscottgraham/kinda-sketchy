@@ -12,6 +12,7 @@ import { canvasCommands } from "./canvasCommands";
 import { createCommands, type Commands } from "./commands";
 import { frameCommands } from "./frameCommands";
 import { objectCommands } from "./objectCommands";
+import { paletteCommands } from "./paletteCommands";
 import { projectCommands } from "./projectCommands";
 import { drawingCommands } from "./drawingCommands";
 import { referenceCommands } from "./referenceCommands";
@@ -30,6 +31,7 @@ export function testApp(loadKit: () => Promise<CanvasKit> = () => new Promise(()
   const updates = createUpdateChecks({ api: noUpdates, settle: async () => true });
   const commands = createCommands([
     ...projectCommands(workspace, view),
+    ...paletteCommands(workspace, view),
     ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
     ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
     ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),

@@ -14,3 +14,4 @@ export { objectsFromClipboard, objectsToClipboard } from "./files/clipboard";
 export * from "./paths";
 export * from "./effects";
 export * from "./colours";
+export { readPalette, writePalette, PALETTE_FORMATS, type PaletteFormat } from "./files/palettes";

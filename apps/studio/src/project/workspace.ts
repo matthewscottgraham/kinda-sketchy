@@ -75,6 +75,8 @@ export interface Workspace {
   importDrawing(): Promise<ImportedDrawing | null>;
   /** Writes an SVG file where the user picks. Reports problems itself, and gives where it went, or null. */
   exportDrawing(name: string, text: string): Promise<string | null>;
+  importPalette(): Promise<ImportedDrawing | null>;
+  exportPalette(name: string, text: string): Promise<string | null>;
   /** Puts a question to the user and waits for their answer. The answer is `cancel` if they close the dialog. */
   ask(question: Question): Promise<string>;
   readReference(file: string): Promise<Uint8Array>;
@@ -373,6 +375,20 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
       let where: string | null = null;
       await alone(async () => {
         where = await storage.exportDrawing(name, text);
+      });
+      return where;
+    },
+    async importPalette() {
+      let read: ImportedDrawing | null = null;
+      await alone(async () => {
+        read = await storage.importPalette();
+      });
+      return read;
+    },
+    async exportPalette(name, text) {
+      let where: string | null = null;
+      await alone(async () => {
+        where = await storage.exportPalette(name, text);
       });
       return where;
     },

@@ -28,6 +28,12 @@ export interface MemoryStorage extends ProjectStorage {
   exportedDrawings: Map<string, string>;
   /** Makes the next drawing export act as though the user closed the picker. */
   cancelDrawingExport: boolean;
+  /** The palette file the next palette import takes instead of asking. */
+  queuedPalette: ImportedDrawing | null;
+  /** Palettes written out, by the file name they were offered under. */
+  exportedPalettes: Map<string, string>;
+  /** Makes the next palette export act as though the user closed the picker. */
+  cancelPaletteExport: boolean;
   /** The fonts the app is told this computer has, with the bytes of each style's file. */
   fonts: Map<string, { styles: FontStyleFile[]; data?: Uint8Array }>;
   /** Export folders by path, each a map of file names to their bytes. */
@@ -93,6 +99,9 @@ export function createMemoryStorage(): MemoryStorage {
     queuedDrawing: null,
     exportedDrawings: new Map(),
     cancelDrawingExport: false,
+    queuedPalette: null,
+    exportedPalettes: new Map(),
+    cancelPaletteExport: false,
     exported: new Map(),
     failExportWith: null,
     async create(name) {
@@ -169,6 +178,18 @@ export function createMemoryStorage(): MemoryStorage {
       if (this.cancelDrawingExport) return null;
       this.exportedDrawings.set(name, text);
       return `/${name}.svg`;
+    },
+    async importPalette() {
+      current();
+      const palette = this.queuedPalette;
+      this.queuedPalette = null;
+      return palette;
+    },
+    async exportPalette(name, text) {
+      current();
+      if (this.cancelPaletteExport) return null;
+      this.exportedPalettes.set(name, text);
+      return `/${name}`;
     },
     async unusedReferences(keep) {
       const texts = [...current().files.values()];

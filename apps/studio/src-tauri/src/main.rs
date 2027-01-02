@@ -34,6 +34,8 @@ fn main() {
             project::show_backups,
             drawings::import_drawing,
             drawings::export_drawing,
+            drawings::import_palette,
+            drawings::export_palette,
             fonts::list_fonts,
             fonts::read_font,
             fonts::glyph_outlines,

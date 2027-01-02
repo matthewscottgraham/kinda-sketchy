@@ -63,6 +63,8 @@ export const MENUS: MenuGroup[] = [
       { command: "project.rename" },
       { command: "project.backups" },
       { command: "project.clean-up-references" },
+      { command: "project.import-palette" },
+      { command: "project.export-palette" },
       "separator",
       { command: "project.export" },
       "separator",

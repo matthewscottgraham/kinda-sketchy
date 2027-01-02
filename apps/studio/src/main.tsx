@@ -14,6 +14,7 @@ import { installShortcuts } from "./shell/keyboard";
 import { installNativeMenu } from "./shell/nativeMenu";
 import { appearanceStorage } from "./shell/storage";
 import { matchWindow } from "./shell/windowTheme";
+import { paletteCommands } from "./commands/paletteCommands";
 import { projectCommands } from "./commands/projectCommands";
 import { createMemoryStorage, type MemoryStorage } from "./project/memoryStorage";
 import { tauriStorage } from "./project/tauriStorage";
@@ -54,6 +55,7 @@ const updates = createUpdateChecks({ settle: () => workspace.closeProject() });
 
 const commands = createCommands([
   ...projectCommands(workspace, view),
+  ...paletteCommands(workspace, view),
   ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
   ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
   ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
