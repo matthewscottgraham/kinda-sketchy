@@ -296,13 +296,38 @@ Still to do: the same canvas has not been exported on Mac and Windows and compar
 milestone 12 is accepted on. Of the six things decision 0011 left to settle, five are answered by what was built;
 the sixth, whether a box should carry its own height, was answered yes.
 
+### 13. Effects and masks (L)
+
+- **Objective:** a drawing can be softened, lit and masked without leaving the app, and it comes out the same
+  wherever it is drawn.
+- **Includes:** blur, shadow, glow, outline and colour adjustments on objects and layers; masks that are not
+  drawn themselves, by cover or by lightness; Remap Colours and Map to Palette; palette files in and out;
+  Display P3.
+- **Excludes:** saved effect styles, effects on a canvas as a whole, inside shadow.
+- **Prerequisites:** planned in [decision 0012](decisions/0012-effects-and-masks.md), which has six things to
+  settle.
+- **Tasks:** the effect types and the adjustment matrix, drawing them with the engine's filters, the Effects
+  panel, masks, the two colour commands, palette files, effects in SVG, Display P3.
+- **Depends on:** 10, and 11 for SVG.
+- **Accept when:** effects stay editable, and the same canvas drawn on screen and exported at several scales
+  holds the same picture.
+- **Tests:** each effect at 1, 2 and 4 times compared against the same drawing scaled; an exported region
+  against the renderer's own picture; the redrawn area when a shadow falls outside its shape; masks of each
+  kind; palette files round-tripped; effects through SVG both ways.
+- **Risks:** speed, since every effect is a layer of its own. Display P3 reaches every colour, the fill tool's
+  raster and every image written, and CanvasKit's encoder does not attach a profile, so the PNG chunk would be
+  written on the Rust side.
+
+**Status:** proposed. Nothing in the app draws an effect yet. The engine's filters were checked in this build
+rather than assumed: blur, drop shadow, shadow only, dilate, erode, colour matrix, compose and blend are all
+there.
+
 ## 4. After the first release
 
 These are planned in less detail on purpose. Each gets a full plan when it is next.
 
 | # | Milestone | Includes | Excludes | Depends on | Accept when | Tests | Main risk | Size |
 |---|---|---|---|---|---|---|---|---|
-| 13 | Effects and masks | Blur, shadow, glow, outline, colour adjustments, vector masks, palette remap, palette import and export, Display P3 | Saved effect styles | 10 | Effects stay editable and match in export | Image comparison at several scales | Speed with many effects | L |
 | 14 | Drawing aids | Symmetry, perspective and diagonal guides, live measurements | Shape recognition | 10 | Symmetry makes real, separate strokes | Snapping maths, replay | Too many snaps at once | M |
 
 | 15 | Components | Linked instances, nesting, overrides, properties for variants and states | Animation, sharing across projects | 10 | Editing a source updates every instance, and loops are refused | Dependency and undo tests | Override rules | L |
@@ -334,7 +359,7 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestones 11 and 12 are built; 13 and 14 can be done in any order.
+Milestones 11 and 12 are built. Milestone 13 is started; 14 can be done alongside it.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 
