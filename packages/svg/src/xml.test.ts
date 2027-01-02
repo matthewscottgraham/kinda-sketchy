@@ -33,7 +33,9 @@ describe("reading XML", () => {
   });
 
   it("gathers the text of an element, CDATA included, and leaves its children out", () => {
-    const root = parseXml(`<svg><style>.a{fill:red}</style><style><![CDATA[.b{fill:#0f0}]]></style><g>x<t/>y</g></svg>`);
+    const root = parseXml(
+      `<svg><style>.a{fill:red}</style><style><![CDATA[.b{fill:#0f0}]]></style><g>x<t/>y</g></svg>`,
+    );
     expect(root.children[0]?.text).toBe(".a{fill:red}");
     expect(root.children[1]?.text).toBe(".b{fill:#0f0}");
     expect(root.children[2]?.text).toBe("xy");
