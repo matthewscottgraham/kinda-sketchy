@@ -1,3 +1,4 @@
+export { renderFont, type RenderFont } from "./fonts";
 export { mergeOutline, toCkPath } from "./merge";
 export {
   createRenderer,
@@ -7,4 +8,5 @@ export {
   type OnionSkin,
   type Quality,
   type Renderer,
+  type RendererOptions,
 } from "./renderer";

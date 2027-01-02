@@ -20,6 +20,9 @@ function reachOf(o: SceneObject): number {
   if (o.type === "group") for (const c of o.children) reach = Math.max(reach, c.type === "unknown" ? 0 : paintReach(c));
   else if (o.type === "stroke") reach = o.brush.kind === "pencil" ? lineWidthOf(o) * PENCIL : 0;
   else if (o.type === "polygon" || o.type === "path") reach = lineWidthOf(o) * MITRE;
+  // Letters hang below the last line and a long text runs past the bottom of its box, so a text box is allowed
+  // a line's worth all round rather than having the words measured here, where there is no font to measure with.
+  else if (o.type === "text") reach = o.size * 2 + lineWidthOf(o) * MITRE;
   reaches.set(o, reach);
   return reach;
 }

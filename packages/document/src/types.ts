@@ -118,6 +118,35 @@ export interface Line extends ObjectBase {
 
 export type Shape = Rectangle | Ellipse | Polygon | Line;
 
+/** The font a text box asks for. It is kept as asked even on a computer that has not got it. */
+export interface TextFont {
+  readonly family: string;
+  /** 100 to 900. */
+  readonly weight: number;
+  readonly italic: boolean;
+}
+
+export type TextAlign = "left" | "centre" | "right";
+
+/**
+ * Words in a box. The text wraps to the box's width; the height is the box's own, which the app grows to fit while
+ * the words are typed, so a box opened on a computer without the font keeps the size it was laid out at.
+ */
+export interface TextBox extends ObjectBase, Paint {
+  readonly type: "text";
+  readonly text: string;
+  readonly font: TextFont;
+  /** The height of the font, in canvas pixels. */
+  readonly size: number;
+  /** A multiple of the font's own line. */
+  readonly lineHeight: number;
+  /** Added after every letter, in canvas pixels. */
+  readonly letterSpacing: number;
+  readonly align: TextAlign;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** A point on an outline. Handles are offsets from the point, and a zero handle makes a sharp corner on that side. */
 export interface PathNode {
   readonly x: number;
@@ -214,7 +243,7 @@ export interface Reference extends ObjectBase {
   readonly height: number;
 }
 
-export type SceneObject = Group | Stroke | Shape | PathShape | Reference | UnknownObject;
+export type SceneObject = Group | Stroke | Shape | PathShape | TextBox | Reference | UnknownObject;
 
 /** Objects that can be selected, moved and drawn. */
 export type KnownObject = Exclude<SceneObject, UnknownObject>;

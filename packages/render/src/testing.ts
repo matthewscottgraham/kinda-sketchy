@@ -1,4 +1,5 @@
 // Draws frames without a screen, for tests and for checking pictures by eye.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import CanvasKitInit, { type CanvasKit } from "canvaskit-wasm";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -37,4 +38,38 @@ export function difference(a: Uint8Array, b: Uint8Array, tolerance = 24): number
         break;
       }
   return off / (a.length / 4);
+}
+
+/**
+ * A typeface from a font file on this computer, for tests that need real glyphs. The drawing engine carries no
+ * font of its own in the build we ship, so there is nothing else to draw with. Null where no font can be read,
+ * such as in a bare container; the tests that need one say so and stand down.
+ */
+export function systemTypeface(ck: CanvasKit): import("canvaskit-wasm").Typeface | null {
+  const folders = [
+    "/System/Library/Fonts/Supplemental",
+    "/System/Library/Fonts",
+    "/Library/Fonts",
+    "/usr/share/fonts/truetype/dejavu",
+    "/usr/share/fonts/truetype",
+    "/usr/share/fonts",
+    "C:/Windows/Fonts",
+  ];
+  for (const folder of folders) {
+    if (!existsSync(folder)) continue;
+    const names = readdirSync(folder)
+      .filter((name) => /\.(ttf|otf)$/i.test(name))
+      .sort();
+    for (const name of names) {
+      const path = join(folder, name);
+      try {
+        if (statSync(path).size > 16 * 1024 * 1024) continue;
+        const made = ck.Typeface.MakeTypefaceFromData(readFileSync(path).buffer as ArrayBuffer);
+        if (made) return made;
+      } catch {
+        continue;
+      }
+    }
+  }
+  return null;
 }

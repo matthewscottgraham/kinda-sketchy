@@ -9,6 +9,8 @@ import {
   type Reference,
   type SceneObject,
   type Stroke,
+  type TextBox,
+  type TextFont,
 } from "@kinda-sketchy/document";
 import {
   invert,
@@ -24,6 +26,8 @@ import {
   type Rect,
 } from "@kinda-sketchy/geometry";
 import { pencilStamps, STAMP_PIXELS, stampTexture, strokeAlphaRamp, strokeOutline } from "@kinda-sketchy/brushes";
+import { layoutText, placedGlyphs } from "@kinda-sketchy/text";
+import type { RenderFont } from "./fonts";
 import type * as CK from "canvaskit-wasm";
 import { changedArea, paintedBounds } from "./changed";
 import { toCkPath } from "./merge";
@@ -123,6 +127,8 @@ const TILE = 4096;
 export interface RendererOptions {
   /** The picture for a reference file, or null while it loads or if it is missing. */
   picture?: (file: string) => CK.Image | null;
+  /** The font a text box asks for, or the nearest the computer has. Null leaves the text undrawn. */
+  font?: (font: TextFont) => RenderFont | null;
 }
 
 export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: RendererOptions = {}): Renderer {
@@ -446,6 +452,53 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     );
     scratch.setAlphaf(1);
   }
+  /** Fonts at the size they are drawn, kept between frames. Freed with the renderer. */
+  const fonts = new Map<string, CK.Font>();
+  function fontAt(typeface: CK.Typeface, size: number): CK.Font {
+    // A typeface is kept by the app for as long as the project is open, so its place in the list names it.
+    const key = `${typefaceKey(typeface)}@${size}`;
+    let found = fonts.get(key);
+    if (!found) {
+      found = new ck.Font(typeface, size);
+      found.setSubpixel(true);
+      fonts.set(key, found);
+    }
+    return found;
+  }
+  const typefaceKeys = new WeakMap<CK.Typeface, string>();
+  let typefaces = 0;
+  function typefaceKey(typeface: CK.Typeface): string {
+    let key = typefaceKeys.get(typeface);
+    if (!key) {
+      typefaces += 1;
+      key = String(typefaces);
+      typefaceKeys.set(typeface, key);
+    }
+    return key;
+  }
+
+  /** Words in a box, glyph by glyph at the places the layout worked out. */
+  function drawText(c: CK.Canvas, o: TextBox) {
+    const loaded = options.font?.(o.font);
+    if (!loaded || o.text === "") return;
+    const layout = layoutText(loaded.face, o.text, {
+      size: o.size,
+      lineHeight: o.lineHeight,
+      letterSpacing: o.letterSpacing,
+      align: o.align,
+      width: o.width,
+    });
+    const { glyphs, points } = placedGlyphs(layout);
+    if (!glyphs.length) return;
+    const font = fontAt(loaded.typeface, o.size);
+    const ids = new Uint16Array(glyphs);
+    const places = new Float32Array(points);
+    const list = paintsOf(o);
+    withOpacity(c, o.opacity, () => {
+      for (const p of list) c.drawGlyphs(ids, places, 0, 0, font, p);
+    });
+  }
+
   const layerLook = (l: Layer) => ({ shown: l.visible, blend: l.blend, clip: l.clip });
 
   function drawObjects(c: CK.Canvas, list: readonly SceneObject[], parent: Matrix, visible: Rect) {
@@ -462,6 +515,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     if (o.type === "group") withOpacity(c, o.opacity, () => drawObjects(c, o.children, matrix, visible));
     else if (o.type === "stroke") strokeOf(o).draw(c, o.opacity);
     else if (o.type === "reference") drawReference(c, o);
+    else if (o.type === "text") drawText(c, o);
     else {
       const path = pathOf(o);
       const list = paintsOf(o);
@@ -841,6 +895,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       for (const p of paints.values()) p.delete();
       for (const s of checkers.values()) s.delete();
       for (const p of blendPaints.values()) p.delete();
+      for (const f of fonts.values()) f.delete();
       scratch.delete();
       probe?.delete();
       picture?.image.delete();

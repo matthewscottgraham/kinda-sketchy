@@ -52,6 +52,7 @@ export const SHAPE_NAMES = { rect: "Rectangle", ellipse: "Ellipse", polygon: "Po
 export const OBJECT_NAMES = {
   ...SHAPE_NAMES,
   path: "Path",
+  text: "Text",
   group: "Group",
   stroke: "Stroke",
   reference: "Reference",

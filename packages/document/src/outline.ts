@@ -55,6 +55,7 @@ export function outlineOf(o: SceneObject): Path | null {
     case "stroke":
       return strokePath(o);
     case "reference":
+    case "text":
       return rectPath(o.width, o.height, 0);
     default:
       return null;
@@ -72,6 +73,7 @@ export function lineWidthOf(o: SceneObject): number {
     case "ellipse":
     case "polygon":
     case "path":
+    case "text":
       return o.stroke === null ? 0 : o.strokeWidth;
     default:
       return 0;

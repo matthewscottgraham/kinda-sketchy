@@ -13,6 +13,8 @@ import type {
   PathNode,
   SceneObject,
   StrokeNode,
+  TextAlign,
+  TextFont,
 } from "../types";
 import { IDENTITY } from "../types";
 import { compositingFrom, compositingTo, exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
@@ -66,6 +68,22 @@ function fillFrom(v: unknown): Fill {
     stops: stops.map(([at, colour]) => ({ at, colour })).sort((a, b) => a.at - b.at),
   };
 }
+
+const TEXT = ["text", "font", "size", "lineHeight", "letterSpacing", "align", "width", "height", ...PAINT];
+/** A font is written as its family, weight and whether it slants. */
+const isFont = (v: unknown): v is [string, number, boolean?] =>
+  is.list(v) &&
+  v.length >= 2 &&
+  v.length <= 3 &&
+  is.text(v[0]) &&
+  is.number(v[1]) &&
+  (v[2] === undefined || is.flag(v[2]));
+const fontFrom = ([family, weight, italic]: [string, number, boolean?]): TextFont => ({
+  family,
+  weight: Math.min(1000, Math.max(100, Math.round(weight))),
+  italic: italic === true,
+});
+const isAlign = (v: unknown): v is TextAlign => v === "left" || v === "centre" || v === "right";
 
 const paintTo = (p: Paint): Json => ({
   fill: p.fill === null ? undefined : fillTo(p.fill),
@@ -214,6 +232,32 @@ const KINDS: Kinds = {
         if (!Array.isArray(h)) throw new ShapeError('"holes" is not valid');
         return h.map(pointFrom);
       }),
+      ...paintFrom(json),
+    }),
+  },
+  text: {
+    fields: TEXT,
+    write: (o) => ({
+      text: o.text,
+      font: [o.font.family, o.font.weight, o.font.italic || undefined],
+      size: fine(o.size),
+      lineHeight: o.lineHeight === 1 ? undefined : fine(o.lineHeight),
+      letterSpacing: o.letterSpacing === 0 ? undefined : fine(o.letterSpacing),
+      align: o.align === "left" ? undefined : o.align,
+      width: px(o.width),
+      height: px(o.height),
+      ...paintTo(o),
+    }),
+    read: (json, base) => ({
+      type: "text",
+      ...base,
+      text: field(json, "text", is.text),
+      font: fontFrom(field(json, "font", isFont)),
+      size: field(json, "size", is.size),
+      lineHeight: field(json, "lineHeight", is.size, 1),
+      letterSpacing: field(json, "letterSpacing", is.number, 0),
+      align: field(json, "align", isAlign, "left"),
+      ...box(json),
       ...paintFrom(json),
     }),
   },
