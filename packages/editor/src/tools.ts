@@ -24,6 +24,7 @@ import {
   type Line,
   type Paint,
   type Shape,
+  type TextBox,
 } from "@kinda-sketchy/document";
 import {
   between,
@@ -46,6 +47,7 @@ import { eyedropperTool } from "./eyedropper";
 import { gradientTool, type GradientChoice } from "./gradient";
 import { fillTool } from "./fill";
 import { regionTool } from "./regions";
+import { textTool, type TextChoice, type Typing } from "./text";
 import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
 import { perspectiveAt, snapToVanishing, type PerspectiveGrip } from "./perspective";
@@ -73,6 +75,7 @@ import {
   type Placed,
 } from "./transform";
 import { panBy, toCanvas, type View } from "./view";
+import type { TextLayout } from "@kinda-sketchy/text";
 
 export interface Pointer {
   /** In screen pixels, relative to the pane. */
@@ -140,6 +143,19 @@ export interface ToolContext {
   runFill(lines: readonly InkLine[], at: Point, gap: number): Promise<FillResult>;
   /** Makes a colour picked up from the artwork the one to draw with. */
   pickColour(colour: string, use: "fill" | "outline"): void;
+  /** What new text boxes are made with. */
+  textStyle(): TextChoice;
+  /** The box being typed into, or null. */
+  typing(): Typing | null;
+  /** Starts or stops typing into a box. */
+  setTyping(typing: Typing | null): void;
+  /** An object of the canvas by id, wherever it is. */
+  findObject(id: Id): KnownObject | null;
+  /**
+   * A text box laid out with the font it asks for, or null while the font loads. The app has the fonts, so it
+   * lays the text out; everything that needs to know where a letter sits asks through here.
+   */
+  layoutText(o: TextBox): TextLayout | null;
 }
 
 /** Drawn over the canvas while a tool is busy. Everything is in canvas pixels. */
@@ -211,6 +227,7 @@ export type ToolId =
   | "gradient"
   | "fill"
   | "region"
+  | "text"
   | Shape["type"];
 
 /** Clicks within this many screen pixels of a thin line still hit it. */
@@ -672,6 +689,7 @@ export function createTool(id: ToolId): Tool {
   if (id === "gradient") return gradientTool();
   if (id === "fill") return fillTool();
   if (id === "region") return regionTool();
+  if (id === "text") return textTool();
   return shapeTool(id);
 }
 

@@ -1,5 +1,12 @@
 // Projects that last until the page closes, for tests and for running the interface in a browser.
-import type { ImportedDrawing, ImportedReference, OpenResult, ProjectLocation, ProjectStorage } from "./storage";
+import type {
+  FontStyleFile,
+  ImportedDrawing,
+  ImportedReference,
+  OpenResult,
+  ProjectLocation,
+  ProjectStorage,
+} from "./storage";
 
 type Files = Map<string, string>;
 
@@ -21,6 +28,8 @@ export interface MemoryStorage extends ProjectStorage {
   exportedDrawings: Map<string, string>;
   /** Makes the next drawing export act as though the user closed the picker. */
   cancelDrawingExport: boolean;
+  /** The fonts the app is told this computer has, with the bytes of each style's file. */
+  fonts: Map<string, { styles: FontStyleFile[]; data?: Uint8Array }>;
   /** Export folders by path, each a map of file names to their bytes. */
   exported: Map<string, Map<string, Uint8Array>>;
   /** Makes writing an exported image fail with this message until it is cleared. */
@@ -79,6 +88,7 @@ export function createMemoryStorage(): MemoryStorage {
     interrupted: null,
     saves: 0,
     pictures: new Map(),
+    fonts: new Map(),
     queued: [],
     queuedDrawing: null,
     exportedDrawings: new Map(),
@@ -214,6 +224,17 @@ export function createMemoryStorage(): MemoryStorage {
       for (const path of [...this.exported.keys()])
         if (path.startsWith(`${folder}/`) && !kept.has(path)) this.exported.delete(path);
       this.exported.set(folder, new Map([["export.json", new TextEncoder().encode(index)]]));
+    },
+    async listFonts() {
+      return [...this.fonts].map(([family, { styles }]) => ({ family, styles }));
+    },
+    async readFont(file) {
+      for (const { styles, data } of this.fonts.values()) if (data && styles.some((s) => s.file === file)) return data;
+      throw `Could not read the font "${file}".`;
+    },
+    async glyphOutlines(_file, _index, glyphs) {
+      // A square the size of an em for every glyph, which is enough to tell an outline from nothing.
+      return glyphs.map(() => "M0 0L1 0L1 -1L0 -1Z");
     },
     async readReference(file) {
       const data = this.pictures.get(file);

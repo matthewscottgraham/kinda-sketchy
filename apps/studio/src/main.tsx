@@ -24,6 +24,7 @@ import { createCanvasParts } from "./canvas/parts";
 import { canvasCommands } from "./commands/canvasCommands";
 import { devCommands } from "./commands/devCommands";
 import { strokeCommands } from "./commands/strokeCommands";
+import { textCommands } from "./commands/textCommands";
 import { drawingCommands } from "./commands/drawingCommands";
 import { referenceCommands } from "./commands/referenceCommands";
 import { frameCommands } from "./commands/frameCommands";
@@ -56,8 +57,9 @@ const commands = createCommands([
   ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
   ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
   ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
+  ...textCommands(workspace, view, canvas.editing, canvas.fonts),
   ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
-  ...drawingCommands(workspace, view, canvas.editing),
+  ...drawingCommands(workspace, view, canvas.editing, canvas.fonts),
   ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
   ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
   // Release builds leave these out unless built with VITE_DEV_TOOLS=1, for measuring the real app.

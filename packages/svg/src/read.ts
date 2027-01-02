@@ -12,6 +12,7 @@ import {
   newId,
   type PathNode,
   type PathShape,
+  type TextAlign,
 } from "@kinda-sketchy/document";
 import { IDENTITY, type Matrix, multiply, type Path, type Point } from "@kinda-sketchy/geometry";
 import { parseD } from "./d";
@@ -30,12 +31,14 @@ export interface SvgRead {
 }
 
 /** Elements that hold settings rather than drawing, and are no loss when they are passed over. */
+/** How a weight is written in CSS, where it is not a number. Lighter and bolder need the parent, which is not read. */
+const WEIGHTS: Readonly<Record<string, number>> = { normal: 400, bold: 700, lighter: 300, bolder: 700 };
+const ANCHORS: Readonly<Record<string, TextAlign>> = { start: "left", middle: "centre", end: "right" };
+
 const QUIET = new Set(["defs", "style", "title", "desc", "metadata", "namedview", "linearGradient", "radialGradient"]);
 
 const NOT_DRAWN: Readonly<Record<string, string>> = {
-  text: "text",
-  tspan: "text",
-  textPath: "text",
+  textPath: "text on a path",
   use: "a copy of another shape (use)",
   symbol: "a symbol",
   clipPath: "clipping",
@@ -204,10 +207,95 @@ export class SvgReader {
         return this.path(element, properties, common);
       case "image":
         return this.image(element, common);
+      case "text":
+        return this.text(element, properties, common);
       default:
         this.losses.add(`an element this app does not know, <${element.name}>`, element.attributes.id);
         return [];
     }
+  }
+
+  /**
+   * The lines of a text element. A `tspan` with a place of its own starts a new line, which is how every drawing
+   * app writes more than one line; one without stays in the line it is in.
+   */
+  private textLines(element: XmlElement): string[] {
+    const lines: string[] = [""];
+    const add = (text: string) => (lines[lines.length - 1] += text);
+    /** Set once anything has been written, so the first placed tspan does not leave an empty line above it. */
+    let started = false;
+    const walk = (parent: XmlElement) => {
+      if (parent.text) {
+        add(parent.text);
+        started ||= parent.text.trim() !== "";
+      }
+      for (const child of parent.children) {
+        if (child.local === "tspan") {
+          const own = child.attributes.x !== undefined || child.attributes.dy !== undefined;
+          if (own && started) lines.push("");
+          if (child.attributes.dx !== undefined) this.losses.add("text moved letter by letter", element.attributes.id);
+          walk(child);
+          started = true;
+        } else if (child.local === "textPath") {
+          this.losses.add("text on a path", element.attributes.id);
+        } else if (child.text) {
+          add(child.text);
+          started ||= child.text.trim() !== "";
+        }
+      }
+    };
+    walk(element);
+    return lines.map((line) => line.replace(/\s+/g, " ").trim()).filter((line, at, all) => line || at < all.length - 1);
+  }
+
+  /**
+   * Words in a box. SVG draws text from its baseline along one line, and this app holds it in a box that wraps,
+   * so the box is worked out from the font size: wide enough for the longest line not to wrap, and placed so the
+   * first baseline lands where the file puts it. The ascent is taken as four fifths of the size, which is near
+   * enough for every text font; the exact figure needs the font itself, which is not here.
+   */
+  private text(element: XmlElement, properties: Record<string, string>, common: Common): KnownObject[] {
+    const lines = this.textLines(element);
+    const text = lines.join("\n");
+    if (text.trim() === "") return [];
+    const id = common.extra?.svgId;
+    const size = readLength(properties["font-size"]) ?? 16;
+    const family = (properties["font-family"] ?? "Helvetica")
+      .split(",")[0]!
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    const weight = WEIGHTS[properties["font-weight"] ?? "normal"] ?? Number(properties["font-weight"]) ?? 400;
+    const slant = properties["font-style"] ?? "normal";
+    const align = ANCHORS[properties["text-anchor"] ?? "start"] ?? "left";
+    const letterSpacing = readLength(properties["letter-spacing"]) ?? 0;
+    const lineHeight = 1.2;
+    // Room for the longest line at a generous width per letter, so what came in on one line stays on one line.
+    const longest = Math.max(...lines.map((line) => line.length));
+    const width = longest * (size * 0.75 + letterSpacing) + size;
+    const height = lines.length * size * lineHeight;
+    // Most files put the place on the first tspan rather than on the text element, so both are looked at.
+    const placedSpan = element.children.find((c) => c.local === "tspan" && c.attributes.x !== undefined);
+    const from = { ...placedSpan?.attributes, ...element.attributes };
+    const x = numberOf(from.x) - (align === "centre" ? width / 2 : align === "right" ? width : 0);
+    const y = numberOf(from.y) - size * 0.8;
+    if (element.attributes.rotate !== undefined) this.losses.add("text turned letter by letter", id);
+    if (element.attributes.textLength !== undefined) this.losses.add("text stretched to a length", id);
+    return [
+      {
+        type: "text",
+        ...common,
+        transform: placed(common.transform, x, y),
+        ...this.paint(properties, common, { width, height }),
+        text,
+        font: { family, weight: Math.min(1000, Math.max(100, weight)), italic: slant !== "normal" },
+        size,
+        lineHeight,
+        letterSpacing,
+        align,
+        width,
+        height,
+      },
+    ];
   }
 
   private common(element: XmlElement, properties: Record<string, string>, outer: Matrix): Common {

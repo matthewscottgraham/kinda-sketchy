@@ -369,6 +369,12 @@ export const PAINT_PROPERTIES = [
   "visibility",
   "mix-blend-mode",
   "color",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "letter-spacing",
+  "text-anchor",
 ] as const;
 
 /**

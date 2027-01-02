@@ -1,4 +1,13 @@
-import type { Ellipse, Gradient, Group, KnownObject, PathShape, Rectangle, Reference } from "@kinda-sketchy/document";
+import type {
+  Ellipse,
+  Gradient,
+  Group,
+  KnownObject,
+  PathShape,
+  Rectangle,
+  Reference,
+  TextBox,
+} from "@kinda-sketchy/document";
 import { describe, expect, it } from "vitest";
 import { readSvg } from "./read";
 
@@ -205,12 +214,65 @@ describe("gradients", () => {
   });
 });
 
+describe("text", () => {
+  it("reads words, their font and their size", () => {
+    const box = only(
+      `<text id="t" x="10" y="40" font-family="Georgia, serif" font-size="20" font-weight="bold" font-style="italic" fill="#112233">Hello</text>`,
+    ) as TextBox;
+    expect(box).toMatchObject({
+      type: "text",
+      text: "Hello",
+      font: { family: "Georgia", weight: 700, italic: true },
+      size: 20,
+      align: "left",
+      fill: "#112233",
+    });
+    // The baseline in the file becomes the top of the box, an ascent above it.
+    expect(box.transform).toEqual([1, 0, 0, 1, 10, 24]);
+  });
+
+  it("takes each placed tspan as a line of its own", () => {
+    const box = only(
+      `<text x="0" y="10" font-size="10"><tspan x="0" y="10">one</tspan><tspan x="0" dy="12">two</tspan></text>`,
+    ) as TextBox;
+    expect(box.text).toBe("one\ntwo");
+  });
+
+  it("keeps a tspan without a place of its own in the same line", () => {
+    const box = only(`<text x="0" y="10" font-size="10">a <tspan fill="#ff0000">b</tspan></text>`) as TextBox;
+    expect(box.text).toBe("a b");
+  });
+
+  it("reads the anchor as the alignment, and places the box by it", () => {
+    const middle = only(`<text x="100" y="10" font-size="10" text-anchor="middle">hi</text>`) as TextBox;
+    expect(middle.align).toBe("centre");
+    expect(middle.transform[4]).toBe(100 - middle.width / 2);
+    const end = only(`<text x="100" y="10" font-size="10" text-anchor="end">hi</text>`) as TextBox;
+    expect(end.align).toBe("right");
+    expect(end.transform[4]).toBe(100 - end.width);
+  });
+
+  it("leaves a box wide enough that its words do not wrap", () => {
+    const box = only(`<text x="0" y="10" font-size="10">a longer line of words</text>`) as TextBox;
+    expect(box.width).toBeGreaterThan("a longer line of words".length * 7);
+  });
+
+  it("counts text on a path and text placed letter by letter", () => {
+    expect(lost(`<text x="0" y="0" rotate="10 20">hi</text>`)).toContain("text turned letter by letter");
+    expect(lost(`<textPath href="#p">hi</textPath>`)).toContain("text on a path");
+  });
+
+  it("leaves out a text element with nothing in it", () => {
+    expect(readSvg(page(`<text x="0" y="0"> </text>`)).objects).toEqual([]);
+  });
+});
+
 describe("what does not come across", () => {
   it("counts each kind once, with the ids it happened on", () => {
-    const read = readSvg(page(`<text id="a">hi</text><text id="b">there</text><use id="c" href="#a"/>`));
+    const read = readSvg(page(`<mask id="a"/><mask id="b"/><use id="c" href="#a"/>`));
     expect(read.objects).toEqual([]);
     expect(read.losses).toEqual([
-      { what: "text", count: 2, ids: ["a", "b"] },
+      { what: "a mask", count: 2, ids: ["a", "b"] },
       { what: "a copy of another shape (use)", count: 1, ids: ["c"] },
     ]);
   });

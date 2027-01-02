@@ -4,7 +4,9 @@ import {
   handTool,
   fitView,
   hitTest,
+  isEmptyText,
   overlayMarks,
+  typeKey,
   panBy,
   REACH,
   toCanvas,
@@ -12,11 +14,13 @@ import {
   zoomAt,
   type Cursor,
   type Pointer,
+  type TypingOverlay,
   type Tool,
   type ToolContext,
   type ToolId,
   type View,
 } from "@kinda-sketchy/editor";
+import { deleteObjects, findObject, type TextBox } from "@kinda-sketchy/document";
 import { multiply, scaling, transformPath } from "@kinda-sketchy/geometry";
 import { createRenderer, type Renderer } from "@kinda-sketchy/render";
 import { Menu, Popover } from "@kinda-sketchy/ui";
@@ -27,6 +31,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { Commands } from "../commands/commands";
 import type { OpenProject, Workspace } from "../project/workspace";
 import type { ReferencePictures } from "./references";
+import { layoutOf } from "./textLayout";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
 import { canvasMenu } from "./canvasMenu";
@@ -38,6 +43,7 @@ import type { Brushes } from "./brushes";
 import { runFill } from "./fillRunner";
 import { nativePenPressure } from "./penPressure";
 import type { CanvasPreferences } from "./preferences";
+import type { FontLibrary } from "./fonts";
 import { IS_MAC } from "../shell/platform";
 import { spaceHeld } from "./spaceHeld";
 
@@ -50,6 +56,7 @@ interface Props {
   brushes: Brushes;
   colours: RecentColours;
   pictures: ReferencePictures;
+  fonts: FontLibrary;
   preferences: StoreApi<CanvasPreferences>;
   /** Changes when the theme changes, so the colours are read again. */
   theme: string;
@@ -77,6 +84,7 @@ const CURSORS: Record<ToolId, string> = {
   gradient: "crosshair",
   fill: "crosshair",
   region: "crosshair",
+  text: "text",
 };
 
 /** Tools where holding Alt picks up a colour instead. Shape tools use Alt to draw from the middle. */
@@ -119,6 +127,7 @@ export function CanvasPane({
   brushes,
   colours,
   pictures,
+  fonts,
   preferences,
   theme,
 }: Props) {
@@ -132,8 +141,9 @@ export function CanvasPane({
   const canvas = canvasId ? project.state.canvases[canvasId] : undefined;
 
   // Everything the drawing loop reads, kept current without restarting it.
-  const live = useRef({ project, pane, prefs, theme, onion });
-  live.current = { project, pane, prefs, theme, onion };
+  const typing = useStore(editing.store, (s) => s.typing);
+  const live = useRef({ project, pane, prefs, theme, onion, typing });
+  live.current = { project, pane, prefs, theme, onion, typing };
 
   const gpu = useRef<{ gr: GrDirectContext; surface: Surface; renderer: Renderer; ratio: number } | null>(null);
   const redraw = useRef<() => void>(() => {});
@@ -228,8 +238,42 @@ export function CanvasPane({
         }
         colours.remember(colour);
       },
+      textStyle: () => editing.store.getState().text,
+      typing: () => editing.store.getState().typing,
+      setTyping: (typing) => {
+        const last = editing.store.getState().typing;
+        editing.setTyping(typing);
+        // A box left without a word in it is not worth keeping.
+        if (last && last.id !== typing?.id) {
+          const found = findObject(shown(), last.id);
+          if (found && isEmptyText(found.object) && open.readOnly === null)
+            open.doc.editCanvas(id, deleteObjects([last.id]));
+        }
+      },
+      findObject: (objectId) => findObject(shown(), objectId)?.object ?? null,
+      layoutText: (o) => layoutOf(fonts, o),
     };
   }
+
+  // Keys go to the caret while a text box is being typed into, so typing "b" writes a letter rather than
+  // taking the brush. Cut, Copy, Paste, Undo and the other command keys are left to the commands.
+  useEffect(() => {
+    if (!typing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !editing.store.getState().typing) return;
+      const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+      if (mod && /^[xcvzy]$/i.test(e.key)) return;
+      const used = typeKey(context(), { key: e.key, shift: e.shiftKey, mod, alt: e.altKey });
+      if (!used) return;
+      e.preventDefault();
+      e.stopPropagation();
+      redraw.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+    // The context is rebuilt on every call, so it never goes stale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typing]);
 
   // Sets up the surface once, and keeps it the size of the element in device pixels.
   useEffect(() => {
@@ -261,6 +305,16 @@ export function CanvasPane({
       const ratio = scaling(g.ratio);
       const { look, overlay } = lookOf(pr);
       const active = dragging.current ?? tool.current;
+      const typed = live.current.typing;
+      const typedBox = typed && findObject(c, typed.id);
+      const typing: TypingOverlay | null =
+        typed && typedBox && typedBox.object.type === "text"
+          ? (() => {
+              const box = typedBox.object as TextBox;
+              const layout = layoutOf(fonts, box);
+              return layout ? { object: box, matrix: typedBox.matrix, layout, caret: typed.caret } : null;
+            })()
+          : null;
       const marks = overlayMarks({
         canvas: c,
         view,
@@ -275,6 +329,7 @@ export function CanvasPane({
         guides: pr.guides.show ? pr.guides : null,
         perspective: pr.perspective,
         guidesLocked: pr.guidesLocked,
+        typing,
       }).map((m) => ({
         ...m,
         path: transformPath(ratio, m.path),
@@ -323,11 +378,19 @@ export function CanvasPane({
         gpu.current.renderer.resize(surface);
         gpu.current.surface.delete();
         gpu.current = { ...gpu.current, surface, ratio };
-      } else gpu.current = { gr, surface, renderer: createRenderer(kit, surface, { picture: pictures.get }), ratio };
+      } else {
+        const options = { picture: pictures.get, font: fonts.get };
+        gpu.current = { gr, surface, renderer: createRenderer(kit, surface, options), ratio };
+      }
       draw();
     };
     // A reference picture that finishes loading is drawn in place of the box that stood in for it.
     const stopPictures = pictures.onLoad(() => {
+      gpu.current?.renderer.refresh();
+      request();
+    });
+    // Text stands empty until its font has been read, so the canvas is drawn again once it arrives.
+    const stopFonts = fonts.onLoad(() => {
       gpu.current?.renderer.refresh();
       request();
     });
@@ -365,6 +428,7 @@ export function CanvasPane({
     return () => {
       observer.disconnect();
       stopPictures();
+      stopFonts();
       el.removeEventListener("wheel", wheel);
       cancelAnimationFrame(frame);
       clearTimeout(settle);

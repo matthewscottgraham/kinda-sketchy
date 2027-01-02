@@ -16,6 +16,7 @@ const HELD: Record<string, { mac: string; other: string }> = {
   mod: { mac: "Command", other: "Ctrl" },
   alt: { mac: "Option", other: "Alt" },
   shift: { mac: "Shift", other: "Shift" },
+  escape: { mac: "Escape", other: "Escape" },
 };
 
 export function heldKey(key: string, mac: boolean): string {

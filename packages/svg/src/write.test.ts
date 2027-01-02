@@ -9,10 +9,11 @@ import {
   type Rectangle,
   type SceneObject,
   type Stroke,
+  type TextBox,
 } from "@kinda-sketchy/document";
 import { describe, expect, it } from "vitest";
 import { readSvg } from "./read";
-import { writeSvg } from "./write";
+import { TEXT_AS_LETTERS, writeSvg } from "./write";
 
 const base = {
   transform: [1, 0, 0, 1, 0, 0] as const,
@@ -234,7 +235,85 @@ describe("what cannot go out", () => {
   });
 });
 
+const words = (over: Partial<TextBox> = {}): TextBox => ({
+  type: "text",
+  id: "w1",
+  ...base,
+  text: "Hello",
+  font: { family: "Georgia", weight: 400, italic: false },
+  size: 20,
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  align: "left",
+  width: 80,
+  height: 24,
+  fill: "#112233",
+  stroke: null,
+  strokeWidth: 1,
+  ...over,
+});
+
+describe("text", () => {
+  it("writes the words, the font and the colour", () => {
+    const { text } = write([words()]);
+    expect(text).toContain(`font-family="Georgia"`);
+    expect(text).toContain(`font-size="20"`);
+    expect(text).toContain(`fill="#112233"`);
+    expect(text).toContain(`<tspan x="0" y="16">Hello</tspan>`);
+  });
+
+  it("writes the weight and the slant only when they are not the usual ones", () => {
+    expect(write([words()]).text).not.toContain("font-weight");
+    const bold = write([words({ font: { family: "Georgia", weight: 700, italic: true } })]).text;
+    expect(bold).toContain(`font-weight="700"`);
+    expect(bold).toContain(`font-style="italic"`);
+  });
+
+  it("writes one tspan for each line", () => {
+    const { text } = write([words({ text: "one\ntwo" })]);
+    expect(text).toContain(`y="16">one<`);
+    expect(text).toContain(`y="40">two<`);
+  });
+
+  it("writes the alignment as the anchor, at the matching place in the box", () => {
+    expect(write([words({ align: "centre" })]).text).toContain(`text-anchor="middle"`);
+    expect(write([words({ align: "centre" })]).text).toContain(`<tspan x="40"`);
+    expect(write([words({ align: "right" })]).text).toContain(`<tspan x="80"`);
+  });
+
+  it("says text was written as letters, so the app can offer outlines instead", () => {
+    expect(write([words()]).losses.map((l) => l.what)).toEqual([TEXT_AS_LETTERS]);
+  });
+
+  it("writes nothing for an empty box", () => {
+    const { text } = write([words({ text: "" })]);
+    expect(text).not.toContain("<text");
+  });
+
+  it("escapes what it writes", () => {
+    expect(write([words({ text: "a < b & c" })]).text).toContain("a &lt; b &amp; c");
+  });
+});
+
 describe("a round trip", () => {
+  it("brings text back with its words, font, size and alignment", () => {
+    const canvas = canvasOf([words({ text: "one\ntwo", align: "centre", transform: [1, 0, 0, 1, 10, 5] })]);
+    const { text } = writeSvg(canvas);
+    const read = readSvg(text);
+    const back = read.objects[0] as Group;
+    const box = back.children[0] as TextBox;
+    expect(box).toMatchObject({
+      type: "text",
+      text: "one\ntwo",
+      font: { family: "Georgia", weight: 400, italic: false },
+      size: 20,
+      align: "centre",
+      fill: "#112233",
+    });
+    // The box is measured again on the way in, so it lands where the words do, not where the old box was.
+    expect(box.transform[5]).toBe(5);
+  });
+
   it("brings back the shapes, names, ids, colours and gradients that went out", () => {
     const canvas = canvasOf([
       rect({

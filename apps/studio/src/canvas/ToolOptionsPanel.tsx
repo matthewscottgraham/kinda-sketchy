@@ -12,6 +12,8 @@ import { applyStyle } from "./style";
 import { BrushOptions, EraserOptions, NudgeOptions } from "./BrushOptions";
 import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
+import type { FontLibrary } from "./fonts";
+import { TextOptions } from "./TextOptions";
 
 type Field = keyof Style;
 
@@ -29,11 +31,13 @@ export function ToolOptionsPanel({
   project,
   editing,
   brushes,
+  fonts,
   commands,
 }: {
   project: OpenProject;
   editing: Editing;
   brushes: Brushes;
+  fonts: FontLibrary;
   commands: Commands;
 }) {
   const tool = useStore(editing.store, (s) => s.tool);
@@ -215,6 +219,7 @@ export function ToolOptionsPanel({
           </label>
         </>
       );
+    if (tool === "text") return <TextOptions project={project} editing={editing} fonts={fonts} />;
     if (tool === "eyedropper") return null;
     if (tool === "region")
       return (

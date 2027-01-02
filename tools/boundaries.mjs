@@ -11,7 +11,7 @@ export const ALLOWED = {
   "packages/document": ["geometry", "immer"],
   "packages/brushes": ["geometry", "document"],
   "packages/fill": [],
-  "packages/editor": ["geometry", "document", "brushes", "fill"],
+  "packages/editor": ["geometry", "document", "brushes", "fill", "text"],
   "packages/render": ["geometry", "document", "brushes", "text", "canvaskit-wasm"],
   "packages/svg": ["geometry", "document", "brushes"],
   "packages/text": ["geometry"],

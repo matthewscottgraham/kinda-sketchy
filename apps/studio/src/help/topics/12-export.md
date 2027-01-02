@@ -53,4 +53,6 @@ A place is checked before anything is written. One that will not fit the largest
 
 {canvas.export-svg} writes the canvas on screen as one SVG file, for Inkscape, Illustrator, Figma or anything else that reads one. Layers come out as layers, groups as groups, and shapes keep their kind, their colours and their gradients.
 
+Text is written as outlines, so the words keep their shape for a reader without the font. The list before the file is written says so and offers to keep it as letters instead, which can still be edited in another app but is drawn in whatever font the reader has.
+
 Ink and colour strokes are written as the shape of their line. A pencil stroke is grain stamped along a line, which no outline can hold, so it is left out; the list before the file is written offers to outline pencil strokes anyway if the shape matters more to you than the grain. References are left out, as they are from every export.

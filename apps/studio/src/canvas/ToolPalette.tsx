@@ -18,6 +18,7 @@ import {
   RectangleIcon,
   RegionIcon,
   SelectIcon,
+  TextIcon,
 } from "@kinda-sketchy/ui";
 import { useStore } from "zustand";
 import { TOOL_GROUPS } from "../commands/canvasCommands";
@@ -43,6 +44,7 @@ const ICONS: Record<string, ReactNode> = {
   ellipse: <EllipseIcon />,
   polygon: <PolygonIcon />,
   line: <LineIcon />,
+  text: <TextIcon />,
 };
 
 /** Arrow keys move between the tools, so Tab passes them in one step. Both axes, as the strip may be turned. */

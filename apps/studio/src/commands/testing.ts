@@ -16,6 +16,7 @@ import { drawingCommands } from "./drawingCommands";
 import { referenceCommands } from "./referenceCommands";
 import { regionCommands } from "./regionCommands";
 import { strokeCommands } from "./strokeCommands";
+import { textCommands } from "./textCommands";
 
 export function testApp() {
   const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
@@ -30,8 +31,9 @@ export function testApp() {
     ...canvasCommands(workspace, view, canvas.editing, canvas.docks),
     ...objectCommands(workspace, view, canvas.editing, canvas.preferences),
     ...strokeCommands(workspace, view, canvas.editing, canvas.brushes, canvas.loadKit),
+    ...textCommands(workspace, view, canvas.editing, canvas.fonts),
     ...referenceCommands(workspace, view, canvas.editing, canvas.pictures),
-    ...drawingCommands(workspace, view, canvas.editing),
+    ...drawingCommands(workspace, view, canvas.editing, canvas.fonts),
     ...regionCommands(workspace, view, canvas.editing, canvas.preferences),
     ...frameCommands(workspace, view, canvas.editing, canvas.preferences),
     ...appCommands({ appearance, openDialog: (dialog) => view.setState({ dialog }), quit: vi.fn(), updates }),

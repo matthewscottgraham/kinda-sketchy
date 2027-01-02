@@ -8,6 +8,7 @@ import {
   type KnownObject,
   type Layer,
   type SceneObject,
+  type TextBox,
   outlineOf,
 } from "@kinda-sketchy/document";
 import { alphaOf, isIdentity, type Matrix, multiply, type Path, solid } from "@kinda-sketchy/geometry";
@@ -43,6 +44,15 @@ const BLEND: Readonly<Record<BlendMode, string>> = {
 
 /** What a pencil stroke left out of an export is called, so the app can offer to outline it instead. */
 export const PENCIL_LEFT_OUT = "a pencil stroke, whose grain an outline cannot hold";
+
+/**
+ * What text written as letters is called, so the app can offer to write it as outlines instead. SVG has no text box
+ * that wraps, and a reader without the font draws it in another, so the shape of the words is not guaranteed.
+ */
+export const TEXT_AS_LETTERS = "text, written as letters for a reader that has the font";
+
+/** The ascent taken when writing text, matching what the reader takes. Four fifths of the size suits text fonts. */
+const ASCENT = 0.8;
 
 const escapeXml = (text: string) =>
   text.replace(/[<>&"']/g, (c) => `&${{ "<": "lt", ">": "gt", "&": "amp", '"': "quot", "'": "apos" }[c]};`);
@@ -195,10 +205,35 @@ export class SvgWriter {
       if (!d) return "";
       return `${pad}<path ${common}${this.transform(o.transform)} ${this.paintAttributes(paint)} fill-rule="nonzero" d="${d}"/>`;
     }
+    if (o.type === "text") return this.text(o, common, pad);
     const paint = this.paintAttributes(o);
     const shape = this.shape(o);
     if (!shape) return "";
     return `${pad}<${shape.name} ${common}${this.transform(o.transform)} ${paint}${shape.own}/>`;
+  }
+
+  /** Words, as one `tspan` per line of the text. Where the lines wrap in the box cannot be written. */
+  private text(o: TextBox, common: string, pad: string): string {
+    if (o.text === "") return "";
+    this.losses.add(TEXT_AS_LETTERS, svgIdOf(o) ?? o.id);
+    const step = o.size * o.lineHeight;
+    const x = o.align === "centre" ? o.width / 2 : o.align === "right" ? o.width : 0;
+    const anchor = o.align === "centre" ? "middle" : o.align === "right" ? "end" : "start";
+    const font = [
+      `font-family="${escapeXml(o.font.family)}"`,
+      `font-size="${this.n(o.size)}"`,
+      ...(o.font.weight === 400 ? [] : [`font-weight="${Math.round(o.font.weight)}"`]),
+      ...(o.font.italic ? [`font-style="italic"`] : []),
+      ...(o.letterSpacing ? [`letter-spacing="${this.n(o.letterSpacing)}"`] : []),
+      ...(anchor === "start" ? [] : [`text-anchor="${anchor}"`]),
+    ].join(" ");
+    const lines = o.text.split("\n").map((line, at) => {
+      const y = o.size * ASCENT + at * step;
+      return `${pad}  <tspan x="${this.n(x)}" y="${this.n(y)}">${escapeXml(line)}</tspan>`;
+    });
+    const paint = this.paintAttributes(o);
+    const open = `${pad}<text ${common}${this.transform(o.transform)} ${paint} ${font}>`;
+    return `${open}\n${lines.join("\n")}\n${pad}</text>`;
   }
 
   /** A shape keeps its own kind where SVG has one, so a rectangle read back is still a rectangle. */

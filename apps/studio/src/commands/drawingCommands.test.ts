@@ -55,17 +55,17 @@ describe("importing a drawing", () => {
 
   it("asks before importing a file with something missing, and imports nothing if cancelled", async () => {
     const app = await ready(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
-      <text id="a">one</text><text id="b">two</text><rect width="4" height="4"/></svg>`);
+      <mask id="a"/><mask id="b"/><rect width="4" height="4"/></svg>`);
     const running = app.run();
     const question = await app.answer("cancel");
-    expect(question.files).toEqual(["2 \u00d7 text (#a, #b)"]);
+    expect(question.files).toEqual(["2 \u00d7 a mask (#a, #b)"]);
     await running;
     expect(app.canvasNow().layers).toHaveLength(1);
   });
 
   it("imports the rest when the user says so", async () => {
     const app = await ready(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
-      <text id="a">one</text><rect width="4" height="4"/></svg>`);
+      <mask id="a"/><rect width="4" height="4"/></svg>`);
     const running = app.run();
     await app.answer("import");
     await running;
@@ -129,7 +129,7 @@ describe("exporting a drawing", () => {
   it("writes the canvas out under its own name, with no questions when nothing is lost", async () => {
     const app = await ready(DRAWING);
     await app.run();
-    const out = exportDrawing(app.workspace, app.view, app.canvas.editing);
+    const out = exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts);
     await out();
     const [name, text] = [...app.storage.exportedDrawings][0]!;
     expect(name).toBe("Canvas 1");
@@ -142,7 +142,7 @@ describe("exporting a drawing", () => {
     const app = await ready(DRAWING);
     const { doc, canvas } = app.project();
     doc.editCanvas(canvas!, { label: "Draw", change: (c) => void c.layers[0]!.objects.push(PENCIL) });
-    const running = exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts)();
     const question = await app.answer("cancel");
     expect(question.files![0]).toMatch(/pencil stroke/);
     await running;
@@ -153,7 +153,7 @@ describe("exporting a drawing", () => {
     const app = await ready(DRAWING);
     const { doc, canvas } = app.project();
     doc.editCanvas(canvas!, { label: "Draw", change: (c) => void c.layers[0]!.objects.push(PENCIL) });
-    const running = exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts)();
     const question = await app.answer("outline");
     expect(question.choices.map((c) => c.answer)).toEqual(["cancel", "outline", "export"]);
     await running;
@@ -163,7 +163,7 @@ describe("exporting a drawing", () => {
   it("writes nothing when the user closes the picker", async () => {
     const app = await ready(DRAWING);
     app.storage.cancelDrawingExport = true;
-    await exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    await exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts)();
     expect(app.storage.exportedDrawings.size).toBe(0);
     expect(app.workspace.store.getState().error).toBeNull();
   });

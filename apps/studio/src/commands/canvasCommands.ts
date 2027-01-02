@@ -61,6 +61,7 @@ const TOOL_GROUPS: { id: ToolId; title: string; shortcut: string }[][] = [
     { id: "gradient", title: "Gradient", shortcut: "G" },
     { id: "eyedropper", title: "Eyedropper", shortcut: "I" },
   ],
+  [{ id: "text", title: "Text", shortcut: "T" }],
   [{ id: "region", title: "Region", shortcut: "C" }],
 ];
 const TOOLS = TOOL_GROUPS.flat();

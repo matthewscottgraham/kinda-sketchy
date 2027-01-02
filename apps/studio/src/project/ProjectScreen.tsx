@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CanvasKit } from "canvaskit-wasm";
 import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
@@ -33,6 +33,8 @@ export function ProjectScreen({
   parts: CanvasParts;
 }) {
   const { problems, readOnly } = project;
+  // Fonts a drawing asks for that this computer has not got. The list grows as text is drawn, so it is watched.
+  const missingFonts = useSyncExternalStore(parts.fonts.onLoad, parts.fonts.missing);
   const theme = useThemeKey();
   const timelineOpen = useStore(parts.preferences, (s) => s.timeline);
   const [kit, setKit] = useState<CanvasKit | null>(null);
@@ -69,7 +71,13 @@ export function ProjectScreen({
       title: "Tool options",
       home: "left",
       content: (
-        <ToolOptionsPanel project={project} editing={parts.editing} brushes={parts.brushes} commands={commands} />
+        <ToolOptionsPanel
+          project={project}
+          editing={parts.editing}
+          brushes={parts.brushes}
+          fonts={parts.fonts}
+          commands={commands}
+        />
       ),
     },
     {
@@ -163,6 +171,14 @@ export function ProjectScreen({
   return (
     <ColourSourcesContext.Provider value={colours}>
       <div className="project">
+        {missingFonts.length > 0 && (
+          <section className="notice" aria-label="Fonts this computer has not got">
+            <p>
+              Not on this computer: {missingFonts.join(", ")}. That text is drawn in the nearest font there is, and
+              keeps the font it asks for, so it comes back when the font is installed.
+            </p>
+          </section>
+        )}
         {readOnly !== null && (
           <section className="notice" aria-label="Why this project is read-only">
             <p>This project is read-only. {readOnly}</p>
@@ -194,6 +210,7 @@ export function ProjectScreen({
             brushes={parts.brushes}
             colours={parts.colours}
             pictures={parts.pictures}
+            fonts={parts.fonts}
             preferences={parts.preferences}
           />
         </PanelDocks>

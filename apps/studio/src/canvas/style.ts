@@ -1,6 +1,6 @@
 // Changing the style new shapes are drawn with. The selected objects change with it, as one undo step per gesture.
 import { changeObject, type Canvas, type Edit, type KnownObject } from "@kinda-sketchy/document";
-import type { Style } from "@kinda-sketchy/editor";
+import type { Style, TextChoice } from "@kinda-sketchy/editor";
 import type { OpenProject } from "../project/workspace";
 import type { Brushes } from "./brushes";
 import type { Editing } from "./editing";
@@ -46,6 +46,31 @@ export function applyStyle<F extends Field>(
   );
   const together: Edit<Canvas> = { label: LABELS[field], change: (c) => edits.forEach((e) => e.change(c)) };
   project.doc.editCanvas(canvas.id, together, `${field}-${gesture}`);
+}
+
+const TEXT_LABELS: Record<keyof TextChoice, string> = {
+  font: "Change Font",
+  size: "Change Text Size",
+  lineHeight: "Change Line Height",
+  letterSpacing: "Change Letter Spacing",
+  align: "Change Alignment",
+};
+
+/** Sets part of the style new text is made with. Selected text boxes change with it, as one undo step per gesture. */
+export function applyTextStyle(project: OpenProject, editing: Editing, change: Partial<TextChoice>, gesture: string) {
+  editing.setText(change);
+  const field = Object.keys(change)[0] as keyof TextChoice | undefined;
+  const pane = editing.current();
+  const canvas = pane.canvas && project.state.canvases[pane.canvas];
+  if (!field || !canvas || project.readOnly !== null || !pane.selection.length) return;
+  const label = TEXT_LABELS[field];
+  const edits = pane.selection.map((id) =>
+    changeObject(label, id, (o) => {
+      if (o.type === "text") Object.assign(o, change);
+    }),
+  );
+  const together: Edit<Canvas> = { label, change: (c) => edits.forEach((e) => e.change(c)) };
+  project.doc.editCanvas(canvas.id, together, `text-${field}-${gesture}`);
 }
 
 /**

@@ -1,5 +1,14 @@
 // The marks drawn over the artwork while editing, in screen pixels. Never exported.
-import { findObject, localBounds, pathOfNodes, type Canvas, type Id, type Region } from "@kinda-sketchy/document";
+import {
+  findObject,
+  localBounds,
+  pathOfNodes,
+  type Canvas,
+  type Id,
+  type Region,
+  type TextBox,
+} from "@kinda-sketchy/document";
+import { caretLine, hasSelection, selected, type Caret, type TextLayout } from "@kinda-sketchy/text";
 import {
   apply,
   ellipsePath,
@@ -7,6 +16,7 @@ import {
   multiply,
   rectPath,
   transformPath,
+  type Matrix,
   type Path,
   type Point,
   type Rect,
@@ -84,6 +94,17 @@ export interface OverlayInput {
   perspective: boolean;
   /** Whether every guide's handles are locked. */
   guidesLocked: boolean;
+  /** The text box being typed into, laid out, or null when nothing is. */
+  typing?: TypingOverlay | null;
+}
+
+/** What is needed to draw the caret and the selection of the box being typed into. */
+export interface TypingOverlay {
+  readonly object: TextBox;
+  /** From the box's own space to the canvas. */
+  readonly matrix: Matrix;
+  readonly layout: TextLayout;
+  readonly caret: Caret;
 }
 
 const boxPath = (r: Rect): Path => transformPath([1, 0, 0, 1, r.x, r.y], rectPath(r.width, r.height));
@@ -293,6 +314,48 @@ function regionMarks({ canvas, view, region, colours }: OverlayInput, editing: b
   return marks;
 }
 
+/** The caret, and the lines of what is selected, in the box being typed into. */
+function typingMarks(input: OverlayInput): OverlayMark[] {
+  const typing = input.typing;
+  if (!typing) return [];
+  const toScreen = multiply(viewMatrix(input.view), typing.matrix);
+  const { layout, caret } = typing;
+  const marks: OverlayMark[] = [];
+  if (hasSelection(caret)) {
+    const { from, to } = selected(caret);
+    for (const line of layout.lines) {
+      const cells = line.cells.filter((c) => c.at + c.length > from && c.at < to);
+      const first = cells[0];
+      const last = cells[cells.length - 1];
+      if (!first || !last) continue;
+      const box = {
+        x: first.x,
+        y: line.baseline - layout.vertical.ascent * layout.style.size,
+        width: last.x + last.advance - first.x,
+        height: (layout.vertical.ascent + layout.vertical.descent) * layout.style.size,
+      };
+      marks.push({ path: transformPath(toScreen, boxPath(box)), fill: fade(input.colours.selection, 0.3) });
+    }
+  }
+  const at = caretLine(layout, caret.at);
+  marks.push({
+    path: transformPath(toScreen, [
+      { kind: "move", to: { x: at.x, y: at.top } },
+      { kind: "line", to: { x: at.x, y: at.bottom } },
+    ]),
+    stroke: input.colours.selection,
+    width: 2,
+  });
+  // The box itself, so an empty one can still be seen while it is typed into.
+  marks.push({
+    path: transformPath(toScreen, boxPath({ x: 0, y: 0, width: typing.object.width, height: typing.object.height })),
+    stroke: fade(input.colours.selection, 0.5),
+    width: 1,
+    dash: [4, 3],
+  });
+  return marks;
+}
+
 export function overlayMarks(input: OverlayInput): OverlayMark[] {
   const { canvas, view, size, selection, tool, colours } = input;
   const screen = viewMatrix(view);
@@ -307,6 +370,7 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
     }
   }
   if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
+  marks.push(...typingMarks(input));
   if (tool.points) marks.push(...pointMarks(input));
   else {
     const many = selection.length > MOST_OUTLINES;

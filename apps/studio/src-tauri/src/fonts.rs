@@ -223,10 +223,72 @@ fn font_bytes(file: &str) -> Reply<Vec<u8>> {
     fs::read(&real).map_err(|e| format!("Could not read the font \"{file}\". {e}"))
 }
 
-/// A font's bytes, for the drawing engine to make a typeface from.
+/// Reads four bytes as a number, in the order font files are written.
+fn be32(data: &[u8], at: usize) -> Option<u32> {
+    let bytes: [u8; 4] = data.get(at..at + 4)?.try_into().ok()?;
+    Some(u32::from_be_bytes(bytes))
+}
+
+fn be16(data: &[u8], at: usize) -> Option<u16> {
+    let bytes: [u8; 2] = data.get(at..at + 2)?.try_into().ok()?;
+    Some(u16::from_be_bytes(bytes))
+}
+
+/// One font of a collection file, written out as a file of its own.
+///
+/// A collection holds several fonts that share their tables, and the drawing engine takes only the first font of a
+/// file. Helvetica Bold and most of the other weights Apple ships live further in, so the font asked for is copied
+/// out with its own table directory, which makes an ordinary font file of it.
+fn one_of_collection(data: &[u8], index: u32) -> Option<Vec<u8>> {
+    let count = ttf_parser::fonts_in_collection(data)?;
+    if index >= count {
+        return None;
+    }
+    let directory = be32(data, 12 + index as usize * 4)? as usize;
+    let tables = be16(data, directory + 4)? as usize;
+    let mut records = Vec::with_capacity(tables);
+    for table in 0..tables {
+        let at = directory + 12 + table * 16;
+        let tag = data.get(at..at + 4)?.to_vec();
+        let checksum = be32(data, at + 4)?;
+        let from = be32(data, at + 8)? as usize;
+        let length = be32(data, at + 12)? as usize;
+        records.push((tag, checksum, data.get(from..from + length)?));
+    }
+    // The three numbers after the table count are a search hint every reader works out for itself.
+    let span = 2u16.pow(u16::try_from(tables).ok()?.ilog2()) * 16;
+    let mut out = Vec::new();
+    out.extend_from_slice(&be32(data, directory)?.to_be_bytes());
+    out.extend_from_slice(&u16::try_from(tables).ok()?.to_be_bytes());
+    out.extend_from_slice(&span.to_be_bytes());
+    out.extend_from_slice(&u16::try_from(tables).ok()?.ilog2().to_be_bytes()[2..]);
+    out.extend_from_slice(&(u16::try_from(tables).ok()? * 16 - span).to_be_bytes());
+    let mut at = 12 + records.len() * 16;
+    for (tag, checksum, table) in &records {
+        out.extend_from_slice(tag);
+        out.extend_from_slice(&checksum.to_be_bytes());
+        out.extend_from_slice(&u32::try_from(at).ok()?.to_be_bytes());
+        out.extend_from_slice(&u32::try_from(table.len()).ok()?.to_be_bytes());
+        at += table.len().next_multiple_of(4);
+    }
+    for (_, _, table) in &records {
+        out.extend_from_slice(table);
+        out.resize(out.len().next_multiple_of(4), 0);
+    }
+    Some(out)
+}
+
+/// A font's bytes, for the drawing engine to make a typeface from. One font of a collection comes out on its own.
 #[tauri::command(async)]
-pub fn read_font(file: String) -> Reply<Response> {
-    font_bytes(&file).map(Response::new)
+pub fn read_font(file: String, index: u32) -> Reply<Response> {
+    let data = font_bytes(&file)?;
+    if index == 0 {
+        return Ok(Response::new(data));
+    }
+    match one_of_collection(&data, index) {
+        Some(one) => Ok(Response::new(one)),
+        None => Err(format!("Font {index} is not in \"{file}\".")),
+    }
 }
 
 /// Builds an SVG path as the outline is walked. Font units go out as fractions of an em, with y down as the canvas has
@@ -303,6 +365,29 @@ pub fn glyph_outlines(file: String, index: u32, glyphs: Vec<u16>) -> Reply<Vec<S
 mod tests {
     use super::{font_bytes, glyph_outlines, is_font, list_fonts, roots};
     use std::path::Path;
+
+    #[test]
+    fn a_font_is_copied_out_of_a_collection() {
+        let collections: Vec<_> = super::font_files()
+            .into_iter()
+            .filter(|path| {
+                std::fs::read(path).map(|d| ttf_parser::fonts_in_collection(&d).unwrap_or(1) > 1).unwrap_or(false)
+            })
+            .take(1)
+            .collect();
+        let Some(path) = collections.first() else { return }; // Nothing on this computer ships a collection.
+        let data = std::fs::read(path).unwrap();
+        let count = ttf_parser::fonts_in_collection(&data).unwrap();
+        for index in 1..count.min(3) {
+            let one = super::one_of_collection(&data, index).expect("a font of the collection");
+            let copied = ttf_parser::Face::parse(&one, 0).expect("a font file of its own");
+            let inside = ttf_parser::Face::parse(&data, index).unwrap();
+            assert_eq!(super::family_and_style(&copied), super::family_and_style(&inside));
+            assert_eq!(copied.number_of_glyphs(), inside.number_of_glyphs());
+            assert!(ttf_parser::fonts_in_collection(&one).is_none(), "still a collection");
+        }
+        assert!(super::one_of_collection(&data, count).is_none());
+    }
 
     #[test]
     fn only_font_files_are_read() {

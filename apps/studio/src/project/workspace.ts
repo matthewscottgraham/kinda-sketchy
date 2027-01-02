@@ -13,7 +13,14 @@ import {
 } from "@kinda-sketchy/document";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave, type SaveState } from "./autosave";
-import type { ExportStorage, ImportedDrawing, ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
+import type {
+  ExportStorage,
+  FontFamilyFiles,
+  ImportedDrawing,
+  ImportedReference,
+  ProjectLocation,
+  ProjectStorage,
+} from "./storage";
 
 /** Something only the user can decide. Closing the dialog chooses `cancel`. */
 export interface Question {
@@ -71,6 +78,12 @@ export interface Workspace {
   /** Puts a question to the user and waits for their answer. The answer is `cancel` if they close the dialog. */
   ask(question: Question): Promise<string>;
   readReference(file: string): Promise<Uint8Array>;
+  /** The fonts on this computer, and their files. */
+  fonts: {
+    listFonts(): Promise<FontFamilyFiles[]>;
+    readFont(file: string, index: number): Promise<Uint8Array>;
+    glyphOutlines(file: string, index: number, glyphs: number[]): Promise<string[]>;
+  };
   /** Offers to move pictures nothing uses out of the project. */
   cleanUpReferences(): Promise<void>;
   /** Writing exported images. These do not touch the project's own files, so they run alongside saving. */
@@ -365,6 +378,11 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
     },
     ask,
     readReference: (file) => storage.readReference(file),
+    fonts: {
+      listFonts: () => storage.listFonts(),
+      readFont: (file, index) => storage.readFont(file, index),
+      glyphOutlines: (file, index, glyphs) => storage.glyphOutlines(file, index, glyphs),
+    },
     cleanUpReferences: () =>
       alone(async () => {
         const project = current();

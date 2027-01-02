@@ -131,6 +131,11 @@ export const GradientIcon = (p: Props) => {
     </Icon>
   );
 };
+export const TextIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M3 5V3h10v2M8 3v10M6 13h4" />
+  </Icon>
+);
 export const RegionIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />

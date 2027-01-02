@@ -1,7 +1,7 @@
 // What the user is doing to the open project: the tool, the style for new shapes, and what the pane shows.
 // None of this is saved in the project.
 import { findObject, type Canvas, type Id } from "@kinda-sketchy/document";
-import type { GradientChoice, Style, ToolId, View } from "@kinda-sketchy/editor";
+import type { GradientChoice, Style, TextChoice, ToolId, Typing, View } from "@kinda-sketchy/editor";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Workspace } from "../project/workspace";
 
@@ -41,6 +41,10 @@ export interface EditingState {
   palette: Id | null;
   /** What the gradient tool gives shapes. */
   gradient: GradientChoice;
+  /** What new text boxes are made with. */
+  text: TextChoice;
+  /** The text box being typed into, or null. */
+  typing: Typing | null;
   /** The widest gap between line ends the fill tool closes, in canvas pixels. */
   fillGap: number;
   onion: OnionSettings;
@@ -53,6 +57,9 @@ export interface Editing {
   setTool(tool: ToolId): void;
   setStyle(change: Partial<Style>): void;
   setGradient(change: Partial<GradientChoice>): void;
+  setText(change: Partial<TextChoice>): void;
+  /** Starts or stops typing into a text box. */
+  setTyping(typing: Typing | null): void;
   setFillGap(gap: number): void;
   select(ids: readonly Id[]): void;
   selectPoints(indexes: readonly number[]): void;
@@ -92,6 +99,14 @@ const blank = (canvas: Id | null): Pane => ({
   frame: null,
 });
 const ONION: OnionSettings = { on: true, before: 1, after: 1 };
+/** Helvetica on a Mac, Arial on Windows; whichever is there, the other is the first stand-in. */
+const TEXT: TextChoice = {
+  font: { family: "Helvetica", weight: 400, italic: false },
+  size: 24,
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  align: "left",
+};
 
 /** The frame still shown after an edit: the same one, or the sequence's first if it went, or none. */
 function keptFrame(canvas: Canvas | undefined, shown: ShownFrame | null): ShownFrame | null {
@@ -109,6 +124,8 @@ export function createEditing(workspace: Workspace): Editing {
     layers: {},
     palette: null,
     gradient: GRADIENT,
+    text: TEXT,
+    typing: null,
     fillGap: FILL_GAP,
     onion: ONION,
     playing: false,
@@ -154,6 +171,8 @@ export function createEditing(workspace: Workspace): Editing {
     setStyle: (style) => change((s) => ({ style: { ...s.style, ...style } })),
     setFillGap: (fillGap) => store.setState({ fillGap }),
     setGradient: (gradient) => change((s) => ({ gradient: { ...s.gradient, ...gradient } })),
+    setText: (text) => change((s) => ({ text: { ...s.text, ...text } })),
+    setTyping: (typing) => store.setState({ typing }),
     select: (ids) =>
       updatePane((p) => {
         const same = ids.length === p.selection.length && ids.every((id, i) => id === p.selection[i]);

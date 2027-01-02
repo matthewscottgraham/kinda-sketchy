@@ -1,8 +1,18 @@
 // A document with one canvas and a tool context over it like the app's, for tests.
-import { createCanvas, createDocument, createProject, type KnownObject } from "@kinda-sketchy/document";
+import {
+  createCanvas,
+  createDocument,
+  createProject,
+  findObject,
+  type KnownObject,
+  type TextBox,
+} from "@kinda-sketchy/document";
+import { layoutText } from "@kinda-sketchy/text";
+import { fakeFace } from "@kinda-sketchy/text/testing";
 import { PRESETS } from "@kinda-sketchy/brushes";
 import { bucketFill } from "@kinda-sketchy/fill";
 import type { GradientChoice } from "./gradient";
+import type { Typing } from "./text";
 import type { Pointer, ToolContext } from "./tools";
 import type { View } from "./view";
 
@@ -30,6 +40,16 @@ function setup() {
   /** What the eyedropper finds anywhere on the canvas, and what it picked. */
   const sample = { colour: "#aa5500" as string | null };
   const picked: { colour: string; use: "fill" | "outline" }[] = [];
+  let typing: Typing | null = null;
+  const text = {
+    font: { family: "Test", weight: 400, italic: false },
+    size: 10,
+    lineHeight: 1,
+    letterSpacing: 0,
+    align: "left" as const,
+  };
+  /** Letters of fixed widths, so a test can say where the caret should be. */
+  const face = fakeFace();
   const ctx: ToolContext = {
     canvas: () => doc.state.canvases[canvas.id]!,
     view: () => view,
@@ -56,9 +76,35 @@ function setup() {
     fillGap: () => 24,
     runFill: async (lines, click, gap) => bucketFill(lines, click, { gap }),
     pickColour: (colour, use) => picked.push({ colour, use }),
+    textStyle: () => text,
+    typing: () => typing,
+    setTyping: (next) => (typing = next),
+    findObject: (id) => findObject(ctx.canvas(), id)?.object ?? null,
+    layoutText: (o: TextBox) =>
+      layoutText(face, o.text, {
+        size: o.size,
+        lineHeight: o.lineHeight,
+        letterSpacing: o.letterSpacing,
+        align: o.align,
+        width: o.width,
+      }),
   };
   const objects = () => ctx.canvas().layers[0]!.objects as KnownObject[];
-  return { doc, ctx, objects, told, snap, eraser, nudge, sample, picked, gradient, id: canvas.id, view: () => view };
+  return {
+    doc,
+    ctx,
+    objects,
+    told,
+    snap,
+    eraser,
+    nudge,
+    sample,
+    picked,
+    gradient,
+    id: canvas.id,
+    view: () => view,
+    typing: () => typing,
+  };
 }
 
 export const at = (x: number, y: number, keys: Partial<Pointer> = {}): Pointer => ({

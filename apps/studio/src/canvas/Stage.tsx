@@ -7,6 +7,7 @@ import type { OpenProject, Workspace } from "../project/workspace";
 import { CanvasPane } from "./CanvasPane";
 import type { Brushes } from "./brushes";
 import type { ReferencePictures } from "./references";
+import type { FontLibrary } from "./fonts";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
 import { ToolPalette } from "./ToolPalette";
@@ -24,6 +25,7 @@ interface Props {
   brushes: Brushes;
   colours: RecentColours;
   pictures: ReferencePictures;
+  fonts: FontLibrary;
   preferences: StoreApi<CanvasPreferences>;
   theme: string;
 }
@@ -38,6 +40,7 @@ export function Stage({
   brushes,
   colours,
   pictures,
+  fonts,
   preferences,
   theme,
 }: Props) {
@@ -58,6 +61,7 @@ export function Stage({
           brushes={brushes}
           colours={colours}
           pictures={pictures}
+          fonts={fonts}
           preferences={preferences}
           theme={theme}
         />

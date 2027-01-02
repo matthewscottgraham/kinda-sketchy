@@ -102,6 +102,7 @@ export const MENUS: MenuGroup[] = [
       { command: "stroke.smooth" },
       { command: "stroke.simplify" },
       { command: "stroke.outline" },
+      { command: "text.outline" },
       "separator",
       { submenu: align },
       "separator",

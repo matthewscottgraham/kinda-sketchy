@@ -57,6 +57,23 @@ export interface ExportStorage {
   finishExportFolder(name: string, index: string, keep: readonly string[]): Promise<void>;
 }
 
+/** One style of a family: where to read it, and what it is. */
+export interface FontStyleFile {
+  /** 100 to 900. */
+  weight: number;
+  italic: boolean;
+  /** What the font calls this style, such as "Condensed Bold". */
+  style: string;
+  file: string;
+  /** Which font of a collection file. */
+  index: number;
+}
+
+export interface FontFamilyFiles {
+  family: string;
+  styles: FontStyleFile[];
+}
+
 export interface ProjectStorage extends ExportStorage {
   /** Asks where to put a new project and makes its folder. Null if the user cancels. */
   create(name: string): Promise<ProjectLocation | null>;
@@ -79,6 +96,12 @@ export interface ProjectStorage extends ExportStorage {
   /** Asks where to put an SVG file and writes it. Gives back where it went, or null if the user cancels. */
   exportDrawing(name: string, text: string): Promise<string | null>;
   readReference(file: string): Promise<Uint8Array>;
+  /** The font families on this computer, with the styles of each. */
+  listFonts(): Promise<FontFamilyFiles[]>;
+  /** One font's bytes. A font of a collection file comes out on its own. */
+  readFont(file: string, index: number): Promise<Uint8Array>;
+  /** The outline of each glyph, as SVG path data in fractions of an em, with y down as the canvas has it. */
+  glyphOutlines(file: string, index: number, glyphs: number[]): Promise<string[]>;
   /** Pictures the app copied in that no saved canvas uses. Those in `keep` are never listed. */
   unusedReferences(keep: string[]): Promise<{ file: string; bytes: number }[]>;
   /** Moves unused pictures out of the project to beside its backups. Returns how many moved. */
