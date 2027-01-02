@@ -4,6 +4,7 @@ import { Acknowledgements } from "./about/Acknowledgements";
 import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
 import { ExportDialog } from "./canvas/ExportDialog";
 import { ExportProjectDialog } from "./canvas/ExportProjectDialog";
+import { RemapColoursDialog } from "./colour/RemapColoursDialog";
 import { SliceSheetDialog } from "./canvas/SliceSheetDialog";
 import { SequenceDialog } from "./canvas/SequenceDialog";
 import type { CanvasParts } from "./canvas/parts";
@@ -127,6 +128,14 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
       )}
       {project && dialog === "slice-sheet" && project.canvas && project.state.canvases[project.canvas] && (
         <SliceSheetDialog
+          project={project}
+          canvas={project.state.canvases[project.canvas]!}
+          editing={canvas.editing}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "remap-colours" && project.canvas && project.state.canvases[project.canvas] && (
+        <RemapColoursDialog
           project={project}
           canvas={project.state.canvases[project.canvas]!}
           editing={canvas.editing}

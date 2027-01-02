@@ -33,3 +33,13 @@ The Palettes tab on the right keeps colours that every canvas in the project sha
 - The plus button adds the colour you are using now.
 
 Changing a palette colour does not change what you have already drawn.
+
+## Changing colours you have already drawn
+
+{canvas.remap-colours} lists every colour in the selection, or in the whole canvas when nothing is selected, with
+how many times each is used. Set what each one should become, then accept. Fills, outlines, gradient stops, pencil
+strokes and text are all covered, and how see-through a colour is stays as it was.
+
+Map to Palette fills in all of them at once, each going to the swatch of a palette it looks most like. Looks most
+like goes by how the eye reads a colour, not by its numbers, so a dark blue does not land on a dark green. Nothing
+is changed until you accept, and one accept is one step in the history.

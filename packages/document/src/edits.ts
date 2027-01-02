@@ -2,6 +2,7 @@
 import { isDraft, original, type Draft } from "immer";
 import type { Edit } from "./history";
 import { IDENTITY, multiply, translation, type Matrix } from "@kinda-sketchy/geometry";
+import { recolourLayer, recolourObject } from "./colours";
 import { SHAPE_NAMES } from "./create";
 import { spotsIn } from "./lookup";
 import { clearMirrors } from "./mirror";
@@ -272,6 +273,18 @@ export const addAbove = (label: string, copies: readonly { above: Id; object: Sc
 export const addObjects = (label: string, place: Id | Placement, objects: readonly SceneObject[]): Edit<Canvas> => ({
   label,
   change: (c) => void placeList(c, place).push(...(objects as Draft<SceneObject>[])),
+});
+
+/** Swaps colours through a canvas, or through the objects named. One step in the history. */
+export const recolour = (to: ReadonlyMap<string, string>, ids?: readonly Id[]): Edit<Canvas> => ({
+  label: "Remap Colours",
+  change: (c) => {
+    if (!ids) {
+      for (const layer of c.layers) recolourLayer(layer as Layer, to);
+      return;
+    }
+    for (const id of ids) recolourObject(known(objectAt(c, id)), to);
+  },
 });
 
 export const deleteObjects = (ids: readonly Id[]): Edit<Canvas> => ({

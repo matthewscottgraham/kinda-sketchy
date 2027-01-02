@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  colourDistance,
+  nearestColour,
   formatColour,
   hslToRgb,
   hsvToRgb,
@@ -45,5 +47,24 @@ describe("colours", () => {
     expect(mixColours("#ff0000", "#0000ff", 0.5)).toBe("#800080");
     // A see-through end does not pull the colour towards black.
     expect(mixColours("#ff0000", "#0000ff00", 0.5)).toBe("#ff000080");
+  });
+});
+
+describe("how different two colours look", () => {
+  it("is nothing for the same colour, and grows as they part", () => {
+    expect(colourDistance("#ff0000", "#ff0000")).toBe(0);
+    expect(colourDistance("#ff0000", "#fe0000")).toBeLessThan(colourDistance("#ff0000", "#00ff00"));
+  });
+
+  it("tells a dark blue from a dark green, where plain numbers do not", () => {
+    // In RGB these two are the same distance from the blue. By eye, and in Oklab, the blue is far nearer.
+    const navy = "#000080";
+    const green = "#008000";
+    expect(colourDistance("#0000a0", navy)).toBeLessThan(colourDistance("#0000a0", green));
+  });
+
+  it("finds the nearest swatch, and nothing in an empty palette", () => {
+    expect(nearestColour("#ee1100", ["#00ff00", "#ff0000", "#0000ff"])).toBe("#ff0000");
+    expect(nearestColour("#ee1100", [])).toBeNull();
   });
 });

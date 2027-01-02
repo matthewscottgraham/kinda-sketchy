@@ -15,7 +15,8 @@ export type DialogId =
   | "export"
   | "export-project"
   | "sequence-from-regions"
-  | "slice-sheet";
+  | "slice-sheet"
+  | "remap-colours";
 
 export interface View {
   dialog: DialogId | null;

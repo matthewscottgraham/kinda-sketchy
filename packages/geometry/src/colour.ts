@@ -104,3 +104,54 @@ export function mixColours(from: string, to: string, t: number): string {
   const part = (x: number, y: number) => (alpha === 0 ? 0 : (x * a.a + (y * b.a - x * a.a) * t) / alpha);
   return formatColour({ r: part(a.r, b.r), g: part(a.g, b.g), b: part(a.b, b.b), a: alpha });
 }
+
+/**
+ * Oklab: a way of writing a colour where the distance between two of them matches how different they look.
+ * RGB distance does not: it puts a dark blue next to a dark green. Used for finding the nearest swatch.
+ * From Björn Ottosson's Oklab, which he put in the public domain.
+ */
+export interface Oklab {
+  readonly l: number;
+  readonly a: number;
+  readonly b: number;
+}
+
+/** Undoes the sRGB transfer curve, giving light as it adds up. */
+const straight = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+export function rgbToOklab({ r, g, b }: Rgba): Oklab {
+  const R = straight(r / 255);
+  const G = straight(g / 255);
+  const B = straight(b / 255);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return {
+    l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  };
+}
+
+export const oklabOf = (colour: string) => rgbToOklab(parseColour(colour));
+
+/** How different two colours look, by eye. Zero is the same colour. */
+export function colourDistance(a: string, b: string): number {
+  const x = oklabOf(a);
+  const y = oklabOf(b);
+  return Math.hypot(x.l - y.l, x.a - y.a, x.b - y.b);
+}
+
+/** The colour in `swatches` that looks most like `colour`, or null when there are none. */
+export function nearestColour(colour: string, swatches: readonly string[]): string | null {
+  let best: string | null = null;
+  let closest = Infinity;
+  for (const s of swatches) {
+    const d = colourDistance(colour, s);
+    if (d < closest) {
+      closest = d;
+      best = s;
+    }
+  }
+  return best;
+}

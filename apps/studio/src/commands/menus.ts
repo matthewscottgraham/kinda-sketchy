@@ -169,6 +169,7 @@ export const MENUS: MenuGroup[] = [
       { command: "canvas.ungroup" },
       "separator",
       { command: "canvas.settings" },
+      { command: "canvas.remap-colours" },
       { command: "canvas.import-reference" },
       { command: "canvas.import-svg" },
       { command: "canvas.export-svg" },

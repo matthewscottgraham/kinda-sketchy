@@ -239,6 +239,13 @@ export function canvasCommands(
     reorder("front", "Bring to Front", "Mod+Shift+]"),
     reorder("back", "Send to Back", "Mod+Shift+["),
     {
+      id: "canvas.remap-colours",
+      title: "Remap Colours\u2026",
+      group: "Canvas",
+      isEnabled: () => !!focused(),
+      run: () => view.setState({ dialog: "remap-colours" }),
+    },
+    {
       id: "canvas.settings",
       title: "Canvas Settings",
       group: "Canvas",

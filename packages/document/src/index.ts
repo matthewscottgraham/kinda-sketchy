@@ -13,3 +13,4 @@ export { writeProject, type Layout, type WrittenProject } from "./files/write";
 export { objectsFromClipboard, objectsToClipboard } from "./files/clipboard";
 export * from "./paths";
 export * from "./effects";
+export * from "./colours";
