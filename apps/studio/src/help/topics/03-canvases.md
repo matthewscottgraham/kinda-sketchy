@@ -60,11 +60,21 @@ or taken hold of by accident.
 
 - {view.grid} shows a grid. Its fold sets the spacing, how many parts each cell is split into, its colour, how plainly it is drawn, and whether things snap to it. Spacing and subdivisions are also in {canvas.settings}.
 - {view.guide-vertical} and {view.guide-horizontal} add a guide through the selection, or through the middle of the view, and so do Add down and Add across in the fold. Drag a guide with the Select tool to move it.
+- {view.guide-from-selection} adds a guide along whatever is selected, taking its angle from the line itself, or from the longer side of its frame. It is the quickest way to carry an angle already drawn across the rest of the canvas.
+- A guide can lean. Hold {key:alt} and drag a guide with the Select tool to turn it about the edge it is measured from, and hold {key:shift} as well to turn it in steps of 15 degrees. The Guides fold also takes an angle in degrees and adds a guide at it. A guide leans up to 89 degrees either way, where one measured down the canvas would become one measured across it.
+- The angle is measured clockwise, as Rotate is, so a guide down the canvas leans to the left at a positive angle and a guide across it leans downwards.
 - {view.guides} puts every straight guide away without losing it.
 - {view.clear-guides} removes them all.
 - {view.snap} turns snapping on and off altogether, over all three magnets. Hold {key:mod} while dragging to stop it for a moment. While snapping is off the magnets read as off, and turning one on turns snapping back on with it.
 
-Things snap to points, edges, centres and guides, and to the grid while it is shown and set to snap. The grid snaps to its subdivisions, not only to whole cells. Points, edges, centres and guides win over the grid, as its lines are close together.
+Things snap to points, edges, centres and guides, and to the grid while it is shown and set to snap. The grid snaps to its subdivisions, not only to whole cells. Points, edges, centres and guides win over the grid, as its lines are close together. Where two guides cross is a point, and so is where a guide that leans meets a straight one or an edge of the canvas. A straight guide wins over one that leans, which is the newer and the less expected of the two.
+
+## Measurements
+
+Numbers appear beside the work while it is drawn, moved, scaled or turned: the size of a box, the length and angle of a line, how far something has moved, what a scale comes to as a share of the old size, and how far a turn has gone. They are in canvas pixels, the only unit in the app, and they are never exported.
+
+- {view.measurements} turns them off and on.
+- {view.selection-size} keeps the size of what is selected on screen even while nothing is being dragged. It is off to begin with, since it sits over the artwork.
 
 ## Perspective
 

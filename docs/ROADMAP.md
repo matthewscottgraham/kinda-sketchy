@@ -345,7 +345,7 @@ on a large canvas.
   measurements while drawing, dragging, scaling and turning.
 - **Excludes:** shape recognition, guides that are a segment, guides per layer, guides that repeat.
 - **Prerequisites:** planned in [decision 0013](decisions/0013-diagonal-guides-and-measurements.md), which has
-  four things to settle. The symmetry and perspective parts are already built.
+  four things to settle, all now settled.
 - **Tasks:** the angle on a guide, turning one on the canvas, snapping to it and to the crossings, measurements
   on the tools that report them, help and checks.
 - **Depends on:** 10.
@@ -356,14 +356,23 @@ on a large canvas.
 - **Risks:** too many snaps at once. Diagonal guides sit below the straight ones and above the grid, and a
   canvas with none pays nothing for them.
 
-**Status:** part built. Perspective and symmetry are in, along with the Guides panel that sets them up. A canvas
-carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real, separate
+**Status:** built, 3 January 2027. Perspective and symmetry are in, along with the Guides panel that sets them
+up. A canvas carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real, separate
 strokes, and they stay in step: the copies of one set are marked, and editing any of them mirrors the edit onto
 the rest until the symmetry moves or goes. A line drawn with the Line tool while snapping is on is pulled onto a
 receding line it is already close to; that is the only snap they add, and it can be turned off on the perspective
 itself. The grid draws subdivisions, and the grid and the perspective each carry their own colour, opacity,
 snapping and lock, with a colour per vanishing point after the axes of a view into depth. Symmetry has a dockable
-panel of its own. Still to do: diagonal guides and live measurements, which decision 0013 plans.
+panel of its own.
+
+A guide can lean, up to 89 degrees either way, measured clockwise as Rotate is. Hold Alt and drag a guide with
+the Select tool to turn it about the edge it is measured from, with Shift for steps of 15 degrees; the Guides
+fold takes an angle and adds a guide at it, and Guide from Selection takes the angle already drawn. Things snap
+to a guide that leans, after the straight ones and before the grid, and to where guides cross each other, a
+straight guide or an edge. A canvas with no leaning guide works out no crossings and pays nothing for the
+feature. Numbers appear beside the work while it is drawn, moved, scaled or turned, as HTML over the stage
+rather than marks the renderer has to draw, and the size of the selection can be left on screen as well. What
+was settled while building this part is in decision 0013.
 
 ## 4. After the first release
 
@@ -391,8 +400,8 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestones 11, 12 and 13 are built, apart from Display P3, which is now milestone 19. Milestone 14 is started:
-symmetry and perspective are in, and decision 0013 plans what is left of it.
+Milestones 11, 12, 13 and 14 are built, apart from Display P3, which is now milestone 19. Milestone 15,
+components and libraries, is next.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 

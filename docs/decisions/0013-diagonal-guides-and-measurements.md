@@ -159,3 +159,30 @@ Each step leaves the app able to do something, so the milestone can stop after a
 3. Is the selection's size always on screen too much? It can be turned off, but the default matters.
 4. Measurements in the canvas's pixels only, or should a region show its own pixels while it is being sized? The
    second is nicer for sprite work and is a small addition once the labels exist.
+
+## What was built
+
+Built on 3 January 2027, in four commits: the angle on a guide and how it is drawn, turning one and the two ways
+of adding one at an angle, snapping, and the measurements.
+
+A guide's angle is measured clockwise on screen, the way Rotate turns an object, which is why `guideAlong` and
+`guideCrossing` live beside `guideLine` in the document package: the tool, the panel and the command all work the
+angle out the same way, and none of them does the trigonometry itself. The one oddity of measuring clockwise from
+two different axes is that the same lean reads positive on a guide across the canvas and negative on one down it.
+That follows from the axes and is written down in the help rather than hidden by a second convention.
+
+Snapping keeps a `lines` list beside the sorted arrays, and that list is empty unless a canvas has a guide that
+leans, so nothing about the usual path changed. The crossings are worked out once, when the targets are built,
+and only those that fall on the canvas are kept. A point still beats a line, so a crossing wins over either guide
+through it.
+
+## What was settled
+
+1. A guide that leans is shown with the straight ones, at the same opacity and colour, and is dragged and turned
+   with the Select tool. There is no separate list of them.
+2. No, a box is not pulled onto a diagonal by its corners. Only a point is: the shape tools and the point tool,
+   which is what `snapPoint` does, while `snapBox` stays on the two axes.
+3. The selection's size is off to begin with, under View > Selection Size. The measurements that appear while
+   something is being dragged are on, under View > Measurements, and both are remembered.
+4. Canvas pixels only. A region being sized shows the same numbers as anything else; its own pixels would be a
+   second unit in an app that has deliberately kept one.
