@@ -62,3 +62,30 @@ export function transformRect(m: Matrix, r: Rect): Rect {
 
 /** Two corners in any order, as a rectangle. */
 export const between = (a: Point, b: Point): Rect => around([a, b]);
+
+/** A line going on for ever: a point on it, and a unit direction. */
+export interface Line {
+  readonly at: Point;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/** The point on a line closest to `p`. */
+export function nearestOnLine(line: Line, p: Point): Point {
+  const along = (p.x - line.at.x) * line.dx + (p.y - line.at.y) * line.dy;
+  return { x: line.at.x + line.dx * along, y: line.at.y + line.dy * along };
+}
+
+/** How far a point is from a line. */
+export function distanceToLine(line: Line, p: Point): number {
+  const near = nearestOnLine(line, p);
+  return Math.hypot(near.x - p.x, near.y - p.y);
+}
+
+/** Where two lines cross, or null when they run alongside each other. */
+export function linesCross(a: Line, b: Line): Point | null {
+  const under = a.dx * b.dy - a.dy * b.dx;
+  if (Math.abs(under) < 1e-9) return null;
+  const along = ((b.at.x - a.at.x) * b.dy - (b.at.y - a.at.y) * b.dx) / under;
+  return { x: a.at.x + a.dx * along, y: a.at.y + a.dy * along };
+}

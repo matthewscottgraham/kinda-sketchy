@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   apply,
+  distanceToLine,
+  linesCross,
+  nearestOnLine,
+  type Line,
   distanceToPath,
   ellipsePath,
   insidePath,
@@ -60,5 +64,26 @@ describe("outlines", () => {
     close(distanceToPath(l, { x: 5, y: 3 }), 3);
     close(distanceToPath(l, { x: 13, y: 4 }), 5);
     expect(insidePath(l, { x: 5, y: 0.1 })).toBe(false);
+  });
+});
+
+describe("lines going on for ever", () => {
+  const down: Line = { at: { x: 10, y: 0 }, dx: 0, dy: 1 };
+  const across: Line = { at: { x: 0, y: 20 }, dx: 1, dy: 0 };
+  const slant: Line = { at: { x: 0, y: 0 }, dx: Math.SQRT1_2, dy: Math.SQRT1_2 };
+
+  it("finds the nearest point on a line, and how far away it is", () => {
+    expect(nearestOnLine(down, { x: 40, y: 7 })).toEqual({ x: 10, y: 7 });
+    expect(distanceToLine(down, { x: 40, y: 7 })).toBe(30);
+    expect(distanceToLine(slant, { x: 10, y: 10 })).toBeCloseTo(0, 9);
+    expect(distanceToLine(slant, { x: 0, y: 10 })).toBeCloseTo(Math.SQRT2 * 5, 9);
+  });
+
+  it("finds where two lines cross, and says so when they never do", () => {
+    expect(linesCross(down, across)).toEqual({ x: 10, y: 20 });
+    expect(linesCross(down, { ...down, at: { x: 30, y: 0 } })).toBeNull();
+    const crossing = linesCross(slant, across)!;
+    expect(crossing.x).toBeCloseTo(20, 9);
+    expect(crossing.y).toBeCloseTo(20, 9);
   });
 });

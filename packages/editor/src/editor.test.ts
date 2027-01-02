@@ -228,4 +228,54 @@ describe("tools", () => {
     expect(marks).toHaveLength(1);
     expect(marks[0]!.path[0]).toEqual({ kind: "move", to: { x: 20, y: 20 } });
   });
+
+  /** The marks for a canvas holding these guides, drawn in a 400 by 400 pane at double size. */
+  const guideMarks = (guides: Canvas["guides"]) =>
+    overlayMarks({
+      canvas: { ...canvasOf(rect("a", 10, 10)), guides },
+      view: { x: 0, y: 0, zoom: 2 },
+      size: { width: 400, height: 400 },
+      selection: [],
+      points: [],
+      tool: { box: null },
+      colours: {
+        selection: "#00f",
+        box: "#00f",
+        boxFill: "#00f",
+        handleFill: "#fff",
+        snap: "#f0f",
+        ring: "#000",
+        region: "#0f0",
+        perspective: "#0a0",
+        symmetry: "#fa0",
+      },
+      grid: null,
+      perspective: false,
+      guides: { colour: "#2bb5c9", opacity: 1 },
+      guidesLocked: false,
+      region: null,
+      showRegions: false,
+    });
+
+  it("draw a straight guide right down the pane", () => {
+    const marks = guideMarks([{ id: "u1", axis: "x", at: 50 }]);
+    expect(marks[0]!.path).toEqual([
+      { kind: "move", to: { x: 100.5, y: 0 } },
+      { kind: "line", to: { x: 100.5, y: 400 } },
+    ]);
+  });
+
+  it("draw a turned guide from edge to edge, leaning the way it is turned", () => {
+    const [mark] = guideMarks([{ id: "u1", axis: "x", at: 50, angle: 45 }]);
+    const [from, to] = mark!.path as unknown as [{ to: { x: number; y: number } }, { to: { x: number; y: number } }];
+    // It passes through (50, 0) on the canvas, which is (100, 0) on screen, and leans at 45 degrees.
+    expect(from.to.x).toBeCloseTo(100, 6);
+    expect(from.to.y).toBeCloseTo(0, 6);
+    expect(to.to.y - from.to.y).toBeCloseTo(to.to.x - from.to.x, 6);
+    expect(to.to.y).toBeCloseTo(300, 6);
+  });
+
+  it("leave out a turned guide the pane does not show", () => {
+    expect(guideMarks([{ id: "u1", axis: "x", at: 5000, angle: 10 }])).toEqual([]);
+  });
 });

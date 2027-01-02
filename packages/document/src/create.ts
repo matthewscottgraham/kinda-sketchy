@@ -1,5 +1,14 @@
 import { newId } from "./ids";
-import { DEFAULT_EXPORT, type Canvas, type DocumentState, type Layer, type Palette, type Region } from "./types";
+import type { Line } from "@kinda-sketchy/geometry";
+import {
+  DEFAULT_EXPORT,
+  type Canvas,
+  type DocumentState,
+  type Guide,
+  type Layer,
+  type Palette,
+  type Region,
+} from "./types";
 
 export const createLayer = (name: string): Layer => ({
   id: newId(),
@@ -63,3 +72,15 @@ export const createPalette = (name: string): Palette => ({
   name,
   groups: [{ id: newId(), name: "Colours", swatches: [] }],
 });
+
+/**
+ * A guide as a line on the canvas. An "x" guide runs down through (at, 0), a "y" guide across through (0, at),
+ * each leaning by its angle, clockwise on screen.
+ */
+export function guideLine(guide: Guide): Line {
+  const radians = ((guide.angle ?? 0) * Math.PI) / 180;
+  const [c, s] = [Math.cos(radians), Math.sin(radians)];
+  return guide.axis === "x"
+    ? { at: { x: guide.at, y: 0 }, dx: s, dy: c }
+    : { at: { x: 0, y: guide.at }, dx: c, dy: -s };
+}

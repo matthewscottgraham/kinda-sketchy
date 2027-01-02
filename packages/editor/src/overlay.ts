@@ -1,6 +1,7 @@
 // The marks drawn over the artwork while editing, in screen pixels. Never exported.
 import {
   findObject,
+  guideLine,
   localBounds,
   pathOfNodes,
   type Canvas,
@@ -12,6 +13,7 @@ import { caretLine, hasSelection, selected, type Caret, type TextLayout } from "
 import {
   apply,
   ellipsePath,
+  type Line,
   isEmpty,
   multiply,
   rectPath,
@@ -111,6 +113,42 @@ const boxPath = (r: Rect): Path => transformPath([1, 0, 0, 1, r.x, r.y], rectPat
 const square = (p: Point, size: number): Path =>
   boxPath({ x: Math.round(p.x) - size / 2 + 0.5, y: Math.round(p.y) - size / 2 + 0.5, width: size, height: size });
 const dot = (p: Point, r: number): Path => transformPath([1, 0, 0, 1, p.x - r, p.y - r], ellipsePath(r * 2, r * 2));
+
+/**
+ * A line on the canvas, as far of it as the pane shows. The line is taken into screen pixels first and then cut
+ * to the pane's edges, so a guide at any angle is drawn from edge to edge however far it is zoomed.
+ */
+function acrossPane(line: Line, screen: Matrix, size: { width: number; height: number }): Segment[] {
+  const from = apply(screen, line.at);
+  const to = apply(screen, { x: line.at.x + line.dx, y: line.at.y + line.dy });
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const length = Math.hypot(dx, dy);
+  if (!length) return [];
+  // How far along the line each edge of the pane is, keeping the nearest way in and the furthest way out.
+  let [start, end] = [-Infinity, Infinity];
+  for (const [d, at, low, high] of [
+    [dx / length, from.x, 0, size.width],
+    [dy / length, from.y, 0, size.height],
+  ] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (at < low || at > high) return [];
+      continue;
+    }
+    const a = (low - at) / d;
+    const b = (high - at) / d;
+    start = Math.max(start, Math.min(a, b));
+    end = Math.min(end, Math.max(a, b));
+  }
+  if (!(start < end)) return [];
+  const point = (along: number) => ({
+    x: from.x + (dx / length) * along,
+    y: from.y + (dy / length) * along,
+  });
+  return [
+    { kind: "move", to: point(start) },
+    { kind: "line", to: point(end) },
+  ];
+}
 
 /** Lines right across the pane, at the given screen positions. */
 function lines(axis: "x" | "y", at: readonly number[], size: { width: number; height: number }): Path {
@@ -364,10 +402,12 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
     const stroke = fade(input.guides.colour, input.guides.opacity);
     for (const axis of ["x", "y"] as const) {
       const at = canvas.guides
-        .filter((g) => g.axis === axis)
+        .filter((g) => g.axis === axis && !g.angle)
         .map((g) => (g.at - (axis === "x" ? view.x : view.y)) * view.zoom);
       if (at.length) marks.push({ path: lines(axis, at, size), stroke, width: 1 });
     }
+    const turned = canvas.guides.filter((g) => g.angle).flatMap((g) => acrossPane(guideLine(g), screen, size));
+    if (turned.length) marks.push({ path: turned, stroke, width: 1 });
   }
   if (tool.regions || input.showRegions) marks.push(...regionMarks(input, !!tool.regions));
   marks.push(...typingMarks(input));

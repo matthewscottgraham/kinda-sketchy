@@ -374,3 +374,24 @@ describe("the saved sample of version 1", () => {
     expect(changedFiles(files, writeProject(randomState(3, false)).files)).toEqual([]);
   });
 });
+
+describe("guides with an angle", () => {
+  it("goes out and comes back, and a guide written before angles reads as straight", () => {
+    const guides = [
+      { id: "u1", axis: "x" as const, at: 100, angle: 30 },
+      { id: "u2", axis: "y" as const, at: 40 },
+    ];
+    const state = randomState(5, false);
+    const id = Object.keys(state.canvases)[0]!;
+    const made = { ...state, canvases: { ...state.canvases, [id]: { ...state.canvases[id]!, guides } } };
+    const read = readProject(writeProject(made).files);
+    expect(read.problems).toEqual([]);
+    expect(read.state.canvases[id]!.guides).toEqual(guides);
+    // An angle outside what a guide allows is brought back inside it rather than refused.
+    const wild = writeProject({
+      ...state,
+      canvases: { ...state.canvases, [id]: { ...state.canvases[id]!, guides: [{ ...guides[0]!, angle: 130 }] } },
+    });
+    expect(readProject(wild.files).state.canvases[id]!.guides[0]!.angle).toBe(89);
+  });
+});

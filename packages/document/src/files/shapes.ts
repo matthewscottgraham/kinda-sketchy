@@ -1,6 +1,7 @@
 // How a project, its canvases and layers become JSON and back. Objects are in kinds.ts.
 // Fields are always written in the order listed here, and anything left at its usual value is left out.
 import { isId } from "../ids";
+import { guideAngle } from "../types";
 import {
   ASSET_KINDS,
   DEFAULT_EXPORT,
@@ -82,6 +83,7 @@ const guideFrom = (json: unknown): Guide => {
     id: field(json, "id", isId),
     axis: field(json, "axis", (v): v is "x" | "y" => v === "x" || v === "y"),
     at: field(json, "at", is.number),
+    ...(json.angle === undefined ? {} : { angle: guideAngle(field(json, "angle", is.number)) }),
   };
 };
 
@@ -315,7 +317,9 @@ export const canvasTo = (c: Canvas): Json => ({
   height: px(c.height),
   background: c.background,
   layers: c.layers.map(layerTo),
-  guides: c.guides.length ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at) })) : undefined,
+  guides: c.guides.length
+    ? c.guides.map((g) => ({ id: g.id, axis: g.axis, at: px(g.at), ...(g.angle ? { angle: g.angle } : {}) }))
+    : undefined,
   perspective: perspectiveTo(c.perspective),
   symmetry: symmetryTo(c.symmetry),
   regions: c.regions.length ? c.regions.map(regionTo) : undefined,

@@ -19,6 +19,7 @@ import {
   type Shape,
   type Stroke,
   type TextBox,
+  guideAngle,
 } from "./types";
 
 export function random(seed: number) {
@@ -326,7 +327,19 @@ export function randomState(seed: number, text = true, effects = false): Documen
     height: 1080,
     background: r() < 0.7 ? "#ffffff" : r() < 0.5 ? null : hex(r),
     layers: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => layer(i)),
-    guides: r() < 0.5 ? [] : [{ id: id("u"), axis: r() < 0.5 ? "x" : "y", at: round(r() * 1000) }],
+    guides:
+      r() < 0.5
+        ? []
+        : [
+            {
+              id: id("u"),
+              axis: r() < 0.5 ? "x" : "y",
+              at: round(r() * 1000),
+              // Half of them lean, so a turned guide goes through the file tests as often as a straight one.
+              // Drawn from a stream of its own, so every other choice and id is where it was before angles.
+              ...(e() < 0.5 ? { angle: guideAngle(e() * 178 - 89) } : {}),
+            },
+          ],
     // Left out of the generated projects on purpose: the saved sample of version 1 has none, and adding
     // one here would shift every id after it. Perspective has round-trip tests of its own in files.test.ts.
     perspective: null,

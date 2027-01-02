@@ -336,12 +336,27 @@ export interface Layer extends Compositing {
   readonly extra?: Extra;
 }
 
-/** A vertical guide ("x") sits at a distance across, a horizontal one ("y") at a distance down. */
+/**
+ * A vertical guide ("x") sits at a distance across, a horizontal one ("y") at a distance down. Turned, it still
+ * passes through that place and leans by its angle, so every guide is one axis and one distance however it lies.
+ */
 export interface Guide {
   readonly id: Id;
   readonly axis: "x" | "y";
   readonly at: number;
+  /**
+   * Degrees the guide is turned from straight, clockwise on screen. Left out, it is straight, which is every
+   * guide written before angles. Kept just inside a quarter turn, since at a quarter turn it is the other axis.
+   */
+  readonly angle?: number;
 }
+
+/** How far a guide can be turned each way. At 90 an "x" guide would be a "y" guide, written two ways. */
+export const GUIDE_ANGLE_MAX = 89;
+
+/** An angle kept inside what a guide allows, rounded to whole degrees. */
+export const guideAngle = (degrees: number) =>
+  Math.max(-GUIDE_ANGLE_MAX, Math.min(GUIDE_ANGLE_MAX, Math.round(degrees))) || 0;
 
 /** A point that receding lines run towards. One sitting on the horizon has no `y` and follows it. */
 export interface VanishingPoint {
