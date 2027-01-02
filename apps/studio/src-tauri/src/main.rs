@@ -3,6 +3,7 @@
 
 mod drawings;
 mod exports;
+mod fonts;
 mod pen;
 mod project;
 mod recent;
@@ -33,6 +34,9 @@ fn main() {
             project::show_backups,
             drawings::import_drawing,
             drawings::export_drawing,
+            fonts::list_fonts,
+            fonts::read_font,
+            fonts::glyph_outlines,
             references::import_references,
             references::read_reference,
             references::unused_references,
