@@ -35,3 +35,19 @@ pub fn import_drawing(app: AppHandle) -> Reply<Option<Drawing>> {
     let text = String::from_utf8(text).map_err(|_| format!("\"{name}\" is not text this app can read."))?;
     Ok(Some(Drawing { name, text }))
 }
+
+/// Asks where to put an SVG file and writes it. Null when the user closes the picker.
+#[tauri::command(async)]
+pub fn export_drawing(app: AppHandle, name: String, text: String) -> Reply<Option<String>> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Export SVG")
+        .set_file_name(format!("{name}.svg"))
+        .add_filter("Drawings", &["svg"])
+        .blocking_save_file();
+    let Some(file) = picked else { return Ok(None) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| format!("Could not write \"{}\". {e}", path.display()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}

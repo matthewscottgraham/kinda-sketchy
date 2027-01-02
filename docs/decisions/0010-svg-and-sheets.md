@@ -104,6 +104,8 @@ counted in the loss report.** A pencil stroke is grain stamped along a line; an 
 shape of a vector. The export dialog gets one switch, "Outline textured strokes", for anyone who would rather have
 the shape than the grain.
 
+**Built as:** the switch is a third button on the loss report, "Outline Pencil Strokes", shown only when there are pencil strokes to outline. The report is the only dialog the export has, and a switch would have needed a second one.
+
 ## The loss report
 
 One dialog, after reading a file and before writing one: a line per thing that did not survive, with how many

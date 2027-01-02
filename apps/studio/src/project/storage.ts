@@ -76,6 +76,8 @@ export interface ProjectStorage extends ExportStorage {
   importReferences(): Promise<ImportedReference[]>;
   /** Asks for an SVG file and reads it. Null if the user cancels. Nothing is copied into the project. */
   importDrawing(): Promise<ImportedDrawing | null>;
+  /** Asks where to put an SVG file and writes it. Gives back where it went, or null if the user cancels. */
+  exportDrawing(name: string, text: string): Promise<string | null>;
   readReference(file: string): Promise<Uint8Array>;
   /** Pictures the app copied in that no saved canvas uses. Those in `keep` are never listed. */
   unusedReferences(keep: string[]): Promise<{ file: string; bytes: number }[]>;

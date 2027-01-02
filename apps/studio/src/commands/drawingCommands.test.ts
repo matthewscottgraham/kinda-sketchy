@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { isEnabled } from "./commands";
-import { importDrawing, lossLine } from "./drawingCommands";
+import { exportDrawing, importDrawing, lossLine } from "./drawingCommands";
 import { testApp } from "./testing";
 
 const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">
@@ -104,5 +104,72 @@ describe("the loss report", () => {
     expect(lossLine({ what: "text", count: 1, ids: ["title"] })).toBe("1 \u00d7 text (#title)");
     expect(lossLine({ what: "a mask", count: 9, ids: [] })).toBe("9 \u00d7 a mask");
     expect(lossLine({ what: "a filter", count: 7, ids: ["a", "b"] })).toBe("7 \u00d7 a filter (#a, #b, and more)");
+  });
+});
+
+describe("exporting a drawing", () => {
+  const PENCIL = {
+    type: "stroke" as const,
+    id: "s1",
+    transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+    opacity: 1,
+    visible: true,
+    locked: false,
+    color: "#112233",
+    brush: { id: "pencil", kind: "pencil" as const, size: 6, pressure: 1, taper: 0.5, opacity: 1 },
+    seed: 1,
+    start: 0,
+    blunt: [false, false] as [boolean, boolean],
+    nodes: [
+      { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, pressure: 1, width: 1 },
+      { x: 30, y: 10, inX: 0, inY: 0, outX: 0, outY: 0, pressure: 1, width: 1 },
+    ],
+  };
+
+  it("writes the canvas out under its own name, with no questions when nothing is lost", async () => {
+    const app = await ready(DRAWING);
+    await app.run();
+    const out = exportDrawing(app.workspace, app.view, app.canvas.editing);
+    await out();
+    const [name, text] = [...app.storage.exportedDrawings][0]!;
+    expect(name).toBe("Canvas 1");
+    expect(text).toContain(`viewBox="0 0 1920 1080"`);
+    expect(text).toContain(`inkscape:label="Hero"`);
+    expect(app.workspace.store.getState().question).toBeNull();
+  });
+
+  it("asks about a pencil stroke, and writes nothing if cancelled", async () => {
+    const app = await ready(DRAWING);
+    const { doc, canvas } = app.project();
+    doc.editCanvas(canvas!, { label: "Draw", change: (c) => void c.layers[0]!.objects.push(PENCIL) });
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    const question = await app.answer("cancel");
+    expect(question.files![0]).toMatch(/pencil stroke/);
+    await running;
+    expect(app.storage.exportedDrawings.size).toBe(0);
+  });
+
+  it("outlines pencil strokes when the user asks for that instead", async () => {
+    const app = await ready(DRAWING);
+    const { doc, canvas } = app.project();
+    doc.editCanvas(canvas!, { label: "Draw", change: (c) => void c.layers[0]!.objects.push(PENCIL) });
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    const question = await app.answer("outline");
+    expect(question.choices.map((c) => c.answer)).toEqual(["cancel", "outline", "export"]);
+    await running;
+    expect([...app.storage.exportedDrawings.values()][0]).toContain(`id="s1"`);
+  });
+
+  it("writes nothing when the user closes the picker", async () => {
+    const app = await ready(DRAWING);
+    app.storage.cancelDrawingExport = true;
+    await exportDrawing(app.workspace, app.view, app.canvas.editing)();
+    expect(app.storage.exportedDrawings.size).toBe(0);
+    expect(app.workspace.store.getState().error).toBeNull();
+  });
+
+  it("is off with no project open", () => {
+    const app = testApp();
+    expect(isEnabled(app.commands.get("canvas.export-svg"))).toBe(false);
   });
 });

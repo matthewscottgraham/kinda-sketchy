@@ -170,6 +170,7 @@ export const MENUS: MenuGroup[] = [
       { command: "canvas.settings" },
       { command: "canvas.import-reference" },
       { command: "canvas.import-svg" },
+      { command: "canvas.export-svg" },
       "separator",
       { command: "region.from-selection" },
       { command: "region.delete" },

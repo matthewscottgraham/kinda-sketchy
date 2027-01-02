@@ -17,6 +17,10 @@ export interface MemoryStorage extends ProjectStorage {
   queued: { name: string; data: Uint8Array }[];
   /** The SVG file the next drawing import takes instead of asking. */
   queuedDrawing: ImportedDrawing | null;
+  /** Drawings written out, by the name they were offered under. */
+  exportedDrawings: Map<string, string>;
+  /** Makes the next drawing export act as though the user closed the picker. */
+  cancelDrawingExport: boolean;
   /** Export folders by path, each a map of file names to their bytes. */
   exported: Map<string, Map<string, Uint8Array>>;
   /** Makes writing an exported image fail with this message until it is cleared. */
@@ -77,6 +81,8 @@ export function createMemoryStorage(): MemoryStorage {
     pictures: new Map(),
     queued: [],
     queuedDrawing: null,
+    exportedDrawings: new Map(),
+    cancelDrawingExport: false,
     exported: new Map(),
     failExportWith: null,
     async create(name) {
@@ -147,6 +153,12 @@ export function createMemoryStorage(): MemoryStorage {
       const drawing = this.queuedDrawing;
       this.queuedDrawing = null;
       return drawing;
+    },
+    async exportDrawing(name, text) {
+      current();
+      if (this.cancelDrawingExport) return null;
+      this.exportedDrawings.set(name, text);
+      return `/${name}.svg`;
     },
     async unusedReferences(keep) {
       const texts = [...current().files.values()];

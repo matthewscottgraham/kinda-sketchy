@@ -32,6 +32,7 @@ fn main() {
             project::forget_recent,
             project::show_backups,
             drawings::import_drawing,
+            drawings::export_drawing,
             references::import_references,
             references::read_reference,
             references::unused_references,

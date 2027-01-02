@@ -66,6 +66,8 @@ export interface Workspace {
   importReferences(): Promise<ImportedReference[]>;
   /** Reads an SVG file the user picks. Reports problems itself, and gives null if they cancel or it cannot be read. */
   importDrawing(): Promise<ImportedDrawing | null>;
+  /** Writes an SVG file where the user picks. Reports problems itself, and gives where it went, or null. */
+  exportDrawing(name: string, text: string): Promise<string | null>;
   /** Puts a question to the user and waits for their answer. The answer is `cancel` if they close the dialog. */
   ask(question: Question): Promise<string>;
   readReference(file: string): Promise<Uint8Array>;
@@ -353,6 +355,13 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
         read = await storage.importDrawing();
       });
       return read;
+    },
+    async exportDrawing(name, text) {
+      let where: string | null = null;
+      await alone(async () => {
+        where = await storage.exportDrawing(name, text);
+      });
+      return where;
     },
     ask,
     readReference: (file) => storage.readReference(file),

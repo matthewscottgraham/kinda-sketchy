@@ -1,4 +1,4 @@
-import { readSvg, type Loss } from "@kinda-sketchy/svg";
+import { PENCIL_LEFT_OUT, readSvg, writeSvg, type Loss } from "@kinda-sketchy/svg";
 import type { StoreApi } from "zustand/vanilla";
 import { placeDrawing } from "../canvas/drawings";
 import type { Editing } from "../canvas/editing";
@@ -57,16 +57,57 @@ export function importDrawing(workspace: Workspace, view: StoreApi<View>, editin
   };
 }
 
+/** Writes the canvas on screen as an SVG file, after saying what cannot go into one. */
+export function exportDrawing(workspace: Workspace, view: StoreApi<View>, editing: Editing) {
+  const { focused } = createCanvasFocus(workspace, view, editing);
+  return async () => {
+    const focus = focused();
+    if (!focus) return;
+    const name = focus.open.state.project.canvases.find((c) => c.id === focus.canvas.id)?.name ?? "Canvas";
+    try {
+      let written = writeSvg(focus.canvas);
+      if (written.losses.length) {
+        const pencil = written.losses.some((l) => l.what === PENCIL_LEFT_OUT);
+        const answer = await workspace.ask({
+          title: "Some of this canvas cannot go into an SVG file",
+          text: `Everything else goes into "${name}.svg".`,
+          files: written.losses.map(lossLine),
+          choices: [
+            { label: "Cancel", answer: "cancel" },
+            ...(pencil ? [{ label: "Outline Pencil Strokes", answer: "outline" }] : []),
+            { label: "Export", answer: "export", primary: true },
+          ],
+          cancel: "cancel",
+        });
+        if (answer !== "export" && answer !== "outline") return;
+        // Outlining gives the shape of the line in place of its grain, which is the closest SVG can come.
+        if (answer === "outline") written = writeSvg(focus.canvas, { outlineTextured: true });
+      }
+      await workspace.exportDrawing(name, written.text);
+    } catch (error) {
+      workspace.store.setState({ error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+}
+
 export function drawingCommands(workspace: Workspace, view: StoreApi<View>, editing: Editing): Command[] {
-  const { editableFocus } = createCanvasFocus(workspace, view, editing);
-  const run = importDrawing(workspace, view, editing);
+  const { editableFocus, focused } = createCanvasFocus(workspace, view, editing);
+  const bringIn = importDrawing(workspace, view, editing);
+  const sendOut = exportDrawing(workspace, view, editing);
   return [
     {
       id: "canvas.import-svg",
       title: "Import SVG…",
       group: "Canvas",
       isEnabled: () => editableFocus() !== null,
-      run: () => void run(),
+      run: () => void bringIn(),
+    },
+    {
+      id: "canvas.export-svg",
+      title: "Export SVG…",
+      group: "Canvas",
+      isEnabled: () => focused() !== null,
+      run: () => void sendOut(),
     },
   ];
 }

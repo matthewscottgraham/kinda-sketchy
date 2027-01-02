@@ -41,6 +41,9 @@ const BLEND: Readonly<Record<BlendMode, string>> = {
   difference: "difference",
 };
 
+/** What a pencil stroke left out of an export is called, so the app can offer to outline it instead. */
+export const PENCIL_LEFT_OUT = "a pencil stroke, whose grain an outline cannot hold";
+
 const escapeXml = (text: string) =>
   text.replace(/[<>&"']/g, (c) => `&${{ "<": "lt", ">": "gt", "&": "amp", '"': "quot", "'": "apos" }[c]};`);
 
@@ -183,7 +186,7 @@ export class SvgWriter {
     if (o.type === "stroke") {
       const textured = o.brush.kind === "pencil";
       if (textured && !this.options.outlineTextured) {
-        this.losses.add("a pencil stroke, whose grain an outline cannot hold", o.id);
+        this.losses.add(PENCIL_LEFT_OUT, o.id);
         return "";
       }
       if (textured) this.losses.add("the grain of a pencil stroke, written as the shape of its line", o.id);

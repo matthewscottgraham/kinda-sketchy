@@ -42,3 +42,9 @@ You can change any setting after picking a profile. Use Profile Settings puts th
 - **Padding** and **Edge** leave space around each picture in an atlas, so that neighbours do not show at the edges.
 - The kinds limit the export to portraits, sprites and so on. They leave the others out of the folder altogether.
 - **Regions set to Automatic are** sets what this canvas's regions export as when they are set to Automatic, which is how a canvas of backgrounds is said once rather than region by region. A new canvas takes it from what it is for. Any region can still be set to a kind of its own in the [Regions](regions) panel.
+
+## As an SVG file
+
+{canvas.export-svg} writes the canvas on screen as one SVG file, for Inkscape, Illustrator, Figma or anything else that reads one. Layers come out as layers, groups as groups, and shapes keep their kind, their colours and their gradients.
+
+Ink and colour strokes are written as the shape of their line. A pencil stroke is grain stamped along a line, which no outline can hold, so it is left out; the list before the file is written offers to outline pencil strokes anyway if the shape matters more to you than the grain. References are left out, as they are from every export.
