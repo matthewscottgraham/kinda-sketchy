@@ -1,4 +1,5 @@
 // The app's commands as main.tsx makes them, for tests. Nothing is drawn and no pictures load.
+import type { CanvasKit } from "canvaskit-wasm";
 import { vi } from "vitest";
 import { createCanvasParts } from "../canvas/parts";
 import { createMemoryStorage } from "../project/memoryStorage";
@@ -18,12 +19,13 @@ import { regionCommands } from "./regionCommands";
 import { strokeCommands } from "./strokeCommands";
 import { textCommands } from "./textCommands";
 
-export function testApp() {
+/** `loadKit` stands in for the drawing engine. Left out, it never finishes, as nothing is drawn in most tests. */
+export function testApp(loadKit: () => Promise<CanvasKit> = () => new Promise(() => {})) {
   const appearance = { get: () => "dark" as const, set: vi.fn(), subscribe: () => () => {} };
   const view = createView();
   const storage = createMemoryStorage();
   const workspace = createWorkspace(storage);
-  const canvas = createCanvasParts(workspace, () => new Promise(() => {}));
+  const canvas = createCanvasParts(workspace, loadKit);
   // No updater in tests: noUpdates reports that this build cannot update itself.
   const updates = createUpdateChecks({ api: noUpdates, settle: async () => true });
   const commands = createCommands([

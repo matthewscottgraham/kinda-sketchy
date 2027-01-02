@@ -1,6 +1,8 @@
+import type { TextBox } from "@kinda-sketchy/document";
 import { describe, expect, it, vi } from "vitest";
 import { isEnabled } from "./commands";
 import { exportDrawing, importDrawing, lossLine } from "./drawingCommands";
+import { FAMILIES, fakeKit } from "../canvas/testing";
 import { testApp } from "./testing";
 
 const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">
@@ -8,8 +10,9 @@ const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">
 </svg>`;
 
 /** The app with a project open, a file waiting in the picker, and the import ready to run. */
-async function ready(text: string, name = "Hero") {
-  const app = testApp();
+async function ready(text: string, name = "Hero", fonts = false) {
+  const app = testApp(fonts ? async () => fakeKit() : undefined);
+  if (fonts) for (const family of FAMILIES) app.storage.fonts.set(family.family, { styles: family.styles });
   await app.workspace.newProject();
   app.storage.queuedDrawing = { name, text };
   const run = importDrawing(app.workspace, app.view, app.canvas.editing);
@@ -126,6 +129,26 @@ describe("exporting a drawing", () => {
     ],
   };
 
+  const WORDS: TextBox = {
+    type: "text",
+    id: "w1",
+    transform: [1, 0, 0, 1, 10, 10],
+    opacity: 1,
+    visible: true,
+    locked: false,
+    text: "Hello",
+    font: { family: "Helvetica", weight: 400, italic: false },
+    size: 20,
+    lineHeight: 1.2,
+    letterSpacing: 0,
+    align: "left",
+    width: 100,
+    height: 24,
+    fill: "#000000",
+    stroke: null,
+    strokeWidth: 1,
+  };
+
   it("writes the canvas out under its own name, with no questions when nothing is lost", async () => {
     const app = await ready(DRAWING);
     await app.run();
@@ -158,6 +181,35 @@ describe("exporting a drawing", () => {
     expect(question.choices.map((c) => c.answer)).toEqual(["cancel", "outline", "export"]);
     await running;
     expect([...app.storage.exportedDrawings.values()][0]).toContain(`id="s1"`);
+  });
+
+  it("writes text as outlines, and says so with letters on offer", async () => {
+    const app = await ready(DRAWING, "Hero", true);
+    const { doc, canvas } = app.project();
+    doc.editCanvas(canvas!, { label: "Type", change: (c) => void c.layers[0]!.objects.push(WORDS) });
+    // The font is read the first time text is drawn, so the export waits for it.
+    await vi.waitFor(() => expect(app.canvas.fonts.get(WORDS.font)).toBeTruthy());
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts)();
+    const question = await app.answer("export");
+    expect(question.files!.some((f) => /written as outlines/.test(f))).toBe(true);
+    expect(question.choices.map((c) => c.answer)).toEqual(["cancel", "letters", "export"]);
+    await running;
+    const written = [...app.storage.exportedDrawings.values()][0]!;
+    expect(written).not.toContain("<text");
+    expect(written).toContain("<path");
+  });
+
+  it("keeps text as letters when the user asks for that instead", async () => {
+    const app = await ready(DRAWING, "Hero", true);
+    const { doc, canvas } = app.project();
+    doc.editCanvas(canvas!, { label: "Type", change: (c) => void c.layers[0]!.objects.push(WORDS) });
+    await vi.waitFor(() => expect(app.canvas.fonts.get(WORDS.font)).toBeTruthy());
+    const running = exportDrawing(app.workspace, app.view, app.canvas.editing, app.canvas.fonts)();
+    await app.answer("letters");
+    await running;
+    const written = [...app.storage.exportedDrawings.values()][0]!;
+    expect(written).toContain("<text");
+    expect(written).toContain("Hello");
   });
 
   it("writes nothing when the user closes the picker", async () => {

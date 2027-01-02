@@ -229,7 +229,9 @@ export function createMemoryStorage(): MemoryStorage {
       return [...this.fonts].map(([family, { styles }]) => ({ family, styles }));
     },
     async readFont(file) {
-      for (const { styles, data } of this.fonts.values()) if (data && styles.some((s) => s.file === file)) return data;
+      for (const { styles, data } of this.fonts.values())
+        // Tests that only need a font to exist leave its bytes out, so one byte stands in for the file.
+        if (styles.some((s) => s.file === file)) return data ?? new Uint8Array([0]);
       throw `Could not read the font "${file}".`;
     },
     async glyphOutlines(_file, _index, glyphs) {
