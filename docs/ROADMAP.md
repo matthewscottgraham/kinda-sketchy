@@ -337,29 +337,45 @@ here cannot hold an arbitrary filter graph.
 **Still to do:** Display P3, which is now milestone 19. The speed of several effects at once has not been measured
 on a large canvas.
 
+### 14. Drawing aids (M)
+
+- **Objective:** the lines that are hard to draw by eye, straight or receding or at an angle, can be worked
+  against, and the app says how big and how far while the work is going on.
+- **Includes:** symmetry, perspective, diagonal guides, snapping to them and to where they cross, live
+  measurements while drawing, dragging, scaling and turning.
+- **Excludes:** shape recognition, guides that are a segment, guides per layer, guides that repeat.
+- **Prerequisites:** planned in [decision 0013](decisions/0013-diagonal-guides-and-measurements.md), which has
+  four things to settle. The symmetry and perspective parts are already built.
+- **Tasks:** the angle on a guide, turning one on the canvas, snapping to it and to the crossings, measurements
+  on the tools that report them, help and checks.
+- **Depends on:** 10.
+- **Accept when:** symmetry makes real, separate strokes, a line can be drawn along a guide at any angle, and
+  every tool that changes size, place or angle says so in numbers while it does.
+- **Tests:** the snapping maths, guides with an angle through the files, what each tool reports while it works,
+  and a replay of a drawing made with symmetry.
+- **Risks:** too many snaps at once. Diagonal guides sit below the straight ones and above the grid, and a
+  canvas with none pays nothing for them.
+
+**Status:** part built. Perspective and symmetry are in, along with the Guides panel that sets them up. A canvas
+carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real, separate
+strokes, and they stay in step: the copies of one set are marked, and editing any of them mirrors the edit onto
+the rest until the symmetry moves or goes. A line drawn with the Line tool while snapping is on is pulled onto a
+receding line it is already close to; that is the only snap they add, and it can be turned off on the perspective
+itself. The grid draws subdivisions, and the grid and the perspective each carry their own colour, opacity,
+snapping and lock, with a colour per vanishing point after the axes of a view into depth. Symmetry has a dockable
+panel of its own. Still to do: diagonal guides and live measurements, which decision 0013 plans.
+
 ## 4. After the first release
 
 These are planned in less detail on purpose. Each gets a full plan when it is next.
 
 | # | Milestone | Includes | Excludes | Depends on | Accept when | Tests | Main risk | Size |
 |---|---|---|---|---|---|---|---|---|
-| 14 | Drawing aids | Symmetry, perspective and diagonal guides, live measurements | Shape recognition | 10 | Symmetry makes real, separate strokes | Snapping maths, replay | Too many snaps at once | M |
-
 | 15 | Components | Linked instances, nesting, overrides, properties for variants and states | Animation, sharing across projects | 10 | Editing a source updates every instance, and loops are refused | Dependency and undo tests | Override rules | L |
 | 16 | Library and templates | Asset browser, folders, tags, search, linked canvases, templates | Marketplace | 15 | 500 assets search instantly | Large project run | Duplicating the canvas list | M |
 | 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
 | 19 | Display P3 | Wider colours through the picker, the document, the renderer and every image written | New colour models beyond P3 | 13 | A P3 red is still a P3 red after a save, an export and a read back | Round-trip and exported-profile tests | The engine's surfaces, the fill tool's raster, and the profile chunk a PNG needs, which the encoder does not attach | M |
-
-**Milestone 14, part built:** perspective and symmetry are in, along with the Guides panel that sets them up.
-A canvas carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real,
-separate strokes, and they now stay in step: the copies of one set are marked, and editing any of them mirrors the
-edit onto the rest until the symmetry moves or goes. A line drawn with the Line tool while snapping is on is pulled
-onto a receding line it is already close to; that is the only snap they add, which keeps the "too many snaps at
-once" risk down, and it can be turned off on the perspective itself. The grid draws subdivisions, and the grid and
-the perspective each carry their own colour, opacity, snapping and lock, with a colour per vanishing point after
-the axes of a view into depth. Symmetry has a dockable panel of its own. Still to do in 14: diagonal guides and
-live measurements.
 
 **Milestone 17, part built:** the panels are dockable. Three docks, dragged by a panel's header, each dock
 resizable and each panel foldable, with the arrangement kept on this computer and Reset Panel Layout to forget
@@ -375,7 +391,8 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestones 11, 12 and 13 are built, apart from Display P3, which is now milestone 19. Milestone 14 is next.
+Milestones 11, 12 and 13 are built, apart from Display P3, which is now milestone 19. Milestone 14 is started:
+symmetry and perspective are in, and decision 0013 plans what is left of it.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 
