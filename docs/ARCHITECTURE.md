@@ -347,6 +347,7 @@ packages/editor/
 packages/render/
 packages/exchange/
 packages/svg/           SVG in and out, started in milestone 11
+packages/text/          text layout, caret and hit testing, over font measurements
 packages/asset-package/ shared format, MIT
 packages/ui/
 fixtures/               small test projects, never shipped
