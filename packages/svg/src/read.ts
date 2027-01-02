@@ -13,6 +13,8 @@ import {
   type PathNode,
   type PathShape,
   type TextAlign,
+  readEffectsJson,
+  type Effect,
 } from "@kinda-sketchy/document";
 import { IDENTITY, type Matrix, multiply, type Path, type Point } from "@kinda-sketchy/geometry";
 import { parseD } from "./d";
@@ -126,6 +128,7 @@ interface Common {
   readonly locked: boolean;
   readonly extra?: { readonly svgId: string };
   readonly blend?: BlendMode;
+  readonly effects?: readonly Effect[];
 }
 
 export class SvgReader {
@@ -301,6 +304,7 @@ export class SvgReader {
   private common(element: XmlElement, properties: Record<string, string>, outer: Matrix): Common {
     const id = element.attributes.id;
     const label = element.attributes["inkscape:label"];
+    const effects = this.effectsOf(element, properties, id);
     const blend = properties["mix-blend-mode"];
     if (blend && blend !== "normal" && !(BLEND_MODES as readonly string[]).includes(blend))
       this.losses.add(`the blend mode "${blend}"`, id);
@@ -323,7 +327,22 @@ export class SvgReader {
       ...(blend && blend !== "normal" && (BLEND_MODES as readonly string[]).includes(blend)
         ? { blend: blend as BlendMode }
         : {}),
+      ...(effects ? { effects } : {}),
     };
+  }
+
+  /**
+   * The effects this app wrote beside its filter. Another app's filter is counted as lost instead: there is no
+   * reading a filter back into the handful of effects this app has.
+   */
+  private effectsOf(element: XmlElement, properties: Record<string, string>, id: string | undefined) {
+    const written = element.attributes["data-ks-effects"];
+    if (written) {
+      const read = readEffectsJson(written);
+      if (read) return read;
+    }
+    if (properties.filter && properties.filter !== "none") this.losses.add("a filter", id);
+    return undefined;
   }
 
   private group(element: XmlElement, common: Common): Group {

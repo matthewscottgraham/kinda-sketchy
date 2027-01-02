@@ -1,8 +1,12 @@
 // Writing a canvas out as SVG. What cannot be said in SVG is counted, the same way reading one counts what is lost.
 import { strokeOutline } from "@kinda-sketchy/brushes";
 import {
+  adjustMatrix,
+  anyEffect,
   type BlendMode,
   type Canvas,
+  type Effect,
+  type MaskKind,
   type Fill,
   type Gradient,
   type KnownObject,
@@ -70,6 +74,8 @@ export class SvgWriter {
   private readonly places: number;
   private gradients = 0;
   private clips = 0;
+  private filters = 0;
+  private masks = 0;
 
   constructor(
     private readonly canvas: Canvas,
@@ -116,9 +122,18 @@ export class SvgWriter {
     return `  <g ${attributes.join(" ")}>\n${children.join("\n")}\n  </g>`;
   }
 
-  /** opacity, blend mode and visibility, which objects and layers both have. */
-  private compositing(of: { blend?: BlendMode; visible?: boolean }, opacity: number): string[] {
+  /** opacity, blend mode, effects and visibility, which objects and layers both have. */
+  private compositing(
+    of: { blend?: BlendMode; visible?: boolean; effects?: readonly Effect[] },
+    opacity: number,
+  ): string[] {
     const out: string[] = [];
+    if (of.effects && anyEffect(of.effects)) {
+      const id = this.filter(of.effects);
+      out.push(`filter="url(#${id})"`);
+      // The effects are written again as this app writes them, so a file that goes out and back is unchanged.
+      out.push(`data-ks-effects="${escapeXml(JSON.stringify(of.effects))}"`);
+    }
     if (opacity !== 1) out.push(`opacity="${this.n(opacity)}"`);
     const blend = of.blend && of.blend !== "normal" ? BLEND[of.blend] : null;
     if (blend) {
@@ -131,14 +146,125 @@ export class SvgWriter {
 
   private object(o: SceneObject, siblings: readonly SceneObject[], at: number, depth: number): string {
     const pad = "  ".repeat(depth);
+    // A mask is not drawn itself: its shape goes inside the SVG mask that whatever is clipped to it is shown through.
+    if (o.type !== "unknown" && o.mask && !o.mask.endsWith("-out")) {
+      const above = siblings[at + 1];
+      if (above && above.type !== "unknown" && above.clip) return "";
+    }
     const element = this.element(o, depth);
     if (!element || o.type === "unknown" || !o.clip) return element;
     const below = this.clipTarget(siblings, at);
     if (!below) return element;
+    const masked = below.type !== "unknown" ? below.mask : undefined;
+    if (masked) {
+      if (masked.endsWith("-out")) {
+        this.losses.add("a mask that shows where it has none, which SVG cannot say", svgIdOf(below) ?? below.id);
+        return element;
+      }
+      const mask = this.mask(below, masked, depth);
+      return mask ? `${pad}<g mask="url(#${mask})">\n${element}\n${pad}</g>` : element;
+    }
     const clip = this.clipPath(below);
     if (!clip) return element;
     // The clip goes on a group around the object, so the shape below can be written in the space they share.
     return `${pad}<g clip-path="url(#${clip})">\n${element}\n${pad}</g>`;
+  }
+
+  /**
+   * A filter holding a list of effects, as the primitives SVG has. Each effect reads what the one before it left,
+   * the same order the app draws them in. The region is generous, since a blur or a shadow reaches outside.
+   */
+  private filter(list: readonly Effect[]): string {
+    const id = `fx${++this.filters}`;
+    const parts: string[] = [];
+    let step = 0;
+    let src = "SourceGraphic";
+    const next = () => `f${++step}`;
+    const flood = (colour: string, result: string) => {
+      const a = alphaOf(colour);
+      const opacity = a === 1 ? "" : ` flood-opacity="${this.n(a)}"`;
+      return `      <feFlood flood-color="${solid(colour)}"${opacity} result="${result}"/>`;
+    };
+    for (const e of list) {
+      if (!e.on) continue;
+      const out = next();
+      switch (e.kind) {
+        case "blur": {
+          if (!e.radius) continue;
+          parts.push(`      <feGaussianBlur in="${src}" stdDeviation="${this.n(e.radius * 0.5)}" result="${out}"/>`);
+          break;
+        }
+        case "shadow":
+        case "glow": {
+          const dx = e.kind === "shadow" ? e.x : 0;
+          const dy = e.kind === "shadow" ? e.y : 0;
+          const spread = e.kind === "shadow" ? e.spread : 0;
+          if (e.kind === "glow" && e.inside) {
+            if (!e.radius) continue;
+            const [a, b, c, d, f] = [next(), next(), next(), next(), next()];
+            parts.push(
+              `      <feMorphology in="${src}" operator="erode" radius="${this.n(e.radius)}" result="${a}"/>`,
+              `      <feComposite in="${src}" in2="${a}" operator="out" result="${b}"/>`,
+              `      <feGaussianBlur in="${b}" stdDeviation="${this.n(e.radius * 0.5)}" result="${c}"/>`,
+              flood(e.colour, d),
+              `      <feComposite in="${d}" in2="${c}" operator="in" result="${f}"/>`,
+              `      <feComposite in="${f}" in2="${src}" operator="atop" result="${out}"/>`,
+            );
+            break;
+          }
+          const [a, b, c, d] = [next(), next(), next(), next()];
+          let from = src;
+          if (spread) {
+            parts.push(`      <feMorphology in="${src}" operator="dilate" radius="${this.n(spread)}" result="${a}"/>`);
+            from = a;
+          }
+          parts.push(
+            `      <feGaussianBlur in="${from}" stdDeviation="${this.n(e.radius * 0.5)}" result="${b}"/>`,
+            `      <feOffset in="${b}" dx="${this.n(dx)}" dy="${this.n(dy)}" result="${c}"/>`,
+            flood(e.colour, d),
+            `      <feComposite in="${d}" in2="${c}" operator="in" result="${out}s"/>`,
+            `      <feMerge result="${out}">\n        <feMergeNode in="${out}s"/>\n        <feMergeNode in="${src}"/>\n      </feMerge>`,
+          );
+          break;
+        }
+        case "outline": {
+          if (!e.width) continue;
+          const [a, b] = [next(), next()];
+          parts.push(
+            `      <feMorphology in="${src}" operator="dilate" radius="${this.n(e.width)}" result="${a}"/>`,
+            flood(e.colour, b),
+            `      <feComposite in="${b}" in2="${a}" operator="in" result="${out}s"/>`,
+            `      <feMerge result="${out}">\n        <feMergeNode in="${out}s"/>\n        <feMergeNode in="${src}"/>\n      </feMerge>`,
+          );
+          break;
+        }
+        default: {
+          const values = adjustMatrix(e)
+            .map((v) => this.n(v))
+            .join(" ");
+          parts.push(`      <feColorMatrix in="${src}" type="matrix" values="${values}" result="${out}"/>`);
+          break;
+        }
+      }
+      src = out;
+    }
+    this.defs.push(
+      `    <filter id="${id}" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse">\n${parts.join("\n")}\n    </filter>`,
+    );
+    return id;
+  }
+
+  /** A mask holding what the base draws, which the things clipped to it are shown through. */
+  private mask(below: SceneObject, kind: MaskKind, depth: number): string | null {
+    if (below.type === "unknown") return null;
+    const inside = this.element(below, depth + 2);
+    if (!inside) return null;
+    const id = `mask${++this.masks}`;
+    const type = kind.startsWith("luminance") ? "luminance" : "alpha";
+    this.defs.push(
+      `    <mask id="${id}" maskUnits="userSpaceOnUse" style="mask-type: ${type}">\n${inside}\n    </mask>`,
+    );
+    return id;
   }
 
   /** What a clipped object is shown through: the nearest object below it that is not itself clipped. */

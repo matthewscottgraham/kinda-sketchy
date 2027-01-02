@@ -368,6 +368,8 @@ export const PAINT_PROPERTIES = [
   "display",
   "visibility",
   "mix-blend-mode",
+  "filter",
+  "mask",
   "color",
   "font-family",
   "font-size",

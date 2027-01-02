@@ -407,3 +407,66 @@ describe("a round trip", () => {
     expect(path.holes[0]!.map((n) => [n.x, n.y])).toEqual(holes[0]!.map((n) => [n.x, n.y]));
   });
 });
+
+describe("effects and masks", () => {
+  const blur = { kind: "blur" as const, id: "e1", on: true, radius: 10 };
+
+  it("writes a blur as a filter, and says again what the effect was", () => {
+    const { text } = write([rect({ effects: [blur] })]);
+    expect(text).toContain(`<filter id="fx1"`);
+    expect(text).toContain(`<feGaussianBlur in="SourceGraphic" stdDeviation="5"`);
+    expect(text).toContain(`filter="url(#fx1)"`);
+    expect(text).toContain(`data-ks-effects=`);
+  });
+
+  it("leaves out an effect that is off, and writes nothing when they all are", () => {
+    const { text } = write([rect({ effects: [{ ...blur, on: false }] })]);
+    expect(text).not.toContain("filter");
+  });
+
+  it("writes a shadow, an outline and an adjustment in the order they are listed", () => {
+    const { text } = write([
+      rect({
+        effects: [
+          { kind: "outline", id: "a", on: true, width: 3, colour: "#0000ff" },
+          { kind: "adjust", id: "b", on: true, brightness: 0, contrast: 0, saturation: -1, hue: 0 },
+        ],
+      }),
+    ]);
+    const morphology = text.indexOf("feMorphology");
+    const colour = text.indexOf("feColorMatrix");
+    expect(morphology).toBeGreaterThan(-1);
+    expect(colour).toBeGreaterThan(morphology);
+    expect(text).toContain(`flood-color="#0000ff"`);
+  });
+
+  it("shows what is clipped to a mask through an SVG mask, and does not draw the mask itself", () => {
+    const { text } = write([
+      rect({ id: "base", mask: "luminance", fill: "#ffffff" }),
+      rect({ id: "over", clip: true }),
+    ]);
+    expect(text).toContain(`<mask id="mask1" maskUnits="userSpaceOnUse" style="mask-type: luminance">`);
+    expect(text).toContain(`<g mask="url(#mask1)">`);
+    // The base is drawn once, inside the mask, and not again in the picture.
+    expect(text.match(/id="base"/g)).toHaveLength(1);
+  });
+
+  it("says so when a mask shows where it has no paint, which SVG cannot", () => {
+    const { losses } = write([rect({ id: "base", mask: "alpha-out" }), rect({ id: "over", clip: true })]);
+    expect(losses.map((l) => l.what)).toContain("a mask that shows where it has none, which SVG cannot say");
+  });
+});
+
+describe("effects out and back", () => {
+  it("comes back as it went, through a file this app wrote", () => {
+    const effects = [
+      { kind: "shadow" as const, id: "e1", on: true, x: 4, y: 6, radius: 8, spread: 2, colour: "#00000080" },
+      { kind: "adjust" as const, id: "e2", on: false, brightness: 0.2, contrast: 0, saturation: 0, hue: 30 },
+    ];
+    const { text } = write([rect({ effects })]);
+    // The layer comes back as a group, with the object inside it.
+    const back = readSvg(text);
+    const group = back.objects[0] as unknown as { children: { effects?: unknown }[] };
+    expect(group.children[0]).toMatchObject({ effects });
+  });
+});

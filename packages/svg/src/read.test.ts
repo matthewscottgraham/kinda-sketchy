@@ -339,3 +339,25 @@ describe("a file from a drawing app", () => {
     expect(ids.size).toBe(4);
   });
 });
+
+describe("effects", () => {
+  it("reads back the effects this app writes beside its filter", () => {
+    const effects = [{ kind: "blur", id: "e1", on: true, radius: 8 }];
+    const read = readSvg(
+      page(`<rect width="4" height="4" filter="url(#fx1)" data-ks-effects='${JSON.stringify(effects)}'/>`),
+    );
+    expect(read.objects[0]).toMatchObject({ effects: [{ kind: "blur", radius: 8, on: true }] });
+    expect(read.losses).toEqual([]);
+  });
+
+  it("counts another app's filter as lost, since there is no reading one back", () => {
+    const read = readSvg(page(`<rect id="a" width="4" height="4" filter="url(#whatever)"/>`));
+    expect(read.losses.map((l) => l.what)).toEqual(["a filter"]);
+    expect(read.objects[0]).not.toHaveProperty("effects");
+  });
+
+  it("passes over effects it does not understand rather than half reading them", () => {
+    const read = readSvg(page(`<rect width="4" height="4" data-ks-effects='[{"kind":"warp"}]'/>`));
+    expect(read.objects[0]).not.toHaveProperty("effects");
+  });
+});

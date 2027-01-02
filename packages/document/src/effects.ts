@@ -1,7 +1,8 @@
 // The maths an effect needs, kept away from the drawing engine so the renderer and the SVG writer work from one
 // answer. Nothing here draws: it gives a colour matrix and how far an effect paints outside its shape.
 import { parseColour } from "@kinda-sketchy/geometry";
-import type { Adjust, Effect } from "./types";
+import { newId } from "./ids";
+import { EFFECT_KINDS, type Adjust, type Effect, type EffectKind } from "./types";
 
 /**
  * A colour matrix as both the drawing engine and SVG want it: four rows of five, each row red, green, blue,
@@ -126,3 +127,38 @@ export const effectsReach = (list: readonly Effect[] | undefined) =>
 
 /** Whether anything in the list would change the picture. */
 export const anyEffect = (list: readonly Effect[] | undefined) => (list ?? []).some((e) => e.on);
+
+/** Every setting an effect of each kind must have, so one read from outside can be checked. */
+const NEEDED: Record<EffectKind, readonly string[]> = {
+  blur: ["radius"],
+  shadow: ["x", "y", "radius", "spread", "colour"],
+  glow: ["radius", "colour", "inside"],
+  outline: ["width", "colour"],
+  adjust: ["brightness", "contrast", "saturation", "hue"],
+};
+
+/**
+ * Effects written as JSON, as an SVG this app wrote carries them. Null when the text is not a list of effects
+ * this app knows, so a file from elsewhere is passed over rather than half read.
+ */
+export function readEffectsJson(text: string): Effect[] | null {
+  let read: unknown;
+  try {
+    read = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(read)) return null;
+  const out: Effect[] = [];
+  for (const one of read as Record<string, unknown>[]) {
+    const kind = one?.kind as EffectKind;
+    if (!kind || !(EFFECT_KINDS as readonly string[]).includes(kind)) return null;
+    for (const field of NEEDED[kind]) {
+      const value = one[field];
+      const wanted = field === "colour" ? "string" : field === "inside" ? "boolean" : "number";
+      if (typeof value !== wanted) return null;
+    }
+    out.push({ ...one, id: typeof one.id === "string" ? one.id : newId(), on: one.on !== false } as Effect);
+  }
+  return out;
+}
