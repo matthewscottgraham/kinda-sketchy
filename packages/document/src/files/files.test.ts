@@ -370,7 +370,7 @@ describe("the saved sample of version 1", () => {
   it("still opens, and still saves as the same bytes", () => {
     const read = readProject(files);
     expect(read.problems).toEqual([]);
-    expect(read.state).toEqual(randomState(3));
-    expect(changedFiles(files, writeProject(randomState(3)).files)).toEqual([]);
+    expect(read.state).toEqual(randomState(3, false));
+    expect(changedFiles(files, writeProject(randomState(3, false)).files)).toEqual([]);
   });
 });

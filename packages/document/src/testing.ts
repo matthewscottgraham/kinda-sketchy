@@ -16,6 +16,7 @@ import {
   type SceneObject,
   type Shape,
   type Stroke,
+  type TextBox,
 } from "./types";
 
 export function random(seed: number) {
@@ -81,6 +82,35 @@ export function shape(seed: number, id: string): Shape {
         strokeWidth: round(1 + r() * 8),
       };
   }
+}
+
+/** A box of words, upright or slanted, with every alignment in turn. */
+export function textBox(seed: number, id: string): TextBox {
+  const r = random(seed);
+  const aligns = ["left", "centre", "right"] as const;
+  return {
+    type: "text",
+    id,
+    transform: [1, 0, 0, 1, round(r() * 1800), round(r() * 1000)],
+    opacity: r() < 0.8 ? 1 : round(r()),
+    visible: true,
+    locked: false,
+    text: ["Hamburgefonstiv", "Two\nlines", "one word"][seed % 3]!,
+    font: {
+      family: ["Helvetica", "Georgia", "Menlo"][seed % 3]!,
+      weight: 100 * (1 + Math.floor(r() * 9)),
+      italic: r() < 0.5,
+    },
+    size: round(8 + r() * 60),
+    lineHeight: r() < 0.5 ? 1 : round(1 + r()),
+    letterSpacing: r() < 0.5 ? 0 : round(r() * 4),
+    align: aligns[seed % 3]!,
+    width: round(40 + r() * 400),
+    height: round(20 + r() * 200),
+    fill: r() < 0.8 ? fillOf(r) : null,
+    stroke: r() < 0.3 ? hex(r) : null,
+    strokeWidth: round(1 + r() * 8),
+  };
 }
 
 /** An outline of points, open or closed, with some curved and some sharp. */
@@ -173,8 +203,11 @@ export function reference(seed: number, id: string): Reference {
   };
 }
 
-/** Canvases, layers and nested groups of every shape the format allows. */
-export function randomState(seed: number): DocumentState {
+/**
+ * Canvases, layers and nested groups of every shape the format allows. `text` is left out for the saved sample of
+ * version 1, which was written before text boxes and must still read back byte for byte.
+ */
+export function randomState(seed: number, text = true): DocumentState {
   const r = random(seed);
   let count = 0;
   const id = (kind: string) => `${kind}${seed.toString(36)}x${(count++).toString(36)}`;
@@ -202,7 +235,9 @@ export function randomState(seed: number): DocumentState {
             ? pathShape(seed * 1000 + count, id("p"))
             : count % 11 === 5
               ? reference(seed * 1000 + count, id("r"))
-              : shape(seed * 1000 + count, id("h"))),
+              : text && count % 7 === 3
+                ? textBox(seed * 1000 + count, id("t"))
+                : shape(seed * 1000 + count, id("h"))),
       ...compositing(),
     }));
   const layer = (i: number): Layer => ({

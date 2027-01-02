@@ -116,4 +116,16 @@ describe.runIf(process.env.KS_NO_FONTS !== "1")("drawing text", () => {
     expect(layout.lines[0]?.cells).toHaveLength(2);
     measured.free();
   });
+
+  it("measures letters as fractions of the size, not whole pixels", () => {
+    if (!typeface) throw new Error("no font to draw with");
+    const measured = renderFont(ck, typeface);
+    const advances = measured.face.advances(measured.face.glyphs("illmmw"));
+    // Whole numbers here would mean the engine rounded every letter to a pixel at the size it was measured at.
+    expect(advances.every((a) => a > 0 && a < 2)).toBe(true);
+    expect(advances.some((a) => a !== Math.round(a))).toBe(true);
+    // A narrow letter is narrower than a wide one in every font worth the name.
+    expect(advances[0]!).toBeLessThan(advances[3]!);
+    measured.free();
+  });
 });

@@ -2,23 +2,30 @@
 import type { CanvasKit } from "canvaskit-wasm";
 import type { FontFamilyFiles } from "../project/storage";
 
+/** The size the renderer measures a font at, which it divides its answers by. */
+const MEASURE = 2048;
+
 /** A drawing engine with only the parts measuring a font needs. Every letter is half an em wide. */
 export function fakeKit(): CanvasKit {
   class Font {
     getMetrics() {
       // The engine counts upwards from the baseline, so the ascent is negative, as a real one is.
-      return { ascent: -0.8, descent: 0.2, leading: 0 };
+      return { ascent: -0.8 * MEASURE, descent: 0.2 * MEASURE, leading: 0 };
     }
     getGlyphIDs(text: string) {
       return Uint16Array.from([...text].map((c) => c.codePointAt(0) ?? 0));
     }
     getGlyphWidths(glyphs: ArrayLike<number>) {
-      return Float32Array.from(Array.from(glyphs, () => 0.5));
+      return Float32Array.from(Array.from(glyphs, () => 0.5 * MEASURE));
     }
+    setHinting() {}
+    setLinearMetrics() {}
+    setSubpixel() {}
     delete() {}
   }
   return {
     Font,
+    FontHinting: { None: 0 },
     Typeface: { MakeTypefaceFromData: () => ({ delete: () => {} }) },
   } as unknown as CanvasKit;
 }

@@ -27,7 +27,7 @@ import {
 } from "@kinda-sketchy/geometry";
 import { pencilStamps, STAMP_PIXELS, stampTexture, strokeAlphaRamp, strokeOutline } from "@kinda-sketchy/brushes";
 import { layoutText, placedGlyphs } from "@kinda-sketchy/text";
-import type { RenderFont } from "./fonts";
+import { evenly, type RenderFont } from "./fonts";
 import type * as CK from "canvaskit-wasm";
 import { changedArea, paintedBounds } from "./changed";
 import { toCkPath } from "./merge";
@@ -459,8 +459,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     const key = `${typefaceKey(typeface)}@${size}`;
     let found = fonts.get(key);
     if (!found) {
-      found = new ck.Font(typeface, size);
-      found.setSubpixel(true);
+      // Drawn under the same settings it was measured under, so the letters land where layout put them.
+      found = evenly(ck, new ck.Font(typeface, size));
       fonts.set(key, found);
     }
     return found;

@@ -71,14 +71,15 @@ function fillFrom(v: unknown): Fill {
 
 const TEXT = ["text", "font", "size", "lineHeight", "letterSpacing", "align", "width", "height", ...PAINT];
 /** A font is written as its family, weight and whether it slants. */
-const isFont = (v: unknown): v is [string, number, boolean?] =>
+const isFont = (v: unknown): v is [string, number, (boolean | null)?] =>
   is.list(v) &&
   v.length >= 2 &&
   v.length <= 3 &&
   is.text(v[0]) &&
   is.number(v[1]) &&
-  (v[2] === undefined || is.flag(v[2]));
-const fontFrom = ([family, weight, italic]: [string, number, boolean?]): TextFont => ({
+  // A file written before this was tightened up holds null in place of the slant.
+  (v[2] === undefined || v[2] === null || is.flag(v[2]));
+const fontFrom = ([family, weight, italic]: [string, number, (boolean | null)?]): TextFont => ({
   family,
   weight: Math.min(1000, Math.max(100, Math.round(weight))),
   italic: italic === true,
@@ -239,7 +240,8 @@ const KINDS: Kinds = {
     fields: TEXT,
     write: (o) => ({
       text: o.text,
-      font: [o.font.family, o.font.weight, o.font.italic || undefined],
+      // An upright font leaves the slant out: a list cannot hold a hole, so undefined would be written as null.
+      font: o.font.italic ? [o.font.family, o.font.weight, true] : [o.font.family, o.font.weight],
       size: fine(o.size),
       lineHeight: o.lineHeight === 1 ? undefined : fine(o.lineHeight),
       letterSpacing: o.letterSpacing === 0 ? undefined : fine(o.letterSpacing),
