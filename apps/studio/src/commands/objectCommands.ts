@@ -6,6 +6,8 @@ import {
   asCurve,
   deleteGuides,
   findObject,
+  guideAlong,
+  guideCrossing,
   moveObjects,
   newId,
   replaceObject,
@@ -13,8 +15,10 @@ import {
   setSymmetry,
   SYMMETRY_KINDS,
   withNewIds,
+  type Canvas,
   type SymmetryKind,
 } from "@kinda-sketchy/document";
+import { apply } from "@kinda-sketchy/geometry";
 import {
   alignEdit,
   createPerspective,
@@ -32,6 +36,7 @@ import {
   toCanvas,
   transformEdit,
   type Alignment,
+  type Frame,
 } from "@kinda-sketchy/editor";
 import type { StoreApi } from "zustand/vanilla";
 import type { CanvasPreferences } from "../canvas/preferences";
@@ -161,6 +166,61 @@ export function objectCommands(
     },
   });
 
+  /**
+   * The way a selection points, on the canvas: along the line itself when one line or a two point path is
+   * selected, and otherwise along the longer side of its frame.
+   */
+  const selectionAlong = (canvas: Canvas, selection: readonly string[], frame: Frame) => {
+    const only = selection.length === 1 ? findObject(canvas, selection[0]!)?.object : undefined;
+    const ends =
+      only?.type === "line"
+        ? ([
+            { x: only.x1, y: only.y1 },
+            { x: only.x2, y: only.y2 },
+          ] as const)
+        : only?.type === "path" && only.nodes.length === 2
+          ? ([only.nodes[0]!, only.nodes[1]!] as const)
+          : null;
+    const matrix = only ? findObject(canvas, only.id)!.matrix : frame.matrix;
+    const [from, to] = ends
+      ? [apply(matrix, ends[0]), apply(matrix, ends[1])]
+      : [
+          apply(frame.matrix, { x: frame.box.x, y: frame.box.y }),
+          frame.box.width >= frame.box.height
+            ? apply(frame.matrix, { x: frame.box.x + frame.box.width, y: frame.box.y })
+            : apply(frame.matrix, { x: frame.box.x, y: frame.box.y + frame.box.height }),
+        ];
+    return [to.x - from.x, to.y - from.y] as const;
+  };
+
+  /**
+   * A guide along what is selected. That is the line itself for a line, and the longer way round the box for
+   * anything else, which is how a guide usually gets its angle: something is already drawn at the angle the
+   * rest must follow.
+   */
+  const guideFromSelection = (): Command => ({
+    id: "view.guide-from-selection",
+    title: "Guide from Selection",
+    group: "View",
+    isEnabled: () => !!editableFocus()?.selection.length,
+    run: () => {
+      const f = editableFocus()!;
+      const frame = selectionFrame(f.canvas, f.selection);
+      if (!frame) return;
+      const [dx, dy] = selectionAlong(f.canvas, f.selection, frame);
+      const { axis, angle } = guideAlong(dx, dy);
+      const middle = frameCentre(frame);
+      edit(
+        addGuide({
+          id: newId(),
+          axis,
+          at: Math.round(guideCrossing(axis, middle, angle)),
+          ...(angle ? { angle } : {}),
+        }),
+      );
+    },
+  });
+
   const addPerspective = (kind: 1 | 2 | 3, title: string): Command => ({
     id: `view.perspective-${kind}`,
     title,
@@ -269,6 +329,7 @@ export function objectCommands(
     shapePoints("curve"),
     addGuideAt("x"),
     addGuideAt("y"),
+    guideFromSelection(),
     {
       id: "view.clear-guides",
       title: "Clear Guides",

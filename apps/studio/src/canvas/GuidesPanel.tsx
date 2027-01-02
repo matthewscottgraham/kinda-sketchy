@@ -1,8 +1,13 @@
 // The lines drawn to work against: the grid, the straight guides and the perspective, each folding away on its
 // own. None of them is exported. The grid belongs to the app; the guides and the perspective belong to the canvas.
 import {
+  addGuide,
   changePerspective,
   deleteGuides,
+  GUIDE_ANGLE_MAX,
+  guideAngle,
+  guideCrossing,
+  newId,
   RAYS_MAX,
   RAYS_MIN,
   setPerspective,
@@ -11,9 +16,10 @@ import {
   type Canvas,
   type Edit,
 } from "@kinda-sketchy/document";
-import { createPerspective, vanishingColour } from "@kinda-sketchy/editor";
+import { createPerspective, frameCentre, selectionFrame, vanishingColour } from "@kinda-sketchy/editor";
 import { EyeIcon, EyeOffIcon, LockIcon, MagnetIcon, Slider, TrashIcon, UnlockIcon } from "@kinda-sketchy/ui";
 import type { StoreApi } from "zustand/vanilla";
+import { useState } from "react";
 import { useStore } from "zustand";
 import type { Commands } from "../commands/commands";
 import type { OpenProject } from "../project/workspace";
@@ -100,6 +106,8 @@ function HeaderSwitches({
 export function GuidesPanel({ project, editing, preferences, docks, commands }: Props) {
   const pane = useStore(editing.store, (s) => s.pane);
   const prefs = useStore(preferences);
+  /** The angle a new guide is added at. Kept while the panel is open, since several usually share one angle. */
+  const [angle, setAngle] = useState(30);
   const canvas = pane?.canvas ? project.state.canvases[pane.canvas] : undefined;
   const readOnly = project.readOnly !== null;
   if (!canvas) return null;
@@ -117,6 +125,16 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
   const turnSnap = (set: (on: boolean) => void) => (on: boolean) => {
     if (on && !prefs.snap) preferences.setState({ snap: true });
     set(on);
+  };
+  const selection = pane?.selection ?? [];
+
+  /** A guide at the typed angle, through the middle of the selection or else the middle of the canvas. */
+  const addTurned = () => {
+    const frame = selection.length ? selectionFrame(canvas, selection) : null;
+    const middle = frame ? frameCentre(frame) : { x: canvas.width / 2, y: canvas.height / 2 };
+    // Measured down the canvas, since a guide typed in degrees is read as leaning away from straight down.
+    const at = Math.round(guideCrossing("x", middle, angle));
+    edit(addGuide({ id: newId(), axis: "x", at, ...(angle ? { angle } : {}) }));
   };
 
   return (
@@ -219,6 +237,43 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
             onClick={() => commands.run("view.guide-horizontal")}
           >
             Add across
+          </button>
+        </div>
+        <div className="field-row">
+          <label className="number-field compact" title="How far a new guide leans, in degrees">
+            <span className="field-name">Angle</span>
+            <input
+              type="number"
+              aria-label="Guide angle"
+              min={-GUIDE_ANGLE_MAX}
+              max={GUIDE_ANGLE_MAX}
+              step={1}
+              value={angle}
+              disabled={readOnly}
+              onChange={(e) => {
+                const v = e.target.valueAsNumber;
+                if (Number.isFinite(v)) setAngle(guideAngle(v));
+              }}
+            />
+            <span>&deg;</span>
+          </label>
+          <button
+            type="button"
+            className="small"
+            disabled={readOnly || !canvas}
+            title="A guide at this angle, through the middle of the selection or of the view"
+            onClick={() => addTurned()}
+          >
+            Add at angle
+          </button>
+          <button
+            type="button"
+            className="small"
+            disabled={readOnly || !selection.length}
+            title="A guide along the selection, at its own angle"
+            onClick={() => commands.run("view.guide-from-selection")}
+          >
+            From selection
           </button>
         </div>
         <Slider

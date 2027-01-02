@@ -14,6 +14,7 @@ import {
   fitView,
   hitTest,
   objectsIn,
+  guideAt,
   overlayMarks,
   snapAngle,
   stepZoom,
@@ -266,7 +267,8 @@ describe("tools", () => {
   });
 
   it("draw a turned guide from edge to edge, leaning the way it is turned", () => {
-    const [mark] = guideMarks([{ id: "u1", axis: "x", at: 50, angle: 45 }]);
+    // Clockwise from straight down, so a positive angle leans a guide that runs down towards the left.
+    const [mark] = guideMarks([{ id: "u1", axis: "x", at: 50, angle: -45 }]);
     const [from, to] = mark!.path as unknown as [{ to: { x: number; y: number } }, { to: { x: number; y: number } }];
     // It passes through (50, 0) on the canvas, which is (100, 0) on screen, and leans at 45 degrees.
     expect(from.to.x).toBeCloseTo(100, 6);
@@ -277,5 +279,30 @@ describe("tools", () => {
 
   it("leave out a turned guide the pane does not show", () => {
     expect(guideMarks([{ id: "u1", axis: "x", at: 5000, angle: 10 }])).toEqual([]);
+  });
+});
+
+describe("picking up a guide", () => {
+  const canvas = (guides: Canvas["guides"]) => ({ ...canvasOf(rect("a", 10, 10)), guides });
+
+  it("finds a straight guide near the pointer, and nothing far from it", () => {
+    const c = canvas([{ id: "u1", axis: "x", at: 50 }]);
+    expect(guideAt(c, { x: 52, y: 400 }, 5)?.id).toBe("u1");
+    expect(guideAt(c, { x: 70, y: 400 }, 5)).toBeNull();
+  });
+
+  it("finds a turned guide by how far the pointer is from the line, not from its crossing", () => {
+    const c = canvas([{ id: "u1", axis: "x", at: 0, angle: -45 }]);
+    // The line runs through (0, 0) at 45 degrees, so (100, 100) sits on it though its crossing is far away.
+    expect(guideAt(c, { x: 100, y: 100 }, 5)?.id).toBe("u1");
+    expect(guideAt(c, { x: 100, y: 130 }, 5)).toBeNull();
+  });
+
+  it("takes the nearest of several", () => {
+    const c = canvas([
+      { id: "u1", axis: "x", at: 50 },
+      { id: "u2", axis: "x", at: 60 },
+    ]);
+    expect(guideAt(c, { x: 58, y: 0 }, 9)?.id).toBe("u2");
   });
 });

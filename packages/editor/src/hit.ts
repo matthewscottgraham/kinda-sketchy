@@ -1,6 +1,7 @@
 // Finding what is under the pointer or inside a dragged box.
 import {
   boundsOf,
+  guideLine,
   lineWidthOf,
   outlineOf,
   type Canvas,
@@ -11,6 +12,7 @@ import {
 } from "@kinda-sketchy/document";
 import {
   apply,
+  distanceToLine,
   distanceToPath,
   flatten,
   insidePath,
@@ -130,11 +132,11 @@ export function objectsInLasso(canvas: Canvas, lasso: readonly Point[]): Id[] {
     .flatMap((l) => l.objects.filter((o) => inLasso(o, IDENTITY, lasso)).map((o) => o.id));
 }
 
-/** A guide within `slack` canvas pixels of a point. */
+/** A guide within `slack` canvas pixels of a point, whichever way it leans. */
 export function guideAt(canvas: Canvas, p: Point, slack: number): Canvas["guides"][number] | null {
   let best: { guide: Canvas["guides"][number]; d: number } | null = null;
   for (const guide of canvas.guides) {
-    const d = Math.abs((guide.axis === "x" ? p.x : p.y) - guide.at);
+    const d = guide.angle ? distanceToLine(guideLine(guide), p) : Math.abs((guide.axis === "x" ? p.x : p.y) - guide.at);
     if (d <= slack && (!best || d < best.d)) best = { guide, d };
   }
   return best?.guide ?? null;

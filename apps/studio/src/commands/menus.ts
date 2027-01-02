@@ -138,6 +138,7 @@ export const MENUS: MenuGroup[] = [
       { command: "view.timeline" },
       { command: "view.guides" },
       { command: "view.guide-vertical" },
+      { command: "view.guide-from-selection" },
       { command: "view.guide-horizontal" },
       { command: "view.clear-guides" },
       "separator",

@@ -399,6 +399,16 @@ export const moveGuide = (id: Id, at: number): Edit<Canvas> => ({
   change: (c) => void (find(c.guides, id).at = at),
 });
 
+/** Leans a guide, keeping where it crosses the edge it is measured from. */
+export const turnGuide = (id: Id, angle: number): Edit<Canvas> => ({
+  label: "Turn Guide",
+  change: (c) => {
+    const guide = find(c.guides, id);
+    if (angle) guide.angle = angle;
+    else delete guide.angle;
+  },
+});
+
 export const deleteGuides = (ids: readonly Id[]): Edit<Canvas> => ({
   label: ids.length === 1 ? "Delete Guide" : "Delete Guides",
   change: (c) => {

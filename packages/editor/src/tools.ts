@@ -7,7 +7,10 @@ import {
   addObjects,
   boundsOf,
   deleteGuides,
+  guideAlong,
+  guideAngle,
   moveGuide,
+  turnGuide,
   moveHorizon,
   movePerspectivePoint,
   moveSymmetry,
@@ -281,7 +284,17 @@ export function selectTool(): Tool {
         snaps: SnapLine[];
       }
     | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string }
-    | { kind: "guide"; id: Id; axis: "x" | "y"; gesture: string; targets: SnapTargets; snaps: SnapLine[] }
+    | {
+        kind: "guide";
+        id: Id;
+        axis: "x" | "y";
+        /** Held from the press: turning the guide instead of moving it, about where it crosses the edge. */
+        turning: boolean;
+        at: number;
+        gesture: string;
+        targets: SnapTargets;
+        snaps: SnapLine[];
+      }
     | { kind: "perspective"; grip: PerspectiveGrip; gesture: string }
     | { kind: "symmetry"; gesture: string };
   let drag: Drag | null = null;
@@ -346,6 +359,8 @@ export function selectTool(): Tool {
           kind: "guide",
           id: guide.id,
           axis: guide.axis,
+          turning: p.alt,
+          at: guide.at,
           gesture: `guide-${newId()}`,
           targets: snapTargets(canvas, new Set(), ctx.snapping()),
           snaps: [],
@@ -442,8 +457,15 @@ export function selectTool(): Tool {
         }
         case "guide": {
           if (offPane(ctx, p.screen)) return;
-          let value = drag.axis === "x" ? at.x : at.y;
           drag.snaps = [];
+          if (drag.turning) {
+            // Turned about where it crosses the edge it is measured from, so its own number never moves.
+            const along = drag.axis === "x" ? { dx: at.x - drag.at, dy: at.y } : { dx: at.x, dy: at.y - drag.at };
+            const { angle } = guideAlong(along.dx, along.dy);
+            ctx.edit(turnGuide(drag.id, p.shift ? guideAngle(Math.round(angle / 15) * 15) : angle), drag.gesture);
+            return;
+          }
+          let value = drag.axis === "x" ? at.x : at.y;
           if (snap) {
             const s = snapPoint({ x: at.x, y: at.y }, { ...drag.targets, points: [] }, reach);
             value = drag.axis === "x" ? s.point.x : s.point.y;

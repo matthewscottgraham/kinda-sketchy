@@ -2,6 +2,7 @@ import { newId } from "./ids";
 import type { Line } from "@kinda-sketchy/geometry";
 import {
   DEFAULT_EXPORT,
+  guideAngle,
   type Canvas,
   type DocumentState,
   type Guide,
@@ -75,12 +76,28 @@ export const createPalette = (name: string): Palette => ({
 
 /**
  * A guide as a line on the canvas. An "x" guide runs down through (at, 0), a "y" guide across through (0, at),
- * each leaning by its angle, clockwise on screen.
+ * each turned by its angle clockwise on screen, the way Rotate turns an object.
  */
 export function guideLine(guide: Guide): Line {
   const radians = ((guide.angle ?? 0) * Math.PI) / 180;
   const [c, s] = [Math.cos(radians), Math.sin(radians)];
   return guide.axis === "x"
-    ? { at: { x: guide.at, y: 0 }, dx: s, dy: c }
-    : { at: { x: 0, y: guide.at }, dx: c, dy: -s };
+    ? { at: { x: guide.at, y: 0 }, dx: -s, dy: c }
+    : { at: { x: 0, y: guide.at }, dx: c, dy: s };
+}
+
+/** Where a guide turned by `angle` and passing through `p` crosses the edge it is measured from. */
+export const guideCrossing = (axis: "x" | "y", p: { x: number; y: number }, angle: number) => {
+  const lean = Math.tan((angle * Math.PI) / 180);
+  return axis === "x" ? p.x + lean * p.y : p.y - lean * p.x;
+};
+
+/** The angle a guide needs to run along a direction on the canvas, and which axis it is measured from. */
+export function guideAlong(dx: number, dy: number): { axis: "x" | "y"; angle: number } {
+  const down = Math.abs(dy) >= Math.abs(dx);
+  // Pointing the direction down the canvas, or to the right, so a line and its reverse give the same guide.
+  const back = down ? dy < 0 : dx < 0;
+  const [x, y] = back ? [-dx, -dy] : [dx, dy];
+  const radians = down ? Math.atan2(-x, y) : Math.atan2(y, x);
+  return { axis: down ? "x" : "y", angle: guideAngle((radians * 180) / Math.PI) };
 }
