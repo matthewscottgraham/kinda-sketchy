@@ -1,7 +1,18 @@
 // Pulling what is being dragged onto nearby points, edges, centres, guides and the grid.
 // The places to snap to are collected once when a drag starts, sorted, and searched while it moves.
-import { boundsOf, outlineOf, type Canvas, type Id, type SceneObject } from "@kinda-sketchy/document";
-import { apply, IDENTITY, isEmpty, multiply, type Matrix, type Point, type Rect } from "@kinda-sketchy/geometry";
+import { boundsOf, guideLine, outlineOf, type Canvas, type Id, type SceneObject } from "@kinda-sketchy/document";
+import {
+  apply,
+  IDENTITY,
+  isEmpty,
+  linesCross,
+  multiply,
+  nearestOnLine,
+  type Line,
+  type Matrix,
+  type Point,
+  type Rect,
+} from "@kinda-sketchy/geometry";
 
 export interface SnapSettings {
   /** Off while the snapping key is held, or when turned off in the View menu. */
@@ -17,14 +28,13 @@ export interface SnapTargets {
   readonly xs: Float64Array;
   readonly ys: Float64Array;
   readonly points: readonly Point[];
+  /** Guides that lean. Empty in a canvas with none, which is what keeps them off the usual path. */
+  readonly lines: readonly Line[];
   readonly grid: number | null;
 }
 
-/** A line the drag snapped to, shown while it holds. */
-export interface SnapLine {
-  readonly axis: "x" | "y";
-  readonly at: number;
-}
+/** A line the drag snapped to, shown while it holds. A guide that leans is given as the line itself. */
+export type SnapLine = { readonly axis: "x" | "y"; readonly at: number } | { readonly line: Line };
 
 /** Bigger outlines than this are skipped for point snapping, to keep drags quick in large drawings. */
 const MAX_POINTS = 20_000;
@@ -51,7 +61,26 @@ export function snapTargets(
   const xs = [0, canvas.width / 2, canvas.width];
   const ys = [0, canvas.height / 2, canvas.height];
   const points: Point[] = [...extra];
-  if (snap.guides) for (const g of canvas.guides) (g.axis === "x" ? xs : ys).push(g.at);
+  const lines: Line[] = [];
+  if (snap.guides)
+    for (const g of canvas.guides) {
+      if (g.angle) lines.push(guideLine(g));
+      else (g.axis === "x" ? xs : ys).push(g.at);
+    }
+  // Where two guides that lean cross, and where one crosses a straight guide or an edge, is worth snapping to.
+  // Worked out once, here, and only for crossings that fall inside the canvas.
+  if (lines.length) {
+    const straight: Line[] = [
+      ...xs.map((x): Line => ({ at: { x, y: 0 }, dx: 0, dy: 1 })),
+      ...ys.map((y): Line => ({ at: { x: 0, y }, dx: 1, dy: 0 })),
+    ];
+    for (let i = 0; i < lines.length; i++)
+      for (const other of [...lines.slice(i + 1), ...straight]) {
+        const cross = linesCross(lines[i]!, other);
+        if (cross && cross.x >= 0 && cross.y >= 0 && cross.x <= canvas.width && cross.y <= canvas.height)
+          points.push(cross);
+      }
+  }
   for (const layer of canvas.layers) {
     if (!layer.visible) continue;
     for (const o of layer.objects) {
@@ -63,7 +92,7 @@ export function snapTargets(
       cornersOf(o, IDENTITY, points);
     }
   }
-  return { xs: Float64Array.from(xs).sort(), ys: Float64Array.from(ys).sort(), points, grid: snap.grid };
+  return { xs: Float64Array.from(xs).sort(), ys: Float64Array.from(ys).sort(), points, lines, grid: snap.grid };
 }
 
 /** The value in a sorted list closest to `v`. */
@@ -106,7 +135,11 @@ export function snapBox(box: Rect, targets: SnapTargets, reach: number): { dx: n
   return { dx: sx?.by ?? 0, dy: sy?.by ?? 0, lines };
 }
 
-/** Pulls a point onto a nearby point, or else onto lines on each axis. */
+/**
+ * Pulls a point onto a nearby point, or else onto lines on each axis, or else onto a guide that leans.
+ * A guide that leans comes last of the lines because it is the newest and the least expected, and before
+ * the grid for the same reason the straight ones are.
+ */
 export function snapPoint(p: Point, targets: SnapTargets, reach: number): { point: Point; lines: SnapLine[] } {
   let best: Point | null = null;
   let bestD = reach;
@@ -115,8 +148,22 @@ export function snapPoint(p: Point, targets: SnapTargets, reach: number): { poin
     if (d <= bestD) [best, bestD] = [q, d];
   }
   if (best) return { point: best, lines: [] };
-  const { dx, dy, lines } = snapBox({ x: p.x, y: p.y, width: 0, height: 0 }, targets, reach);
-  return { point: { x: p.x + dx, y: p.y + dy }, lines };
+  const straight = snapBox({ x: p.x, y: p.y, width: 0, height: 0 }, targets, reach);
+  if (straight.lines.length) return { point: { x: p.x + straight.dx, y: p.y + straight.dy }, lines: straight.lines };
+  const leaning = nearestLine(targets.lines, p, reach);
+  if (leaning) return { point: leaning.point, lines: [{ line: leaning.line }] };
+  return { point: { x: p.x + straight.dx, y: p.y + straight.dy }, lines: [] };
+}
+
+/** The guide that leans nearest a point, within reach, and where on it the point lands. */
+function nearestLine(lines: readonly Line[], p: Point, reach: number) {
+  let best: { line: Line; point: Point; d: number } | null = null;
+  for (const line of lines) {
+    const point = nearestOnLine(line, p);
+    const d = Math.hypot(point.x - p.x, point.y - p.y);
+    if (d <= reach && (!best || d < best.d)) best = { line, point, d };
+  }
+  return best;
 }
 
 /** Snapping reach in screen pixels. */

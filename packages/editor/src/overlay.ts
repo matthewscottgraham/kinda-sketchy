@@ -442,7 +442,10 @@ export function overlayMarks(input: OverlayInput): OverlayMark[] {
   }
   for (const s of tool.snaps ?? [])
     marks.push({
-      path: lines(s.axis, [(s.at - (s.axis === "x" ? view.x : view.y)) * view.zoom], size),
+      path:
+        "axis" in s
+          ? lines(s.axis, [(s.at - (s.axis === "x" ? view.x : view.y)) * view.zoom], size)
+          : acrossPane(s.line, screen, size),
       stroke: colours.snap,
       width: 1,
     });
