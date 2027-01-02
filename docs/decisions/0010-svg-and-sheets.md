@@ -122,6 +122,8 @@ columns and rows or by cell size, with a margin and spacing, as sheets are usual
 The other reading, cutting the picture into one reference file per cell, makes a pile of files the app then has to
 keep track of, and regions already do that job. This wants settling before it is built.
 
+**Built as:** the first reading. Slice Sheet, on a selected reference, asks for columns, rows, a margin and spacing in the picture's own pixels, and makes one region per cell, named after the sheet and numbered across then down. The cells follow the picture's transform, so a sheet that has been moved or resized still slices where it is shown. Say the word if you meant the other reading and it can be built alongside.
+
 ## Manual atlas layout
 
 The packer is MaxRects and decides everything today. **I recommend an asset can be given a fixed place**, set in
@@ -151,7 +153,7 @@ Each step ends with the app able to do something, so the milestone can stop afte
 
 1. A new `packages/svg`, or this inside `packages/exchange`?
 2. `image` on import becomes a reference, which exports leave out. Right, or should it wait for a real image object?
-3. Pencil strokes export as pixels, with a switch to outline them instead. Right?
-4. Sheet slicing makes regions on the sheet, not a pile of reference files. Which did you mean?
+3. Pencil strokes export as pixels, with a switch to outline them instead. Right? Built as: left out and counted, with a button on the loss report to outline them instead.
+4. Sheet slicing makes regions on the sheet, not a pile of reference files. Which did you mean? Built as: regions.
 5. Text is lost and counted, rather than converted to outlines. Milestone 12 brings it back.
 6. Can you export one file each from Inkscape, Illustrator and Figma for the samples?

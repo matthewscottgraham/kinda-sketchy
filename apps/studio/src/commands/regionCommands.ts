@@ -12,6 +12,7 @@ import { nextName, parentsOf } from "@kinda-sketchy/editor";
 import { EMPTY, isEmpty, union, type Rect } from "@kinda-sketchy/geometry";
 import type { StoreApi } from "zustand/vanilla";
 import type { Editing } from "../canvas/editing";
+import { pickedSheet } from "../canvas/sheets";
 import type { CanvasPreferences } from "../canvas/preferences";
 import type { Workspace } from "../project/workspace";
 import type { View } from "../view";
@@ -40,7 +41,19 @@ export function regionCommands(
     const id = editing.current().region;
     return f && id && f.canvas.regions.some((r) => r.id === id) ? { f, id } : null;
   };
+  /** A sheet can only be sliced from the one reference picture the user has picked. */
+  const sheet = () => {
+    const f = selected();
+    return f && pickedSheet(f.canvas, f.selection);
+  };
   return [
+    {
+      id: "region.slice-sheet",
+      title: "Slice Sheet\u2026",
+      group: "Canvas",
+      isEnabled: () => !!sheet(),
+      run: () => view.setState({ dialog: "slice-sheet" }),
+    },
     {
       id: "region.from-selection",
       title: "Region from Selection",

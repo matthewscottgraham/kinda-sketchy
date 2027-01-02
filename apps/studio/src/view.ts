@@ -14,7 +14,8 @@ export type DialogId =
   | "canvas-settings"
   | "export"
   | "export-project"
-  | "sequence-from-regions";
+  | "sequence-from-regions"
+  | "slice-sheet";
 
 export interface View {
   dialog: DialogId | null;

@@ -29,3 +29,9 @@ Each region is named on the canvas, above its box, with the picked one marked ou
 on screen for its name to fit is left unnamed until you zoom in.
 
 {view.regions} keeps the outlines and names on screen with every tool.
+
+## Slicing a sheet
+
+A sheet of frames somebody sent you comes in as a [reference](references). Pick it and choose {region.slice-sheet} to cut it into a grid: columns and rows, with a margin around the sheet and spacing between cells, all in the picture's own pixels. Each cell becomes a region, named after the sheet and numbered across then down.
+
+The regions follow the sheet as it is shown, so moving or resizing the picture first is fine. From there the frames can be traced over, exported one by one, or turned into a sequence with {frame.sequence-from-regions}.

@@ -4,6 +4,7 @@ import { Acknowledgements } from "./about/Acknowledgements";
 import { CanvasSettingsDialog } from "./canvas/CanvasSettingsDialog";
 import { ExportDialog } from "./canvas/ExportDialog";
 import { ExportProjectDialog } from "./canvas/ExportProjectDialog";
+import { SliceSheetDialog } from "./canvas/SliceSheetDialog";
 import { SequenceDialog } from "./canvas/SequenceDialog";
 import type { CanvasParts } from "./canvas/parts";
 import type { Commands } from "./commands/commands";
@@ -121,6 +122,14 @@ export function App({ commands, view, workspace, canvas, updates }: Props) {
           project={project}
           storage={workspace.exports}
           loadKit={canvas.loadKit}
+          onClose={closeDialog}
+        />
+      )}
+      {project && dialog === "slice-sheet" && project.canvas && project.state.canvases[project.canvas] && (
+        <SliceSheetDialog
+          project={project}
+          canvas={project.state.canvases[project.canvas]!}
+          editing={canvas.editing}
           onClose={closeDialog}
         />
       )}
