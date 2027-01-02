@@ -1,6 +1,13 @@
 // Which part of the canvas an edit changed, so only that part is drawn again. Everything drawn here affects only the
 // pixels it covers, so an area is right as long as it holds the old and the new place of everything that changed.
-import { boundsOf, lineWidthOf, type Canvas, type Layer, type SceneObject } from "@kinda-sketchy/document";
+import {
+  boundsOf,
+  effectsReach,
+  lineWidthOf,
+  type Canvas,
+  type Layer,
+  type SceneObject,
+} from "@kinda-sketchy/document";
 import { EMPTY, grow, IDENTITY, multiply, union, type Matrix, type Rect } from "@kinda-sketchy/geometry";
 
 /** At least as much as a matrix stretches any distance. */
@@ -23,6 +30,8 @@ function reachOf(o: SceneObject): number {
   // Letters hang below the last line and a long text runs past the bottom of its box, so a text box is allowed
   // a line's worth all round rather than having the words measured here, where there is no font to measure with.
   else if (o.type === "text") reach = o.size * 2 + lineWidthOf(o) * MITRE;
+  // Effects are drawn inside the object's own transform, so their reach is in the same units as the rest.
+  reach += effectsReach(o.type === "unknown" ? undefined : o.effects);
   reaches.set(o, reach);
   return reach;
 }
@@ -35,9 +44,34 @@ export function paintedBounds(o: SceneObject, parent: Matrix = IDENTITY): Rect {
   return reach && o.type !== "unknown" ? grow(bounds, reach * stretch(multiply(parent, o.transform))) : bounds;
 }
 
-const clips = (list: readonly SceneObject[]) => list.some((o) => o.type !== "unknown" && o.clip);
+/**
+ * The furthest any effect in the canvas paints outside what it is on, in canvas pixels. An export has to draw
+ * this much past its box and cut it off afterwards, or a blur at the edge would be missing what feeds it.
+ */
+export function effectMargin(canvas: Canvas): number {
+  let most = 0;
+  const walk = (list: readonly SceneObject[], parent: Matrix) => {
+    for (const o of list) {
+      if (o.type === "unknown") continue;
+      const matrix = multiply(parent, o.transform);
+      most = Math.max(most, effectsReach(o.effects) * stretch(matrix));
+      if (o.type === "group") walk(o.children, matrix);
+    }
+  };
+  for (const layer of canvas.layers) {
+    most = Math.max(most, effectsReach(layer.effects));
+    walk(layer.objects, IDENTITY);
+  }
+  return most;
+}
 
-/** The area between two versions of a list, or null when it cannot be told apart from the whole canvas. */
+const clips = (list: readonly SceneObject[]) => list.some((o) => o.type !== "unknown" && (o.clip || o.mask));
+
+/**
+ * The area between two versions of a list, or null when it cannot be told apart from the whole canvas. A layer
+ * with effects is not worked out object by object: the effect gathers the whole layer, so any change inside it
+ * can show anywhere the layer reaches.
+ */
 function listChange(before: readonly SceneObject[], after: readonly SceneObject[]): Rect | null {
   // What a clipped object shows depends on which object is below it, so a change can show anywhere it reaches.
   if (clips(before) || clips(after)) return null;
@@ -61,7 +95,13 @@ function listChange(before: readonly SceneObject[], after: readonly SceneObject[
 }
 
 const sameSettings = (a: Layer, b: Layer) =>
-  a.id === b.id && a.visible === b.visible && a.opacity === b.opacity && a.blend === b.blend && !!a.clip === !!b.clip;
+  a.id === b.id &&
+  a.visible === b.visible &&
+  a.opacity === b.opacity &&
+  a.blend === b.blend &&
+  !!a.clip === !!b.clip &&
+  a.mask === b.mask &&
+  a.effects === b.effects;
 
 /** The area that differs between two versions of a canvas, in canvas pixels, or null for all of it. */
 export function changedArea(before: Canvas, after: Canvas): Rect | null {
@@ -78,6 +118,7 @@ export function changedArea(before: Canvas, after: Canvas): Rect | null {
     if (was === now) continue;
     if (!sameSettings(was, now)) return null;
     if (was.objects === now.objects) continue;
+    if (now.effects?.length) return null;
     const part = listChange(was.objects, now.objects);
     if (!part) return null;
     area = union(area, part);

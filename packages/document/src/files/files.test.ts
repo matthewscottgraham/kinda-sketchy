@@ -24,7 +24,7 @@ const edit = (files: ReadonlyMap<string, string>, match: string, change: (text: 
 describe("project files", () => {
   it("read back as the same project, and write the same bytes again", () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const state = randomState(seed);
+      const state = randomState(seed, true, true);
       const { files } = writeProject(state);
       const read = readProject(files);
       expect(read.problems, `seed ${seed}`).toEqual([]);

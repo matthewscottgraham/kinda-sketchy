@@ -1,7 +1,9 @@
 // Draws a canvas with CanvasKit. Everything CanvasKit makes is owned here and freed here.
 import {
+  anyEffect,
   outlineOf,
   type BlendMode,
+  type Effect,
   type Canvas,
   type Gradient,
   type KnownObject,
@@ -27,9 +29,10 @@ import {
 } from "@kinda-sketchy/geometry";
 import { pencilStamps, STAMP_PIXELS, stampTexture, strokeAlphaRamp, strokeOutline } from "@kinda-sketchy/brushes";
 import { layoutText, placedGlyphs } from "@kinda-sketchy/text";
+import { effectFilter } from "./effects";
 import { evenly, type RenderFont } from "./fonts";
 import type * as CK from "canvaskit-wasm";
-import { changedArea, paintedBounds } from "./changed";
+import { changedArea, effectMargin, paintedBounds } from "./changed";
 import { toCkPath } from "./merge";
 import { shapeKey } from "./sameShape";
 
@@ -148,6 +151,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   const strokes = new Map<SceneObject, Drawing>();
   const gradients = new Map<Gradient, CK.Paint>();
   const paints = new Map<string, CK.Paint>();
+  /** One paint with its image filter for each list of effects in use, kept while that list is in the canvas. */
+  const effects = new Map<readonly Effect[], CK.Paint | null>();
   const checkers = new Map<string, CK.Shader>();
   const scratch = new ck.Paint();
   scratch.setAntiAlias(true);
@@ -356,6 +361,33 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     c.restore();
   }
 
+  /** The paint that carries a list of effects, made once and kept. Null when the list changes nothing. */
+  function effectPaint(list: readonly Effect[]): CK.Paint | null {
+    if (effects.has(list)) return effects.get(list)!;
+    const filter = effectFilter(ck, list);
+    let made: CK.Paint | null = null;
+    if (filter) {
+      made = new ck.Paint();
+      made.setImageFilter(filter);
+      filter.delete();
+    }
+    effects.set(list, made);
+    return made;
+  }
+
+  /**
+   * Draws into a layer the effects are applied to as it is put down, with the opacity on the same layer. An
+   * object with no effects takes the cheaper path through `withOpacity`.
+   */
+  function withEffects(c: CK.Canvas, list: readonly Effect[] | undefined, opacity: number, draw: () => void) {
+    const p = list && anyEffect(list) ? effectPaint(list) : null;
+    if (!p) return withOpacity(c, opacity, draw);
+    p.setAlphaf(opacity);
+    c.saveLayer(p);
+    draw();
+    c.restore();
+  }
+
   const BLENDS: Record<BlendMode, CK.EmbindEnumEntity> = {
     normal: ck.BlendMode.SrcOver,
     multiply: ck.BlendMode.Multiply,
@@ -478,7 +510,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   }
 
   /** Words in a box, glyph by glyph at the places the layout worked out. */
-  function drawText(c: CK.Canvas, o: TextBox) {
+  function drawText(c: CK.Canvas, o: TextBox, opacity: number) {
     const loaded = options.font?.(o.font);
     if (!loaded || o.text === "") return;
     const layout = layoutText(loaded.face, o.text, {
@@ -494,7 +526,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     const ids = new Uint16Array(glyphs);
     const places = new Float32Array(points);
     const list = paintsOf(o);
-    withOpacity(c, o.opacity, () => {
+    withOpacity(c, opacity, () => {
       for (const p of list) c.drawGlyphs(ids, places, 0, 0, font, p);
     });
   }
@@ -512,27 +544,34 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     const matrix = multiply(parent, o.transform);
     c.save();
     c.concat(ck3x3(o.transform));
-    if (o.type === "group") withOpacity(c, o.opacity, () => drawObjects(c, o.children, matrix, visible));
-    else if (o.type === "stroke") strokeOf(o).draw(c, o.opacity);
-    else if (o.type === "reference") drawReference(c, o);
-    else if (o.type === "text") drawText(c, o);
-    else {
-      const path = pathOf(o);
-      const list = paintsOf(o);
-      if (path && list.length === 1 && o.opacity < 1) {
-        // One paint can carry the opacity itself, which is cheaper than a layer.
-        const p = list[0]!.copy();
-        p.setAlphaf(p.getColor()[3]! * o.opacity);
-        c.drawPath(path, p);
-        p.delete();
-      } else if (path) withOpacity(c, o.opacity, () => list.forEach((p) => c.drawPath(path, p)));
-    }
+    // Effects are applied inside the object's own transform, as its outline width is, so they follow it.
+    const painted = anyEffect(o.effects);
+    const opacity = painted ? 1 : o.opacity;
+    const body = () => {
+      if (o.type === "group") withOpacity(c, opacity, () => drawObjects(c, o.children, matrix, visible));
+      else if (o.type === "stroke") strokeOf(o).draw(c, opacity);
+      else if (o.type === "reference") drawReference(c, o);
+      else if (o.type === "text") drawText(c, o, opacity);
+      else {
+        const path = pathOf(o);
+        const list = paintsOf(o);
+        if (path && list.length === 1 && opacity < 1) {
+          // One paint can carry the opacity itself, which is cheaper than a layer.
+          const p = list[0]!.copy();
+          p.setAlphaf(p.getColor()[3]! * opacity);
+          c.drawPath(path, p);
+          p.delete();
+        } else if (path) withOpacity(c, opacity, () => list.forEach((p) => c.drawPath(path, p)));
+      }
+    };
+    if (painted) withEffects(c, o.effects, o.opacity, body);
+    else body();
     c.restore();
   }
 
   function drawLayers(c: CK.Canvas, layers: readonly Layer[], visible: Rect) {
     drawStack(c, layers, layerLook, (layer) =>
-      withOpacity(c, layer.opacity, () => drawObjects(c, layer.objects, [1, 0, 0, 1, 0, 0], visible)),
+      withEffects(c, layer.effects, layer.opacity, () => drawObjects(c, layer.objects, [1, 0, 0, 1, 0, 0], visible)),
     );
   }
 
@@ -621,12 +660,18 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
    */
   function freeUnused({ canvas, preview, onion = [] }: Frame) {
     const live = new Set<object>();
+    const liveEffects = new Set<readonly Effect[]>();
     const visit = (o: SceneObject) => {
+      if (o.type !== "unknown" && o.effects) liveEffects.add(o.effects);
       if (o.type === "group") return o.children.forEach(visit);
       live.add(shapeKey(o));
       if ("fill" in o && typeof o.fill === "object" && o.fill) live.add(o.fill);
     };
-    for (const c of [canvas, ...onion.map((s) => s.canvas)]) for (const l of c.layers) l.objects.forEach(visit);
+    for (const c of [canvas, ...onion.map((s) => s.canvas)])
+      for (const l of c.layers) {
+        if (l.effects) liveEffects.add(l.effects);
+        l.objects.forEach(visit);
+      }
     if (preview) visit(preview.object);
     const sweep = <K extends object, V>(kept: Map<K, V>, free: (v: V) => void) => {
       for (const [key, made] of kept)
@@ -635,6 +680,11 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
           kept.delete(key);
         }
     };
+    for (const [list, p] of effects)
+      if (!liveEffects.has(list)) {
+        p?.delete();
+        effects.delete(list);
+      }
     sweep(paths, (p) => p.delete());
     sweep(strokes, (s) => s.free());
     sweep(gradients, (p) => p.delete());
@@ -644,6 +694,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   function staleArea(frame: Frame): Rect | null {
     const p = picture;
     if (!p || p.preview || frame.preview || p.onion?.length || frame.onion?.length) return null;
+    // An effect gathers what is around it, so a strip redrawn on its own would lose what lies outside the strip.
+    if (effectMargin(frame.canvas) > 0) return null;
     if (!sameLook(p.look, frame.look) || p.view.some((v, i) => v !== frame.view[i])) return null;
     const area = changedArea(p.canvas, frame.canvas);
     if (!area) return null;
@@ -827,7 +879,9 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       const width = Math.max(1, Math.round(area.width * scale));
       const height = Math.max(1, Math.round(area.height * scale));
       const side = Math.min(tile, Math.max(width, height));
-      const target = ck.MakeSurface(Math.min(side, width), Math.min(side, height));
+      // Drawn with this much extra all round and cut off afterwards, so an effect at the edge has what feeds it.
+      const margin = Math.ceil(effectMargin(canvas) * scale);
+      const target = ck.MakeSurface(Math.min(side, width) + margin * 2, Math.min(side, height) + margin * 2);
       let pixels: Uint8Array | null;
       try {
         pixels = new Uint8Array(width * height * 4);
@@ -847,19 +901,21 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
             const th = Math.min(side, height - ty);
             c.save();
             c.clear(ck.TRANSPARENT);
-            c.translate(-tx, -ty);
+            c.translate(margin - tx, margin - ty);
             c.scale(scale, scale);
             c.translate(-area.x, -area.y);
             if (canvas.background !== null) c.drawColor(ck.parseColorString(canvas.background));
+            // Grown by the margin as well, so an object just outside still feeds the effect that reaches in.
+            const over = 1 + margin / scale;
             const visible = {
-              x: area.x + tx / scale - 1,
-              y: area.y + ty / scale - 1,
-              width: tw / scale + 2,
-              height: th / scale + 2,
+              x: area.x + tx / scale - over,
+              y: area.y + ty / scale - over,
+              width: tw / scale + over * 2,
+              height: th / scale + over * 2,
             };
             drawLayers(c, canvas.layers, visible);
             c.restore();
-            const part = c.readPixels(0, 0, {
+            const part = c.readPixels(margin, margin, {
               width: tw,
               height: th,
               colorType: ck.ColorType.RGBA_8888,
@@ -895,6 +951,8 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       for (const p of paints.values()) p.delete();
       for (const s of checkers.values()) s.delete();
       for (const p of blendPaints.values()) p.delete();
+      for (const p of effects.values()) p?.delete();
+      effects.clear();
       for (const f of fonts.values()) f.delete();
       scratch.delete();
       probe?.delete();
