@@ -1033,6 +1033,7 @@ button.kind.on small {
   /* A fieldset is otherwise never narrower than its contents, which pushed Clip out of the column. */
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin: 0;
@@ -1669,4 +1670,71 @@ button.panel-title:hover:not(:disabled) {
 .dock-bottom .drop-line {
   width: 2px;
   height: auto;
+}
+
+/* The Effects panel: one block per effect, with its own fields under a row naming it. */
+.effects-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.effect {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* An effect that is off stays readable, since its settings are still being worked on. */
+.effect.off {
+  opacity: 0.6;
+}
+.effect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.effect-head label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.effect-buttons {
+  display: flex;
+  gap: 2px;
+}
+.effect-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+}
+.effect-fields .number-field.compact input {
+  width: 54px;
+}
+.effect-fields .field-name {
+  color: var(--muted);
+  font-size: 12px;
+}
+.colour-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.colour-field input {
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: none;
 }

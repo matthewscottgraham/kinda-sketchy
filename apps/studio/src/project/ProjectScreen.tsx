@@ -4,6 +4,7 @@ import { useStore } from "zustand";
 import { ColourSourcesContext } from "../colour/ColourPicker";
 import { NewPaletteButton, PalettesPanel } from "../colour/PalettesPanel";
 import { ArrangeFields } from "../canvas/ArrangeFields";
+import { EffectsPanel } from "../canvas/EffectsPanel";
 import { GuidesPanel } from "../canvas/GuidesPanel";
 import { PanelAddButton } from "../canvas/PanelAddButton";
 import { ToolOptionsPanel } from "../canvas/ToolOptionsPanel";
@@ -96,6 +97,13 @@ export function ProjectScreen({
       content: (
         <PalettesPanel project={project} editing={parts.editing} brushes={parts.brushes} colours={parts.colours} />
       ),
+    },
+    {
+      id: "effects",
+      startFolded: true,
+      title: "Effects",
+      home: "left",
+      content: <EffectsPanel project={project} editing={parts.editing} />,
     },
     {
       id: "guides",

@@ -211,3 +211,71 @@ describe("how far a canvas reaches", () => {
     expect(effectMargin(canvasOf([square()], { effects: [outline] }))).toBe(6);
   });
 });
+
+describe("masks", () => {
+  /** A square of the mask's own, over the left half of the red square, with the red square clipped to it. */
+  const masked = (kind: Canvas["layers"][number]["mask"], colour = "#ffffff") =>
+    canvasOf([
+      {
+        ...square(),
+        id: "m1",
+        fill: colour,
+        transform: [1, 0, 0, 1, 40, 70],
+        width: 60,
+        height: 60,
+        ...(kind ? { mask: kind } : {}),
+      },
+      { ...square(), clip: true },
+    ]);
+
+  const RED = [204, 34, 0, 255];
+  const WHITE = [255, 255, 255, 255];
+
+  it("shows what is clipped to it where it has paint, and is not drawn itself", () => {
+    const out = drawn(masked("alpha"));
+    // Where the two squares overlap, the red shows through.
+    expect(apart(at(out, 90, 100), RED)).toBeLessThan(3);
+    // Where only the mask is, nothing is drawn: a clipping base would have shown white here.
+    expect(apart(at(out, 50, 100), WHITE)).toBeLessThan(3);
+    // Where only the red square is, the mask has cut it away.
+    expect(apart(at(out, 120, 100), WHITE)).toBeLessThan(3);
+  });
+
+  it("is drawn as usual when nothing is clipped to it", () => {
+    const canvas = canvasOf([{ ...square(), fill: "#00aa00", mask: "alpha" }]);
+    expect(apart(at(drawn(canvas), 100, 100), [0, 170, 0, 255])).toBeLessThan(3);
+  });
+
+  it("shows the other part for the inverted kinds", () => {
+    const out = drawn(masked("alpha-out"));
+    expect(apart(at(out, 90, 100), WHITE)).toBeLessThan(3);
+    expect(apart(at(out, 120, 100), RED)).toBeLessThan(3);
+  });
+
+  it("goes by how light the mask is for a luminance mask", () => {
+    const light = drawn(masked("luminance", "#ffffff"));
+    expect(apart(at(light, 90, 100), RED)).toBeLessThan(3);
+    // Black hides what is clipped to it, where white showed it.
+    const dark = drawn(masked("luminance", "#000000"));
+    expect(apart(at(dark, 90, 100), WHITE)).toBeLessThan(3);
+    // Inverted, black shows it.
+    const out = drawn(masked("luminance-out", "#000000"));
+    expect(apart(at(out, 90, 100), RED)).toBeLessThan(3);
+  });
+
+  it("masks a layer the same way", () => {
+    const canvas = createCanvas(SIDE, SIDE);
+    const base = canvas.layers[0]!;
+    const out = drawn({
+      ...canvas,
+      background: "#ffffff",
+      layers: [
+        { ...base, id: "l1", mask: "alpha", objects: [{ ...square(), id: "m1", transform: [1, 0, 0, 1, 40, 70] }] },
+        { ...base, id: "l2", clip: true, objects: [square()] },
+      ],
+    });
+    expect(apart(at(out, 90, 100), RED)).toBeLessThan(3);
+    expect(apart(at(out, 120, 100), WHITE)).toBeLessThan(3);
+    expect(apart(at(out, 50, 100), WHITE)).toBeLessThan(3);
+  });
+});

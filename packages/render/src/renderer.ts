@@ -8,6 +8,7 @@ import {
   type Gradient,
   type KnownObject,
   type Layer,
+  type MaskKind,
   type Reference,
   type SceneObject,
   type Stroke,
@@ -409,6 +410,29 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     }
     return p;
   }
+  /**
+   * A paint that cuts what has been drawn down to the mask drawn through it: by where the mask has paint, by how
+   * light it is, or by the opposite of either.
+   */
+  const maskPaints = new Map<MaskKind, CK.Paint>();
+  function maskPaint(kind: MaskKind): CK.Paint {
+    let p = maskPaints.get(kind);
+    if (!p) {
+      p = new ck.Paint();
+      p.setBlendMode(kind.endsWith("-out") ? ck.BlendMode.DstOut : ck.BlendMode.DstIn);
+      if (kind.startsWith("luminance")) {
+        // Lightness becomes cover: a white part of the mask shows everything, a black part nothing.
+        const filter = ck.ColorFilter.MakeMatrix(
+          Float32Array.from([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0]),
+        );
+        p.setColorFilter(filter);
+        filter.delete();
+      }
+      maskPaints.set(kind, p);
+    }
+    return p;
+  }
+
   /** Draws into a layer that is put down with a blend mode, when the mode is not normal. */
   function withBlend(c: CK.Canvas, mode: BlendMode | undefined, draw: () => void) {
     if (!mode || mode === "normal") return draw();
@@ -425,7 +449,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   function drawStack<T>(
     c: CK.Canvas,
     items: readonly T[],
-    look: (item: T) => { shown: boolean; blend?: BlendMode; clip?: boolean },
+    look: (item: T) => { shown: boolean; blend?: BlendMode; clip?: boolean; mask?: MaskKind },
     draw: (item: T) => void,
   ) {
     for (let i = 0; i < items.length; i++) {
@@ -434,17 +458,18 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       while (end < items.length && look(items[end]!).clip) end++;
       const clipped = items.slice(i + 1, end).filter((k) => look(k).shown);
       i = end - 1;
-      const { shown, blend } = look(base);
+      const { shown, blend, mask } = look(base);
       if (!shown) continue;
       withBlend(c, blend, () => {
+        // A mask with nothing clipped to it has nothing to mask, so it is drawn like anything else.
         if (!clipped.length) return draw(base);
         // Kept apart from what is below, so the base's own mode applies to the whole group at once.
         if (!blend || blend === "normal") c.saveLayer();
-        draw(base);
+        if (!mask) draw(base);
         for (const k of clipped) {
           c.saveLayer(blendPaint(BLENDS[look(k).blend ?? "normal"]));
           draw(k);
-          c.saveLayer(blendPaint(ck.BlendMode.DstIn));
+          c.saveLayer(mask ? maskPaint(mask) : blendPaint(ck.BlendMode.DstIn));
           draw(base);
           c.restore();
           c.restore();
@@ -455,7 +480,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
   }
 
   const objectLook = (o: SceneObject) =>
-    o.type === "unknown" ? { shown: false } : { shown: o.visible, blend: o.blend, clip: o.clip };
+    o.type === "unknown" ? { shown: false } : { shown: o.visible, blend: o.blend, clip: o.clip, mask: o.mask };
   /** References are taken out of an export entirely, so nothing below or clipped to one changes because of it. */
   const withoutReferences = (list: readonly SceneObject[]) =>
     exporting ? list.filter((o) => o.type !== "reference") : list;
@@ -531,7 +556,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
     });
   }
 
-  const layerLook = (l: Layer) => ({ shown: l.visible, blend: l.blend, clip: l.clip });
+  const layerLook = (l: Layer) => ({ shown: l.visible, blend: l.blend, clip: l.clip, mask: l.mask });
 
   function drawObjects(c: CK.Canvas, list: readonly SceneObject[], parent: Matrix, visible: Rect) {
     drawStack(c, withoutReferences(list), objectLook, (o) => drawObject(c, o, parent, visible));
@@ -951,6 +976,7 @@ export function createRenderer(ck: CK.CanvasKit, surface: CK.Surface, options: R
       for (const p of paints.values()) p.delete();
       for (const s of checkers.values()) s.delete();
       for (const p of blendPaints.values()) p.delete();
+      for (const p of maskPaints.values()) p.delete();
       for (const p of effects.values()) p?.delete();
       effects.clear();
       for (const f of fonts.values()) f.delete();

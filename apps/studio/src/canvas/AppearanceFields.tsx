@@ -9,6 +9,8 @@ import {
   type Canvas,
   type Compositing,
   type Edit,
+  type MaskKind,
+  MASK_KINDS,
 } from "@kinda-sketchy/document";
 import { useRef } from "react";
 import type { OpenProject } from "../project/workspace";
@@ -22,6 +24,14 @@ export const BLEND_NAMES: Record<BlendMode, string> = {
   lighten: "Lighten",
   add: "Add",
   difference: "Difference",
+};
+
+/** What each mask does to whatever is clipped to it. The base itself is not drawn. */
+export const MASK_NAMES: Record<MaskKind, string> = {
+  alpha: "Mask: where it has paint",
+  luminance: "Mask: where it is light",
+  "alpha-out": "Mask: where it has none",
+  "luminance-out": "Mask: where it is dark",
 };
 
 type Look = Compositing & { opacity: number };
@@ -57,7 +67,7 @@ export function AppearanceFields({
 
   const apply = (
     label: string,
-    set: (t: { blend?: BlendMode; clip?: boolean; opacity: number }) => void,
+    set: (t: { blend?: BlendMode; clip?: boolean; mask?: MaskKind; opacity: number }) => void,
     g?: string,
   ) => {
     const edits: Edit<Canvas>[] = objects.length
@@ -69,6 +79,7 @@ export function AppearanceFields({
   const blend = shared(targets, (t) => t.blend ?? "normal");
   const opacity = shared(targets, (t) => t.opacity);
   const clip = shared(targets, (t) => !!t.clip);
+  const mask = shared(targets, (t) => t.mask ?? "");
 
   return (
     <fieldset className="appearance-fields" disabled={readOnly} aria-label={`${what} appearance`}>
@@ -131,6 +142,25 @@ export function AppearanceFields({
         />
         Clip
       </label>
+      <select
+        aria-label="Mask"
+        title="Mask what is clipped to this, instead of drawing it"
+        value={mask ?? ""}
+        onChange={(e) =>
+          apply(e.target.value ? "Use as Mask" : "Stop Masking", (t) => {
+            const kind = e.target.value as MaskKind | "";
+            if (kind) t.mask = kind;
+            else delete t.mask;
+          })
+        }
+      >
+        <option value="">No mask</option>
+        {MASK_KINDS.map((m) => (
+          <option key={m} value={m}>
+            {MASK_NAMES[m]}
+          </option>
+        ))}
+      </select>
     </fieldset>
   );
 }
