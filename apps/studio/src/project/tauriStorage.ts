@@ -21,6 +21,7 @@ export const tauriStorage: ProjectStorage = {
   forget: (path) => invoke("forget_recent", { path }),
   showBackups: () => invoke("show_backups"),
   importReferences: () => invoke("import_references"),
+  importDrawing: () => invoke("import_drawing"),
   readReference: async (file) => new Uint8Array(await invoke<ArrayBuffer>("read_reference", { file })),
   unusedReferences: (keep) => invoke("unused_references", { keep }),
   removeReferences: (files, keep) => invoke("remove_references", { files, keep }),

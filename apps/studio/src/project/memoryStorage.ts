@@ -1,5 +1,5 @@
 // Projects that last until the page closes, for tests and for running the interface in a browser.
-import type { ImportedReference, OpenResult, ProjectLocation, ProjectStorage } from "./storage";
+import type { ImportedDrawing, ImportedReference, OpenResult, ProjectLocation, ProjectStorage } from "./storage";
 
 type Files = Map<string, string>;
 
@@ -15,6 +15,8 @@ export interface MemoryStorage extends ProjectStorage {
   pictures: Map<string, Uint8Array>;
   /** Pictures the next import takes instead of asking. In a browser with none queued, it asks with a file picker. */
   queued: { name: string; data: Uint8Array }[];
+  /** The SVG file the next drawing import takes instead of asking. */
+  queuedDrawing: ImportedDrawing | null;
   /** Export folders by path, each a map of file names to their bytes. */
   exported: Map<string, Map<string, Uint8Array>>;
   /** Makes writing an exported image fail with this message until it is cleared. */
@@ -74,6 +76,7 @@ export function createMemoryStorage(): MemoryStorage {
     saves: 0,
     pictures: new Map(),
     queued: [],
+    queuedDrawing: null,
     exported: new Map(),
     failExportWith: null,
     async create(name) {
@@ -138,6 +141,12 @@ export function createMemoryStorage(): MemoryStorage {
         this.pictures.set(made.file, data);
         return [made];
       });
+    },
+    async importDrawing() {
+      current();
+      const drawing = this.queuedDrawing;
+      this.queuedDrawing = null;
+      return drawing;
     },
     async unusedReferences(keep) {
       const texts = [...current().files.values()];

@@ -16,6 +16,7 @@
     "@kinda-sketchy/exchange": "*",
     "@kinda-sketchy/geometry": "*",
     "@kinda-sketchy/render": "*",
+    "@kinda-sketchy/svg": "*",
     "@kinda-sketchy/ui": "*",
     "@tauri-apps/api": "^2.13.0",
     "canvaskit-wasm": "0.42.0",

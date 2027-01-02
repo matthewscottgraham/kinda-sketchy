@@ -13,7 +13,7 @@ import {
 } from "@kinda-sketchy/document";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave, type SaveState } from "./autosave";
-import type { ExportStorage, ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
+import type { ExportStorage, ImportedDrawing, ImportedReference, ProjectLocation, ProjectStorage } from "./storage";
 
 /** Something only the user can decide. Closing the dialog chooses `cancel`. */
 export interface Question {
@@ -64,6 +64,10 @@ export interface Workspace {
   showBackups(): Promise<void>;
   /** Copies pictures into the open project. Reports problems itself and returns what was copied. */
   importReferences(): Promise<ImportedReference[]>;
+  /** Reads an SVG file the user picks. Reports problems itself, and gives null if they cancel or it cannot be read. */
+  importDrawing(): Promise<ImportedDrawing | null>;
+  /** Puts a question to the user and waits for their answer. The answer is `cancel` if they close the dialog. */
+  ask(question: Question): Promise<string>;
   readReference(file: string): Promise<Uint8Array>;
   /** Offers to move pictures nothing uses out of the project. */
   cleanUpReferences(): Promise<void>;
@@ -343,6 +347,14 @@ export function createWorkspace(storage: ProjectStorage): Workspace {
       });
       return made;
     },
+    async importDrawing() {
+      let read: ImportedDrawing | null = null;
+      await alone(async () => {
+        read = await storage.importDrawing();
+      });
+      return read;
+    },
+    ask,
     readReference: (file) => storage.readReference(file),
     cleanUpReferences: () =>
       alone(async () => {

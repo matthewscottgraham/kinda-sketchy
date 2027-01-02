@@ -21,3 +21,11 @@ Choose {tool.point} and click a shape to see its points.
 - {edit.delete} removes the picked points. The arrow keys move them.
 
 Strokes have no points to edit. Use {tool.width} and {tool.opacity}, or {stroke.outline} first.
+
+## Bringing shapes in from another app
+
+{canvas.import-svg} reads an SVG file from Inkscape, Illustrator, Figma or anything else that writes one. What it holds arrives on a layer of its own, named after the file, selected and ready to edit as any other shapes.
+
+Groups, ids, names, colours and gradients come across. SVG holds things this app does not, such as text, clipping and filters, so before anything is imported a list says what did not survive and how much of it there was. Cancel there and nothing is added.
+
+The drawing arrives at its own size, centred, or shrunk to fit when it is larger than the canvas.

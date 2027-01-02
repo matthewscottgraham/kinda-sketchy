@@ -13,6 +13,13 @@ export type OpenResult =
   /** A save was cut off, and these files have changed since. Open again with "finish" or "discard". */
   | { status: "interrupted"; files: string[] };
 
+/** An SVG file read as text, to be turned into objects. */
+export interface ImportedDrawing {
+  /** The file's name without its ending, which the layer it arrives on is named after. */
+  name: string;
+  text: string;
+}
+
 /** A picture copied into the project's references folder. */
 export interface ImportedReference {
   /** Its name in the references folder. */
@@ -67,6 +74,8 @@ export interface ProjectStorage extends ExportStorage {
   showBackups(): Promise<void>;
   /** Asks for PNG or JPEG pictures and copies them into the open project. Empty if the user cancels. */
   importReferences(): Promise<ImportedReference[]>;
+  /** Asks for an SVG file and reads it. Null if the user cancels. Nothing is copied into the project. */
+  importDrawing(): Promise<ImportedDrawing | null>;
   readReference(file: string): Promise<Uint8Array>;
   /** Pictures the app copied in that no saved canvas uses. Those in `keep` are never listed. */
   unusedReferences(keep: string[]): Promise<{ file: string; bytes: number }[]>;

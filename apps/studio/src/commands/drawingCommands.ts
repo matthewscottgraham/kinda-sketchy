@@ -1,0 +1,72 @@
+import { readSvg, type Loss } from "@kinda-sketchy/svg";
+import type { StoreApi } from "zustand/vanilla";
+import { placeDrawing } from "../canvas/drawings";
+import type { Editing } from "../canvas/editing";
+import type { Workspace } from "../project/workspace";
+import type { View } from "../view";
+import { createCanvasFocus } from "./canvasFocus";
+import type { Command } from "./commands";
+
+/** One line of the loss report. Counts are shown so a file with hundreds of one thing reads as one line. */
+export const lossLine = (loss: Loss) => {
+  const where = loss.ids.length
+    ? ` (${loss.ids.map((id) => `#${id}`).join(", ")}${loss.count > loss.ids.length ? ", and more" : ""})`
+    : "";
+  return `${loss.count} \u00d7 ${loss.what}${where}`;
+};
+
+/** Asks for an SVG file and puts what it holds on a layer of its own, selected, after saying what did not survive. */
+export function importDrawing(workspace: Workspace, view: StoreApi<View>, editing: Editing) {
+  const { editableFocus, edit } = createCanvasFocus(workspace, view, editing);
+  return async () => {
+    const before = editableFocus();
+    if (!before) return;
+    const file = await workspace.importDrawing();
+    if (!file) return;
+    try {
+      const drawing = readSvg(file.text);
+      if (!drawing.objects.length && !drawing.losses.length) {
+        workspace.store.setState({ error: `"${file.name}" holds nothing this app can draw.` });
+        return;
+      }
+      if (drawing.losses.length) {
+        const answer = await workspace.ask({
+          title: "Some of this drawing did not come across",
+          text: `Everything else from "${file.name}" is ready to go on a layer of its own.`,
+          files: drawing.losses.map(lossLine),
+          choices: [
+            { label: "Cancel", answer: "cancel" },
+            { label: "Import the Rest", answer: "import", primary: true },
+          ],
+          cancel: "cancel",
+        });
+        if (answer !== "import") return;
+      }
+      const focus = editableFocus();
+      // The user may have closed the project or changed canvas while the dialog was up.
+      if (!focus || focus.canvas.id !== before.canvas.id) return;
+      if (!drawing.objects.length) return;
+      const { edit: place, ids, layer } = placeDrawing(focus.canvas, file.name, drawing);
+      edit(place);
+      // New artwork goes on the layer that just arrived, which is what the user is looking at.
+      editing.setLayer(focus.canvas.id, layer);
+      editing.select(ids);
+    } catch (error) {
+      workspace.store.setState({ error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+}
+
+export function drawingCommands(workspace: Workspace, view: StoreApi<View>, editing: Editing): Command[] {
+  const { editableFocus } = createCanvasFocus(workspace, view, editing);
+  const run = importDrawing(workspace, view, editing);
+  return [
+    {
+      id: "canvas.import-svg",
+      title: "Import SVG…",
+      group: "Canvas",
+      isEnabled: () => editableFocus() !== null,
+      run: () => void run(),
+    },
+  ];
+}

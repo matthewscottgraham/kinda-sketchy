@@ -1,6 +1,7 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod drawings;
 mod exports;
 mod pen;
 mod project;
@@ -30,6 +31,7 @@ fn main() {
             project::recent_projects,
             project::forget_recent,
             project::show_backups,
+            drawings::import_drawing,
             references::import_references,
             references::read_reference,
             references::unused_references,
