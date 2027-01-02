@@ -374,13 +374,33 @@ feature. Numbers appear beside the work while it is drawn, moved, scaled or turn
 rather than marks the renderer has to draw, and the size of the selection can be left on screen as well. What
 was settled while building this part is in decision 0013.
 
+### 15. Components (L)
+
+- **Objective:** artwork that is drawn once and placed many times, so fixing the one changes them all.
+- **Includes:** components kept by the project, instances on a canvas, nesting, named properties for variants
+  and states, making one from a selection, entering one to edit it, detaching one, and the files for all of it.
+- **Excludes:** sharing components between projects, the asset browser, tags, templates and search, which are
+  milestone 16. Animating an instance, which waits on how sequences and components meet.
+- **Prerequisites:** planned in [decision 0014](decisions/0014-components.md), which has four things to settle.
+- **Tasks:** the component type and the third history, expansion and the loop check, the editing loop, named
+  properties, then SVG, help and the large-project run.
+- **Depends on:** 10.
+- **Accept when:** editing a component updates every instance of it on every canvas, a loop is refused with the
+  two components named, and undo takes back a component edit and a canvas edit in the order they were made.
+- **Tests:** the dependency order and the loop check, expansion leaving unchanged parts identical, properties
+  and their defaults, the file round trip, and one undo test across the two histories.
+- **Risks:** expansion cost on a canvas with hundreds of instances, and overrides drifting until an instance no
+  longer follows its source. Properties answer the second: an instance can change only what the component
+  exposes.
+
+**Status:** planned, 3 January 2027. Not started.
+
 ## 4. After the first release
 
 These are planned in less detail on purpose. Each gets a full plan when it is next.
 
 | # | Milestone | Includes | Excludes | Depends on | Accept when | Tests | Main risk | Size |
 |---|---|---|---|---|---|---|---|---|
-| 15 | Components | Linked instances, nesting, overrides, properties for variants and states | Animation, sharing across projects | 10 | Editing a source updates every instance, and loops are refused | Dependency and undo tests | Override rules | L |
 | 16 | Library and templates | Asset browser, folders, tags, search, linked canvases, templates | Marketplace | 15 | 500 assets search instantly | Large project run | Duplicating the canvas list | M |
 | 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
@@ -401,7 +421,8 @@ character or place by itself. [Decision 0008](decisions/0008-groups-and-project-
 Groups are the early slice of milestone 16's folders.
 
 Milestones 11, 12, 13 and 14 are built, apart from Display P3, which is now milestone 19. Milestone 15,
-components and libraries, is next.
+components, is next and is planned in decision 0014. The library, templates and the asset browser stay in
+milestone 16.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 
