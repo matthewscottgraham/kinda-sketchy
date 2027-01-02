@@ -259,14 +259,42 @@ These came out of feedback rather than the brief:
 - **Objective:** words belong in a drawing, and come out the same wherever it is opened.
 - **Includes:** text boxes, fonts from the system, a warning when one is missing, Convert to Outlines, text in and out of SVG.
 - **Excludes:** text on a path, a style per character, shaping for joining and right-to-left scripts, typing Chinese, Japanese or Korean.
-- **Prerequisites:** **proposed** in [decision 0011](decisions/0011-text.md), which has six things to settle.
+- **Prerequisites:** planned in [decision 0011](decisions/0011-text.md).
 - **Tasks:** the layout package, the font side in Rust, the object and its file format, the Text tool and typing, missing fonts, outlines and SVG.
 - **Depends on:** 10, 11 for the path parser.
 - **Accept when:** text exports the same on Mac and Windows.
 - **Tests:** layout, caret and hit testing against fixed measurements; the same canvas exported on both systems, compared pixel by pixel; a project whose font is not installed.
 - **Risks:** font access on iOS, for milestone 18. Shaping and IME are left out on purpose and written down.
 
-**Status:** proposed. Nothing in the app reads a font yet.
+**Status:** built. `packages/text` lays words out over a font's measurements: greedy wrapping, alignment, line
+height, letter spacing, a caret that walks code points, words and lines, hit testing, and selection. It knows
+nothing of a drawing engine, so the renderer, the editor and both exporters work from one answer and the tests run
+in Node. Shaping, a style per character and IME are left out on purpose, and the help says so.
+
+The Rust side walks this computer's font folders, reads each file with `ttf-parser` and lists the families with
+their styles, weights and slants, skipping the system's own hidden faces. Apple's older fonts name themselves only
+in Macintosh name rows, so those are decoded too, and a font asked for out of a collection is copied into a file of
+its own, since the drawing engine reads only the first font of a `.ttc`. `glyph_outlines` gives a letter's outline
+as path data in fractions of an em, which `packages/svg` parses, so a curve means the same thing everywhere.
+
+A text box is an object like any other: words, font, size, line height, letter spacing, alignment, width and
+height, saved in the project file and drawn by the renderer as glyphs. The Text tool drags a box out or clicks one
+at a readable size, takes the keyboard until Escape, and grows the box as the words fill it. A font this computer
+has not got is stood in for by the nearest there is, the name it asks for is kept, and the project says which are
+missing. Convert to Outlines turns a box into a group of paths, one for each letter. SVG brings `<text>` and
+`<tspan>` in as boxes and writes text out as outlines by default, with a button on the report to keep it as
+letters.
+
+Found by looking at the release app: the drawing engine rounds a letter's width to whole pixels unless it is told
+not to, so measuring at size 1 made every advance 0 or 1 and the words piled up or spread out. Fonts are now
+measured at 2048 with hinting off and linear metrics on, and drawn the same way. Found at the same time: an upright
+font was written into the project file as `["Helvetica",400,null]`, which the reader refused, so a saved drawing
+with text would not open. The slant is left out when it is upright, the reader takes the old files too, and random
+projects in the tests now hold text boxes, which is what would have caught it.
+
+Still to do: the same canvas has not been exported on Mac and Windows and compared pixel by pixel, which is what
+milestone 12 is accepted on. Of the six things decision 0011 left to settle, five are answered by what was built;
+the sixth, whether a box should carry its own height, was answered yes.
 
 ## 4. After the first release
 
@@ -306,7 +334,7 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestone 11 is built. Milestone 12 is started; 13 and 14 can be done in any order.
+Milestones 11 and 12 are built; 13 and 14 can be done in any order.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 
