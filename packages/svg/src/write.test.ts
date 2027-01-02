@@ -7,6 +7,7 @@ import {
   type Layer,
   type PathShape,
   type Rectangle,
+  type SceneObject,
   type Stroke,
 } from "@kinda-sketchy/document";
 import { describe, expect, it } from "vitest";
@@ -38,7 +39,7 @@ const stroke = (kind: "ink" | "pencil" = "ink"): Stroke => ({
   id: "s1",
   ...base,
   color: "#112233",
-  brush: { id: kind, kind, size: 6, pressureWidth: 1, spacing: 0.1, flow: 1, softness: 0, jitter: 0 },
+  brush: { id: kind, kind, size: 6, pressure: 1, taper: 0.5, opacity: 1 },
   seed: 1,
   start: 0,
   blunt: [false, false],
@@ -48,7 +49,7 @@ const stroke = (kind: "ink" | "pencil" = "ink"): Stroke => ({
   ],
 });
 
-const canvasOf = (objects: KnownObject[], over: Partial<Layer> = {}, background: string | null = null): Canvas => {
+const canvasOf = (objects: SceneObject[], over: Partial<Layer> = {}, background: string | null = null): Canvas => {
   const canvas = createCanvas(100, 50);
   return {
     ...canvas,
@@ -57,7 +58,7 @@ const canvasOf = (objects: KnownObject[], over: Partial<Layer> = {}, background:
   };
 };
 
-const write = (objects: KnownObject[], over?: Partial<Layer>, background?: string | null) =>
+const write = (objects: SceneObject[], over?: Partial<Layer>, background?: string | null) =>
   writeSvg(canvasOf(objects, over, background));
 
 describe("the file as a whole", () => {
@@ -173,7 +174,7 @@ describe("gradients", () => {
 });
 
 describe("groups and clipping", () => {
-  const group = (children: KnownObject[], over: Partial<Group> = {}): Group => ({
+  const group = (children: SceneObject[], over: Partial<Group> = {}): Group => ({
     type: "group",
     id: "g1",
     ...base,
@@ -228,7 +229,7 @@ describe("what cannot go out", () => {
   });
 
   it("counts an object from a newer version of the app", () => {
-    const { losses } = write([{ type: "unknown", id: "u", originalType: "mesh", extra: {} } as KnownObject]);
+    const { losses } = write([{ type: "unknown", id: "u", originalType: "mesh", extra: {} }]);
     expect(losses[0]!.what).toBe("an object from a newer version of this app (mesh)");
   });
 });
