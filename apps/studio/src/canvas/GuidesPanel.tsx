@@ -266,6 +266,8 @@ export function GuidesPanel({ project, editing, preferences, docks, commands }: 
           >
             Add at angle
           </button>
+        </div>
+        <div className="field-row">
           <button
             type="button"
             className="small"
