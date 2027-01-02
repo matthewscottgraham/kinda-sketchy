@@ -346,6 +346,7 @@ packages/brushes/       stroke widths, outlines, pencil marks, cutting
 packages/editor/
 packages/render/
 packages/exchange/
+packages/svg/           SVG in and out, started in milestone 11
 packages/asset-package/ shared format, MIT
 packages/ui/
 fixtures/               small test projects, never shipped

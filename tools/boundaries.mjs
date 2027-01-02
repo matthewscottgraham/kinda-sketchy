@@ -13,6 +13,7 @@ export const ALLOWED = {
   "packages/fill": [],
   "packages/editor": ["geometry", "document", "brushes", "fill"],
   "packages/render": ["geometry", "document", "brushes", "canvaskit-wasm"],
+  "packages/svg": ["geometry", "document", "brushes"],
   "packages/exchange": ["geometry", "document", "render", "asset-package"],
   "packages/ui": ["react", "react-dom"],
   "apps/studio": "anything",

@@ -45,7 +45,7 @@ Small, throwaway, and kept out of the app's code. The targets are my proposals.
 | S3 | Can bucket fill work on loose ink lines? | Temporary raster, gap closing, trace, tuck under the line | Fills 18 of 20 sample areas with no visible gaps. **Done:** 19 of 20, [decision 0003](decisions/0003-bucket-fill.md). |
 | S4 | What should a stroke store, and does pen pressure arrive? | Capture mouse, trackpad and pen input, stabilise, fit, edit width at points | Five or more times fewer points than raw input, with no visible change in shape. Pen pressure varies smoothly, or the gap is documented. **Storage passes** on real trackpad strokes, 6.5 times fewer points. Pen still to check, [decision 0004](decisions/0004-stroke-storage.md). |
 | S5 | Is folder saving safe and quick? | Journalled save, stopped at every step, plus an outside Git change | Never leaves a broken project. One layer of 1,000 strokes saves in under 100 ms. **Done on macOS:** nothing broken, 26 ms, [decision 0005](decisions/0005-project-saving.md). Windows still to run. |
-| S6 | How much SVG survives a round trip? | Files from Inkscape, Illustrator and Figma | A written list of what is kept, converted and lost. Can wait until milestone 11. |
+| S6 | How much SVG survives a round trip? | Files from Inkscape, Illustrator and Figma | A written list of what is kept, converted and lost. **Proposed** in [decision 0010](decisions/0010-svg-and-sheets.md), from the specification and what the three apps write. One real file out of each app finishes it. |
 
 Questions settled without a prototype:
 
@@ -240,13 +240,26 @@ These came out of feedback rather than the brief:
 - **Order:** part 1 fixes known gaps, part 2 is help, accessibility, large projects and the icon, part 3 is signing and updates. macOS comes first, and Windows once someone can test it there.
 - **Status:** part 1 is built: references in backups, Clean Up References, frames folded under their sequence, a tag choice for New Sequence from Regions, and the cut-off Clip label. Part 2 is built: offline help with search, a shortcut list, the accessibility pass, faster large projects and the app icon. A screen reader is not needed, so that is off the list. Updating from a previous build is checked. The first release test with a new user is still to do.
 
+### 11. SVG and sheets (L)
+
+- **Objective:** artwork moves between this app and the drawing apps people already use.
+- **Includes:** SVG import and export, a loss report, slicing a sheet into regions, a fixed place in the atlas.
+- **Excludes:** PSD, text, raster artwork as objects of its own.
+- **Prerequisites:** S6's written list of what survives a round trip. **Proposed** in [decision 0010](decisions/0010-svg-and-sheets.md), which wants one real file out of each of the three apps to finish.
+- **Tasks:** the path writer and the `d` parser, import, export, sheet slicing, a fixed place in the atlas.
+- **Depends on:** 10, S6.
+- **Accept when:** files from Inkscape, Figma and Illustrator keep groups, IDs and gradients.
+- **Tests:** round-trip samples, one file per row of the conversion tables, the packer with places fixed by hand.
+- **Risks:** endless SVG variations. The loss report says what did not survive rather than guessing at it.
+
+**Status:** not built. [Decision 0010](decisions/0010-svg-and-sheets.md) proposes the shape of it and lists what is kept, converted and lost. Six things are still to settle there.
+
 ## 4. After the first release
 
 These are planned in less detail on purpose. Each gets a full plan when it is next.
 
 | # | Milestone | Includes | Excludes | Depends on | Accept when | Tests | Main risk | Size |
 |---|---|---|---|---|---|---|---|---|
-| 11 | SVG and sheets | SVG import and export, loss report, sheet slicing to references, manual atlas layout | PSD | 10, S6 | Files from Inkscape, Figma and Illustrator keep groups, IDs and gradients | Round-trip samples | Endless SVG variations | L |
 | 12 | Text | Text boxes, system fonts, missing font warning, convert to outlines | Text on a path | 10 | Text exports the same on Mac and Windows | Image comparison, missing fonts | Font access on iOS | M |
 | 13 | Effects and masks | Blur, shadow, glow, outline, colour adjustments, vector masks, palette remap, palette import and export, Display P3 | Saved effect styles | 10 | Effects stay editable and match in export | Image comparison at several scales | Speed with many effects | L |
 | 14 | Drawing aids | Symmetry, perspective and diagonal guides, live measurements | Shape recognition | 10 | Symmetry makes real, separate strokes | Snapping maths, replay | Too many snaps at once | M |
@@ -280,7 +293,7 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestones 11 to 14 can be done in any order. I would start with SVG.
+Milestone 11 is started. Milestones 12 to 14 can be done in any order after it.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 
