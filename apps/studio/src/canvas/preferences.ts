@@ -12,6 +12,10 @@ export interface CanvasPreferences {
   guides: GuidePreferences;
   /** Whether a canvas's perspective is drawn. */
   perspective: boolean;
+  /** Numbers shown beside the work while it is drawn, moved, scaled or turned. */
+  measure: boolean;
+  /** The selection's size, shown while nothing is being dragged. The only one always on screen. */
+  measureSelection: boolean;
   /** Stops the guides, the vanishing points and the symmetry centre being picked up by accident. */
   guidesLocked: boolean;
   /** Region outlines are drawn with every tool, not only the region tool. */
@@ -54,6 +58,8 @@ const USUAL: CanvasPreferences = {
   snap: true,
   guides: { show: true, snap: true, opacity: 1, colour: "#2bb5c9" },
   perspective: true,
+  measure: true,
+  measureSelection: false,
   guidesLocked: false,
   regions: false,
   timeline: true,
@@ -111,6 +117,8 @@ function load(): CanvasPreferences {
     grid: grid(saved.grid),
     snap: typeof saved.snap === "boolean" ? saved.snap : USUAL.snap,
     perspective: typeof saved.perspective === "boolean" ? saved.perspective : USUAL.perspective,
+    measure: typeof saved.measure === "boolean" ? saved.measure : USUAL.measure,
+    measureSelection: typeof saved.measureSelection === "boolean" ? saved.measureSelection : USUAL.measureSelection,
     guides: guides(saved.guides),
     guidesLocked: typeof saved.guidesLocked === "boolean" ? saved.guidesLocked : USUAL.guidesLocked,
     regions: typeof saved.regions === "boolean" ? saved.regions : USUAL.regions,

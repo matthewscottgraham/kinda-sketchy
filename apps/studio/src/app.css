@@ -1780,3 +1780,19 @@ button.panel-title:hover:not(:disabled) {
   border-radius: 4px;
   background: none;
 }
+
+/* Numbers shown beside the work. Placed over the canvas, never drawn into it, and never in the way. */
+.measure-label {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 5px;
+  transform: translate(8px, 8px);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}

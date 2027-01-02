@@ -5,6 +5,7 @@ export * from "./eyedropper";
 export * from "./fill";
 export * from "./gradient";
 export * from "./hit";
+export * from "./measure";
 export * from "./nudge";
 export * from "./opacity";
 export * from "./overlay";

@@ -21,7 +21,7 @@ import {
   type View,
 } from "@kinda-sketchy/editor";
 import { deleteObjects, findObject, type TextBox } from "@kinda-sketchy/document";
-import { multiply, scaling, transformPath } from "@kinda-sketchy/geometry";
+import { apply, multiply, scaling, transformPath } from "@kinda-sketchy/geometry";
 import { createRenderer, type Renderer } from "@kinda-sketchy/render";
 import { Menu, Popover } from "@kinda-sketchy/ui";
 import type { CanvasKit, GrDirectContext, Surface } from "canvaskit-wasm";
@@ -35,6 +35,7 @@ import { layoutOf } from "./textLayout";
 import type { RecentColours } from "../colour/recent";
 import type { Editing } from "./editing";
 import { canvasMenu } from "./canvasMenu";
+import { selectionMeasure } from "./measures";
 import { RegionNames } from "./RegionNames";
 import { onionSkins, shownCanvas } from "./frames";
 import { layerProblem } from "./layerProblem";
@@ -161,6 +162,9 @@ export function CanvasPane({
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   /** The pane's size, for the marks drawn as elements over the canvas rather than on it. */
   const [paneSize, setPaneSize] = useState({ width: 0, height: 0 });
+  /** Numbers shown beside the work, in screen pixels. Set from the draw loop, and only when they change. */
+  const [measures, setMeasures] = useState<{ x: number; y: number; text: string }[]>([]);
+  const shownMeasures = useRef("");
 
   useEffect(() => {
     tool.current.cancel(context());
@@ -349,6 +353,23 @@ export function CanvasPane({
         quick && lastCost > SLOW_MS ? "quick" : "full",
       );
       if (spent) lastCost = spent;
+
+      // The labels are HTML over the pane, not marks, so the renderer never has to draw text.
+      const wanted =
+        pr.measure || pr.measureSelection
+          ? [
+              ...(pr.measure ? (active.overlay().measures ?? []) : []),
+              ...(pr.measureSelection && !dragging.current ? selectionMeasure(c, p.selection) : []),
+            ].map((m) => {
+              const at = apply(viewMatrix(view), m.at);
+              return { x: Math.round(at.x), y: Math.round(at.y), text: m.text };
+            })
+          : [];
+      const same = JSON.stringify(wanted);
+      if (same !== shownMeasures.current) {
+        shownMeasures.current = same;
+        setMeasures(wanted);
+      }
     };
     const request = () => void (frame ||= requestAnimationFrame(draw));
     redraw.current = request;
@@ -475,6 +496,11 @@ export function CanvasPane({
 
   return (
     <div className="canvas-pane">
+      {measures.map((m, i) => (
+        <span key={i} className="measure-label" style={{ left: m.x, top: m.y }}>
+          {m.text}
+        </span>
+      ))}
       <canvas
         ref={element}
         className="canvas-surface"

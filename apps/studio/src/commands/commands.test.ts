@@ -52,6 +52,7 @@ describe("the app's commands", () => {
       "appearance.dark",
       "tool.select",
       "view.guides",
+      "view.measurements",
       "view.onion",
       "view.perspective",
       "view.snap",

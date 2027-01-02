@@ -306,3 +306,36 @@ describe("picking up a guide", () => {
     expect(guideAt(c, { x: 58, y: 0 }, 9)?.id).toBe("u2");
   });
 });
+
+describe("numbers reported while working", () => {
+  it("show a box's size while it is drawn, and nothing before the drag starts", () => {
+    const { ctx } = setup();
+    const tool = createTool("rect");
+    tool.down(ctx, at(20, 20));
+    expect(tool.overlay().measures).toEqual([]);
+    tool.move(ctx, at(60, 40));
+    expect(tool.overlay().measures).toEqual([{ at: { x: 30, y: 20 }, text: "20 × 10" }]);
+  });
+
+  it("show a line's length and angle while it is drawn", () => {
+    const { ctx } = setup();
+    const tool = createTool("line");
+    tool.down(ctx, at(0, 0));
+    tool.move(ctx, at(60, 80));
+    expect(tool.overlay().measures?.[0]?.text).toBe("50 at 53°");
+  });
+
+  it("show how far the selection has moved, and stop once the drag ends", () => {
+    const { ctx } = setup();
+    const draw = createTool("rect");
+    draw.down(ctx, at(0, 0));
+    draw.up(ctx, at(40, 40));
+    const select = createTool("select");
+    select.down(ctx, at(10, 10));
+    expect(select.overlay().measures).toEqual([]);
+    select.move(ctx, at(30, 20));
+    expect(select.overlay().measures?.[0]?.text).toBe("10, 5");
+    select.up(ctx, at(30, 20));
+    expect(select.overlay().measures).toEqual([]);
+  });
+});

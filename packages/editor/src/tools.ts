@@ -53,6 +53,7 @@ import { regionTool } from "./regions";
 import { textTool, type TextChoice, type Typing } from "./text";
 import type { FillResult, InkLine } from "@kinda-sketchy/fill";
 import { guideAt, hitTest, objectsIn, objectsInLasso, parentsOf } from "./hit";
+import { lineMeasure, moveMeasure, scaleMeasure, sizeMeasure, turnMeasure, type Measure } from "./measure";
 import { perspectiveAt, snapToVanishing, type PerspectiveGrip } from "./perspective";
 import { symmetryAt, symmetryPreview, withSymmetry } from "./symmetry";
 import { pointTool } from "./points";
@@ -76,6 +77,7 @@ import {
   type Frame,
   type HandleId,
   type Placed,
+  frameCentre,
 } from "./transform";
 import { panBy, toCanvas, type View } from "./view";
 import type { TextLayout } from "@kinda-sketchy/text";
@@ -187,6 +189,8 @@ export interface ToolOverlay {
   sample?: { at: Point; colour: string | null } | null;
   /** Show every region, with the picked one's handles and pivot. */
   regions?: boolean;
+  /** Numbers to show beside the work, in canvas pixels. Empty while nothing is being drawn or dragged. */
+  measures?: readonly Measure[];
 }
 
 /** What the pointer would do if pressed here, shown by its shape. */
@@ -283,7 +287,7 @@ export function selectTool(): Tool {
         targets: SnapTargets;
         snaps: SnapLine[];
       }
-    | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string }
+    | { kind: "rotate"; frame: Frame; placed: Placed[]; start: Point; gesture: string; turned: number }
     | {
         kind: "guide";
         id: Id;
@@ -300,6 +304,33 @@ export function selectTool(): Tool {
   let drag: Drag | null = null;
 
   const frameOf = (ctx: ToolContext) => (ctx.selection().length ? selectionFrame(ctx.canvas(), ctx.selection()) : null);
+
+  /** What the drag in hand says about itself: how far it has gone, its new size, or how far it has turned. */
+  function dragMeasures(): Measure[] {
+    if (!drag) return [];
+    switch (drag.kind) {
+      case "move":
+        return drag.moved
+          ? [
+              moveMeasure(
+                { x: drag.origin.x + drag.applied.x, y: drag.origin.y + drag.applied.y },
+                drag.applied.x,
+                drag.applied.y,
+              ),
+            ]
+          : [];
+      case "scale": {
+        const now = currentFrame?.();
+        return now ? [scaleMeasure(now.box, now.matrix, drag.frame.box)] : [];
+      }
+      case "rotate":
+        return [turnMeasure(frameCentre(drag.frame), drag.turned)];
+      default:
+        return [];
+    }
+  }
+  /** The selection's frame as it is now, set while a scale is in hand so the measurement follows it. */
+  let currentFrame: (() => Frame | null) | null = null;
 
   function startMove(ctx: ToolContext, p: Pointer, at: Point, copy: boolean) {
     drag = {
@@ -339,7 +370,7 @@ export function selectTool(): Tool {
                 targets: snapTargets(canvas, new Set(selected), ctx.snapping()),
                 snaps: [],
               }
-            : { kind: "rotate", frame, placed, start: at, gesture };
+            : { kind: "rotate", frame, placed, start: at, gesture, turned: 0 };
         return;
       }
       const hit = hitTest(canvas, at, REACH / view.zoom);
@@ -434,14 +465,16 @@ export function selectTool(): Tool {
           drag.snaps = s.lines;
           const change = scaleChange(drag.frame, drag.handle, s.point, p.shift, p.alt);
           ctx.edit(transformEdit("Scale", drag.placed, change), drag.gesture);
+          currentFrame = () => frameOf(ctx);
           return;
         }
-        case "rotate":
-          ctx.edit(
-            transformEdit("Rotate", drag.placed, rotateChange(drag.frame, drag.start, at, p.shift)),
-            drag.gesture,
-          );
+        case "rotate": {
+          const change = rotateChange(drag.frame, drag.start, at, p.shift);
+          // The turn so far, taken from the change itself, so it is the angle actually applied.
+          drag.turned = (Math.atan2(change[1], change[0]) * 180) / Math.PI;
+          ctx.edit(transformEdit("Rotate", drag.placed, change), drag.gesture);
           return;
+        }
         case "symmetry": {
           const whole = p.mod ? at : { x: Math.round(at.x), y: Math.round(at.y) };
           ctx.edit(moveSymmetry(whole.x, whole.y), drag.gesture);
@@ -487,6 +520,7 @@ export function selectTool(): Tool {
       box: drag?.kind === "box" ? between(drag.start, drag.now) : null,
       snaps: drag && "snaps" in drag ? drag.snaps : [],
       handles: drag?.kind !== "box",
+      measures: dragMeasures(),
     }),
     hover(ctx, p) {
       const view = ctx.view();
@@ -694,8 +728,20 @@ export function shapeTool(type: Shape["type"]): Tool {
       reset();
     },
     cancel: reset,
-    overlay: () => ({ preview: made ? symmetryPreview(made, symmetry) : null, snaps }),
+    overlay: () => ({
+      preview: made ? symmetryPreview(made, symmetry) : null,
+      snaps,
+      measures: made ? [shapeMeasure(made)] : [],
+    }),
   };
+}
+
+/** What a shape being drawn says about itself: a line its length and angle, anything else its size. */
+function shapeMeasure(shape: Shape): Measure {
+  const [x, y] = [shape.transform[4], shape.transform[5]];
+  if (shape.type === "line")
+    return lineMeasure({ x: x + shape.x1, y: y + shape.y1 }, { x: x + shape.x2, y: y + shape.y2 });
+  return sizeMeasure({ x, y, width: shape.width, height: shape.height });
 }
 
 export function createTool(id: ToolId): Tool {

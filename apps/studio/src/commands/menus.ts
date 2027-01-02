@@ -134,6 +134,8 @@ export const MENUS: MenuGroup[] = [
       { command: "view.grid" },
       { command: "view.snap" },
       { command: "view.regions" },
+      { command: "view.measurements" },
+      { command: "view.selection-size" },
       { command: "view.onion" },
       { command: "view.timeline" },
       { command: "view.guides" },
