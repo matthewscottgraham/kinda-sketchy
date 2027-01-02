@@ -252,7 +252,7 @@ These came out of feedback rather than the brief:
 - **Tests:** round-trip samples, one file per row of the conversion tables, the packer with places fixed by hand.
 - **Risks:** endless SVG variations. The loss report says what did not survive rather than guessing at it.
 
-**Status:** not built. [Decision 0010](decisions/0010-svg-and-sheets.md) proposes the shape of it and lists what is kept, converted and lost. Six things are still to settle there.
+**Status:** import is built, in `packages/svg` and behind Canvas: Import SVG…. The package reads and writes path data, reads XML, transforms, lengths, the CSS colour spellings and the style cascade, and turns a file into objects: the page from its viewBox, every shape SVG draws, paths with their curves as node handles and their inner outlines as holes, linear and radial gradients in either unit system, groups, ids and names. Everything it cannot keep is counted with the ids it happened on, and the app shows that list before anything is added, with Cancel. The objects arrive on a layer named after the file, selected, as one undo step. Import has not been tried in the release app: the file picker is a native panel, which background control of the app cannot drive. Still to build: export, sheet slicing and a fixed place in the atlas. The six questions in [decision 0010](decisions/0010-svg-and-sheets.md) are still open; none has blocked anything so far.
 
 ## 4. After the first release
 
