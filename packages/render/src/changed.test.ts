@@ -3,6 +3,7 @@ import {
   createCanvas,
   createLayer,
   deleteObjects,
+  moveObjects,
   reorderObject,
   type Canvas,
   type Edit,
@@ -12,7 +13,7 @@ import {
   type Stroke,
 } from "@kinda-sketchy/document";
 import { pathShape, random, shape, stroke } from "@kinda-sketchy/document/testing";
-import type { Matrix } from "@kinda-sketchy/geometry";
+import { IDENTITY, type Matrix } from "@kinda-sketchy/geometry";
 import type { CanvasKit, Surface } from "canvaskit-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { changedArea, paintedBounds } from "./changed";
@@ -131,6 +132,32 @@ describe("the changed area", () => {
     const now = { ...scene, layers: scene.layers.map((l) => ({ ...l, name: "New" })), guides: [] };
     expect(changedArea(scene, now)!.width).toBe(-Infinity);
   });
+
+  it("covers where a shadow falls, not just the shape it comes from", () => {
+    /** The scene with a shadow on its first object, or without one. Each is its own copy, since reach is cached. */
+    const copy = (shadow: boolean) => {
+      const made = structuredClone(scene) as unknown as {
+        layers: { objects: ({ effects?: unknown; id: string } & Record<string, unknown>)[] }[];
+      };
+      if (shadow)
+        made.layers[0]!.objects[0]!.effects = [
+          { kind: "shadow", id: "e1", on: true, x: 30, y: 0, radius: 0, spread: 0, colour: "#000000" },
+        ];
+      return made as unknown as Canvas;
+    };
+    const area = (shadow: boolean) => {
+      const before = copy(shadow);
+      return changedArea(before, run(before, nudge(before.layers[0]!.objects[0]!.id)))!;
+    };
+    const plain = area(false);
+    const withShadow = area(true);
+    // The shadow reaches 30 pixels from the shape, in the shape's own space, so the area grows all round it.
+    expect(withShadow.height).toBeGreaterThan(plain.height + 10);
+    expect(withShadow.y).toBeLessThan(plain.y);
+  });
+
+  /** Moves an object a little, which is the smallest change that has an area. */
+  const nudge = (id: string) => moveObjects([{ id, parent: IDENTITY }], 1, 1);
 
   it("is everything when layers or clipping are involved", () => {
     expect(changedArea(scene, { ...scene, width: 10 })).toBeNull();

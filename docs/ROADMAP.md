@@ -318,9 +318,24 @@ the sixth, whether a box should carry its own height, was answered yes.
   raster and every image written, and CanvasKit's encoder does not attach a profile, so the PNG chunk would be
   written on the Rust side.
 
-**Status:** proposed. Nothing in the app draws an effect yet. The engine's filters were checked in this build
-rather than assumed: blur, drop shadow, shadow only, dilate, erode, colour matrix, compose and blend are all
-there.
+**Status:** built, apart from Display P3, which is now a milestone of its own. Effects and masks are part of an
+object or a layer, saved with it and undone with it. The renderer draws them with the engine's filters inside the
+object's own transform, so a radius is in canvas pixels and comes out the same at any zoom or export scale; an
+export draws a margin past its box and cuts it off, or a blur at the edge would be missing what feeds it. The
+Effects panel sets them, the menu beside Clip makes an object or layer a mask of one of four kinds, Remap Colours
+lists every colour in the selection or canvas with Map to Palette beside it, palettes are read and written as
+`.gpl`, `.hex` and this app's own `.json`, and SVG carries effects as filters and a mask as an SVG mask.
+
+**What was built instead:** the engine stretches its own filters by the matrix in force, dilate and erode
+included, so no effect is measured in screen pixels and nothing had to be rebuilt per scale. Remap Colours and Map
+to Palette are one dialog with a button, not two commands, since both work on the same list of colours. Adobe's
+`.ase` is not read or written: it is binary and its colours are in spaces this app does not keep. A mask whose
+sense is inverted cannot be said in SVG and is counted as lost on export. Effects go out as filters and come back
+through what this app writes beside them; another app's filter is counted as lost, since the handful of effects
+here cannot hold an arbitrary filter graph.
+
+**Still to do:** Display P3, which is now milestone 19. The speed of several effects at once has not been measured
+on a large canvas.
 
 ## 4. After the first release
 
@@ -334,6 +349,7 @@ These are planned in less detail on purpose. Each gets a full plan when it is ne
 | 16 | Library and templates | Asset browser, folders, tags, search, linked canvases, templates | Marketplace | 15 | 500 assets search instantly | Large project run | Duplicating the canvas list | M |
 | 17 | Workspace and preview | Dockable and floating panels, configurable shortcuts, full-screen preview, backgrounds, safe areas | Game engine features | 10 | Layout survives restart and small windows | Layout and key conflict tests | Docking library fit with the Loops look | M |
 | 18 | Tablet and phone | iPad, then Android tablet, then phones. Touch, pen pressure and tilt, adapted panels, device storage | Cloud sync | 17, real devices | The first release test passes on an iPad | Device testing, memory limits | No hardware, Android storage | L |
+| 19 | Display P3 | Wider colours through the picker, the document, the renderer and every image written | New colour models beyond P3 | 13 | A P3 red is still a P3 red after a save, an export and a read back | Round-trip and exported-profile tests | The engine's surfaces, the fill tool's raster, and the profile chunk a PNG needs, which the encoder does not attach | M |
 
 **Milestone 14, part built:** perspective and symmetry are in, along with the Guides panel that sets them up.
 A canvas carries one perspective and one symmetry, saved with it and undone with it. Symmetry still makes real,
@@ -359,7 +375,7 @@ with an index naming them all, so Crumbs can be pointed at a project and file ev
 character or place by itself. [Decision 0008](decisions/0008-groups-and-project-export.md) has the shape of it.
 Groups are the early slice of milestone 16's folders.
 
-Milestones 11 and 12 are built. Milestone 13 is started; 14 can be done alongside it.
+Milestones 11, 12 and 13 are built, apart from Display P3, which is now milestone 19. Milestone 14 is next.
 
 Parallax and simulated camera stay off the list until Crumbs can use them. Storyboards are a separate project after milestone 15.
 

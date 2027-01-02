@@ -283,3 +283,41 @@ Each step leaves the app able to do something, so the milestone can stop after a
 5. Display P3 in this milestone, or its own milestone after it? The field goes in the file format either way.
 6. Effects are written into SVG as filters rather than being baked into the shapes. Right? Baking would make a
    file every app reads the same way, at the cost of editing it afterwards.
+
+## What was built
+
+Built between 30 December 2026 and 3 January 2027, in the order the plan set out, apart from Display P3.
+
+- Effects and masks are part of an object and of a layer, written into the project files and undone with it. An
+  effect that is off is kept with its settings, so it can be turned back on.
+- The renderer draws a list of effects as one image filter on one `saveLayer`, which also carries the opacity, so
+  a semi-transparent object with a shadow is still one layer. The filter is built inside the object's own
+  transform, so every size is in canvas pixels.
+- The engine stretches its own filters by the matrix in force, dilate and erode included. Nothing had to be built
+  per scale, and a run at 1, 2 and 4 times gives the same picture. This was measured, not assumed: the band of an
+  outline is 6 canvas pixels wide at every scale.
+- An export draws a margin past its box, the widest any effect in the canvas reaches, and cuts it off afterwards.
+  Without it a blur at the edge of a region was missing what feeds it from outside.
+- A canvas that holds an effect redraws in full rather than in parts: the changed area would have to take in
+  everything the effect reaches, through every transform above it, and the saving is not worth that.
+- Masks sit in the same place in the renderer as clipping: the base is not drawn, and what is clipped to it is cut
+  down by where the base has paint, by how light it is, or by the opposite of either. A mask with nothing clipped
+  to it is drawn as usual.
+- Remap Colours and Map to Palette are one dialog, not two commands. Both work from the same list of every colour
+  in the selection, or in the canvas when nothing is selected, and nothing changes until it is accepted. Nearest
+  is in Oklab, as planned.
+- Palettes are read and written as `.gpl`, `.hex` and this app's own `.json`, which is the only one that keeps
+  groups and swatch names.
+- SVG carries effects as filter primitives and this app's own list beside them, so a file that goes out and comes
+  back is unchanged. Another app's filter is counted as lost. A mask goes out as an SVG mask, which this app does
+  not read back, as clipping already does not.
+
+## The six things, settled
+
+1. Effects are a list on the object, each with its own id, and they are applied in the order they are listed.
+2. The reach formulas in this plan are what the renderer and the export margin both use.
+3. One dialog with a Map to Palette button, not two commands.
+4. `.ase` is not read or written. It is binary, and its colours are in spaces this app does not keep.
+5. Display P3 is a milestone of its own, now 19 on the roadmap. The `colorSpace` field stays as it is.
+6. Effects are written into SVG as filters, not baked into the shapes, so they can still be edited.
+
