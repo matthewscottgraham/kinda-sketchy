@@ -35,6 +35,8 @@ import {
 import {
   compositingFrom,
   compositingTo,
+  effectsFrom,
+  effectsTo,
   extraOf,
   field,
   fine,
@@ -48,7 +50,7 @@ import {
 export { objectFrom, objectTo } from "./kinds";
 export { isRecord, ShapeError, type Json } from "./values";
 
-const LAYER = ["id", "name", "visible", "locked", "opacity", "blend", "clip"];
+const LAYER = ["id", "name", "visible", "locked", "opacity", "blend", "clip", "mask", "effects"];
 const layerTo = (l: Layer): Json => ({
   id: l.id,
   name: l.name,
@@ -56,6 +58,7 @@ const layerTo = (l: Layer): Json => ({
   locked: l.locked || undefined,
   opacity: l.opacity === 1 ? undefined : fine(l.opacity),
   ...compositingTo(l),
+  ...effectsTo(l.effects),
   ...l.extra,
 });
 const layerFrom = (json: unknown): Layer => {
@@ -67,6 +70,7 @@ const layerFrom = (json: unknown): Layer => {
     locked: field(json, "locked", is.flag, false),
     opacity: field(json, "opacity", is.share, 1),
     ...compositingFrom(json),
+    ...effectsFrom(json),
     objects: [],
     ...extraOf(json, LAYER),
   };

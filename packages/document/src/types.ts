@@ -22,6 +22,15 @@ export const BLEND_MODES: readonly BlendMode[] = [
   "difference",
 ];
 
+/**
+ * What an object or layer does to the things clipped to it: masks them instead of being drawn with them.
+ * "alpha" shows them where it has paint, "luminance" where it is light, and the "-out" pair are those inverted.
+ * Set on something with nothing clipped to it, it is ignored and the object is drawn as usual.
+ */
+export type MaskKind = "alpha" | "luminance" | "alpha-out" | "luminance-out";
+
+export const MASK_KINDS: readonly MaskKind[] = ["alpha", "luminance", "alpha-out", "luminance-out"];
+
 /** How an object or layer is combined with what is under it. Left out, it is drawn normally and not clipped. */
 export interface Compositing {
   /** Missing means normal. */
@@ -31,6 +40,8 @@ export interface Compositing {
    * With nothing below to clip to, it is drawn as usual.
    */
   readonly clip?: boolean;
+  /** Missing means it is drawn like anything else. */
+  readonly mask?: MaskKind;
 }
 
 /**
@@ -43,6 +54,8 @@ export interface Mirror {
 }
 
 interface ObjectBase extends Compositing {
+  /** Blur, shadow and the rest, in the order they are applied. Missing means none. */
+  readonly effects?: readonly Effect[];
   readonly id: Id;
   readonly name?: string;
   /** Set only on artwork made with symmetry on, and taken off again as soon as the symmetry moves or goes. */
@@ -55,6 +68,69 @@ interface ObjectBase extends Compositing {
   readonly locked: boolean;
   readonly extra?: Extra;
 }
+
+/** What every effect carries. */
+interface EffectBase {
+  readonly id: Id;
+  /** Off keeps the settings but draws nothing, so an effect can be put aside without losing it. */
+  readonly on: boolean;
+  readonly extra?: Extra;
+}
+
+/** Softens what it is on. The radius is how far the softness reaches, in canvas pixels. */
+export interface Blur extends EffectBase {
+  readonly kind: "blur";
+  readonly radius: number;
+}
+
+/** A copy behind, moved and softened. */
+export interface Shadow extends EffectBase {
+  readonly kind: "shadow";
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  /** Grows the shape before it is softened, so a shadow can be fatter than what casts it. */
+  readonly spread: number;
+  /** "#rrggbb" or "#rrggbbaa". */
+  readonly colour: string;
+}
+
+/** A shadow in every direction at once, drawn behind the shape or inside its edge. */
+export interface Glow extends EffectBase {
+  readonly kind: "glow";
+  readonly radius: number;
+  readonly colour: string;
+  readonly inside: boolean;
+}
+
+/** A band of colour around the edge, in canvas pixels. */
+export interface OutlineEffect extends EffectBase {
+  readonly kind: "outline";
+  readonly width: number;
+  readonly colour: string;
+}
+
+/** Colour changed with one matrix. Every number is 0 for no change. */
+export interface Adjust extends EffectBase {
+  readonly kind: "adjust";
+  /** -1 to 1. */
+  readonly brightness: number;
+  /** -1 to 1. */
+  readonly contrast: number;
+  /** -1 to 1, where -1 is grey. */
+  readonly saturation: number;
+  /** Degrees, -180 to 180. */
+  readonly hue: number;
+  /** Mixes a colour over what is there. Missing means none. */
+  readonly tint?: { readonly colour: string; readonly amount: number };
+}
+
+export type Effect = Blur | Shadow | Glow | OutlineEffect | Adjust;
+export type EffectKind = Effect["kind"];
+export const EFFECT_KINDS: readonly EffectKind[] = ["blur", "shadow", "glow", "outline", "adjust"];
+
+/** The widest a blur or glow is allowed to be, in canvas pixels. Past this a frame takes longer than it is worth. */
+export const EFFECT_RADIUS_MAX = 200;
 
 export interface GradientStop {
   /** 0 at the start of the gradient to 1 at the end. */
@@ -249,6 +325,8 @@ export type SceneObject = Group | Stroke | Shape | PathShape | TextBox | Referen
 export type KnownObject = Exclude<SceneObject, UnknownObject>;
 
 export interface Layer extends Compositing {
+  /** Applied to the whole layer once it is drawn. Missing means none. */
+  readonly effects?: readonly Effect[];
   readonly id: Id;
   readonly name: string;
   readonly visible: boolean;

@@ -1,4 +1,4 @@
-import { createCanvas, createRegion, type Canvas, type Reference } from "@kinda-sketchy/document";
+import { createCanvas, createRegion, type Canvas } from "@kinda-sketchy/document";
 import { produce } from "immer";
 import { describe, expect, it } from "vitest";
 import { isEnabled } from "../commands/commands";
@@ -7,11 +7,11 @@ import { cellSize, fits, pickedSheet, sheetCells, sliceSheet, type SheetGrid } f
 
 const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
 
-const sheet: Reference = {
-  type: "reference",
+const sheet = {
+  type: "reference" as const,
   id: "ref",
   name: "Walk",
-  transform: [1, 0, 0, 1, 0, 0],
+  transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
   opacity: 1,
   visible: true,
   locked: false,

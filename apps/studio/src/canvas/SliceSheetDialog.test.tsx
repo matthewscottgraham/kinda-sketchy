@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
-import type { Reference } from "@kinda-sketchy/document";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testApp } from "../commands/testing";
 import { SliceSheetDialog } from "./SliceSheetDialog";
 
-const SHEET: Reference = {
-  type: "reference",
+const SHEET = {
+  type: "reference" as const,
   id: "ref",
   name: "Walk",
   transform: [1, 0, 0, 1, 0, 0],

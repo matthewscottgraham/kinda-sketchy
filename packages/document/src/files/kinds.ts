@@ -17,11 +17,35 @@ import type {
   TextFont,
 } from "../types";
 import { IDENTITY } from "../types";
-import { compositingFrom, compositingTo, exact, extraOf, field, fine, is, px, ShapeError, type Json } from "./values";
+import {
+  compositingFrom,
+  compositingTo,
+  effectsFrom,
+  effectsTo,
+  exact,
+  extraOf,
+  field,
+  fine,
+  is,
+  px,
+  ShapeError,
+  type Json,
+} from "./values";
 
 type Base = Pick<
   KnownObject,
-  "id" | "name" | "mirror" | "transform" | "opacity" | "visible" | "locked" | "blend" | "clip" | "extra"
+  | "id"
+  | "name"
+  | "mirror"
+  | "transform"
+  | "opacity"
+  | "visible"
+  | "locked"
+  | "blend"
+  | "clip"
+  | "mask"
+  | "effects"
+  | "extra"
 >;
 
 interface Kind<T extends KnownObject> {
@@ -31,7 +55,21 @@ interface Kind<T extends KnownObject> {
   read(json: Json, base: Base): T;
 }
 
-const BASE = ["id", "type", "in", "name", "mirror", "transform", "opacity", "visible", "locked", "blend", "clip"];
+const BASE = [
+  "id",
+  "type",
+  "in",
+  "name",
+  "mirror",
+  "transform",
+  "opacity",
+  "visible",
+  "locked",
+  "blend",
+  "clip",
+  "mask",
+  "effects",
+];
 
 /** A copy made by symmetry is written as the set it belongs to and its place in it. */
 const mirrorTo = (m: Mirror | undefined) => (m ? [m.set, m.at] : undefined);
@@ -308,6 +346,7 @@ export function objectTo(o: SceneObject, parent?: string): Json {
     visible: o.visible ? undefined : false,
     locked: o.locked || undefined,
     ...compositingTo(o),
+    ...effectsTo(o.effects),
     ...kindOf(o.type)!.write(o),
     ...o.extra,
   };
@@ -331,6 +370,7 @@ export function objectFrom(json: Json): SceneObject {
     visible: field(json, "visible", is.flag, true),
     locked: field(json, "locked", is.flag, false),
     ...compositingFrom(json),
+    ...effectsFrom(json),
     ...extraOf(json, [...BASE, ...kind.fields]),
   };
   return kind.read(json, base);

@@ -1,11 +1,13 @@
 // Made-up projects for tests and for the sample script. The same seed always gives the same project.
 import {
   BLEND_MODES,
+  MASK_KINDS,
   DEFAULT_EXPORT,
   DEFAULT_FPS,
   IDENTITY,
   type Canvas,
   type DocumentState,
+  type Effect,
   type Fill,
   type Layer,
   type Palette,
@@ -81,6 +83,46 @@ export function shape(seed: number, id: string): Shape {
         stroke: hex(r),
         strokeWidth: round(1 + r() * 8),
       };
+  }
+}
+
+/** One of every kind of effect, so a round trip covers them all. `seed` picks which. */
+export function effectsFor(seed: number, id: string): Effect[] {
+  const r = random(seed);
+  const on = r() < 0.85;
+  switch (seed % 5) {
+    case 0:
+      return [{ kind: "blur", id, on, radius: round(r() * 40) }];
+    case 1:
+      return [
+        {
+          kind: "shadow",
+          id,
+          on,
+          x: round((r() - 0.5) * 40),
+          y: round((r() - 0.5) * 40),
+          radius: round(r() * 20),
+          spread: r() < 0.5 ? 0 : round(r() * 10),
+          colour: hex(r),
+        },
+      ];
+    case 2:
+      return [{ kind: "glow", id, on, radius: round(r() * 30), colour: hex(r), inside: r() < 0.5 }];
+    case 3:
+      return [{ kind: "outline", id, on, width: round(1 + r() * 10), colour: hex(r) }];
+    default:
+      return [
+        {
+          kind: "adjust",
+          id,
+          on,
+          brightness: round(r() - 0.5),
+          contrast: round(r() - 0.5),
+          saturation: round(r() - 0.5),
+          hue: Math.round((r() - 0.5) * 360),
+          ...(r() < 0.5 ? { tint: { colour: hex(r), amount: round(r()) } } : {}),
+        },
+      ];
   }
 }
 
@@ -204,17 +246,25 @@ export function reference(seed: number, id: string): Reference {
 }
 
 /**
- * Canvases, layers and nested groups of every shape the format allows. `text` is left out for the saved sample of
- * version 1, which was written before text boxes and must still read back byte for byte.
+ * Canvases, layers and nested groups of every shape the format allows. `text`, and `effects`, which covers masks
+ * too, are left out for the saved sample of version 1, which was written before them and must still read back
+ * byte for byte.
  */
-export function randomState(seed: number, text = true): DocumentState {
+export function randomState(seed: number, text = true, effects = text): DocumentState {
   const r = random(seed);
   let count = 0;
   const id = (kind: string) => `${kind}${seed.toString(36)}x${(count++).toString(36)}`;
   // Now and then a blend mode, or clipped to what is below.
+  // Masks and effects draw from a stream of their own, and number their own ids, so adding them left every other
+  // random choice, and every other id, exactly as it was.
+  const e = random(seed * 7919 + 13);
+  let effectCount = 0;
+  const effectId = () => `e${seed.toString(36)}x${(effectCount++).toString(36)}`;
   const compositing = () => ({
     ...(r() < 0.15 ? { blend: BLEND_MODES[1 + Math.floor(r() * (BLEND_MODES.length - 1))]! } : {}),
     ...(r() < 0.1 ? { clip: true } : {}),
+    ...(effects && e() < 0.1 ? { mask: MASK_KINDS[Math.floor(e() * MASK_KINDS.length)]! } : {}),
+    ...(effects && e() < 0.25 ? { effects: effectsFor(seed * 100 + effectCount, effectId()) } : {}),
   });
   const objects = (depth: number): SceneObject[] =>
     Array.from({ length: 1 + Math.floor(r() * 4) }, (): SceneObject => ({
