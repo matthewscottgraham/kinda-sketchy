@@ -16,15 +16,10 @@ import {
 import { IDENTITY, type Matrix, multiply, type Path, type Point } from "@kinda-sketchy/geometry";
 import { parseD } from "./d";
 import { propertiesOf, readColour, readLength, readStylesheet, readTransform, type Stylesheet } from "./style";
+import { Losses, type Loss } from "./losses";
 import { parseXml, type XmlElement } from "./xml";
 
-/** One thing that did not survive, and where it was. */
-export interface Loss {
-  readonly what: string;
-  readonly count: number;
-  /** The first few `id` attributes it happened on, for anyone hunting it down in the file. */
-  readonly ids: readonly string[];
-}
+export type { Loss };
 
 export interface SvgRead {
   readonly width: number;
@@ -56,23 +51,6 @@ const NOT_DRAWN: Readonly<Record<string, string>> = {
   animateTransform: "an animation",
   set: "an animation",
 };
-
-const IDS_KEPT = 5;
-
-class Losses {
-  private readonly found = new Map<string, { count: number; ids: string[] }>();
-
-  add(what: string, id?: string) {
-    const row = this.found.get(what) ?? { count: 0, ids: [] };
-    row.count++;
-    if (id && row.ids.length < IDS_KEPT) row.ids.push(id);
-    this.found.set(what, row);
-  }
-
-  list(): Loss[] {
-    return [...this.found].map(([what, row]) => ({ what, count: row.count, ids: row.ids }));
-  }
-}
 
 const numberOf = (text: string | undefined, fallback = 0) => readLength(text) ?? fallback;
 
